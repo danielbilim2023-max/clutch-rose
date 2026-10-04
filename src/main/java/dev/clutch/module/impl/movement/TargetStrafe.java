@@ -32,6 +32,7 @@ public class TargetStrafe extends Module {
    public ModeSetting mode = new ModeSetting(this, "Mode", "Input", "Motion");
    public ModeSetting style = new ModeSetting(this, "Style", "Circle", "Behind", "Corner", "Timed Orbit");
    public SliderSetting strafeDistance = new SliderSetting(this, "Distance", 2.5F, 0.5F, 6.0F, 0.1F);
+   public SliderSetting targetRange = new SliderSetting(this, "Target Range", 12.0F, 6.0F, 30.0F, 1.0F);
    public SliderSetting strafeSpeed = new SliderSetting(this, "Speed", 0.5F, 0.1F, 2.0F, 0.05F);
    public BooleanSetting reverse = new BooleanSetting(this, "Reverse", false);
    public BooleanSetting timerReverse = new BooleanSetting(this, "Timer Reverse", false);
@@ -84,7 +85,7 @@ public class TargetStrafe extends Module {
       if (entity instanceof ArmorStandEntity) {
          return false;
       }
-      if (EventItemUse.player.distanceTo(entity) > 6.0F) {
+      if (EventItemUse.player.distanceTo(entity) > this.targetRange.getValue()) {
          return false;
       }
       if (entity instanceof PlayerEntity player) {
