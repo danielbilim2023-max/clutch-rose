@@ -10,6 +10,16 @@ import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.clutch.module.impl.movement.InventoryMove;
+<<<<<<< HEAD
+=======
+import dev.clutch.module.impl.player.LockSlot;
+import dev.clutch.module.impl.player.NoDelay;
+import dev.clutch.module.impl.player.NoPush;
+import dev.clutch.module.impl.player.PvpSafe;
+import dev.clutch.module.impl.player.UseWorldTracker;
+import dev.clutch.module.impl.player.AuctionHelper;
+import dev.clutch.module.impl.player.SusChunkFinder;
+>>>>>>> 329b5d2ca944d2d5e03c419e06e6c526fb308a9d
 import dev.clutch.event.EventTarget;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
@@ -194,7 +204,11 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       // kj, uk, wi, ej, nk, ai, ki, ii, ji, mm, om, cm, sl, tl, xl, ul) had no declarations
       // anywhere in src and were removed from registration. Lowercase aliases resolved:
       // jj=Gamma, lm=NameProtect, pm=UnHook, gm=FakePlayer.
+<<<<<<< HEAD
       Module[] temp1 = new Module[65];
+=======
+      Module[] temp1 = new Module[76];
+>>>>>>> 329b5d2ca944d2d5e03c419e06e6c526fb308a9d
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -247,6 +261,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[49] = new InterFace();
       temp1[50] = new ReportHelper();
       temp1[51] = new DiscordRPC();
+<<<<<<< HEAD
       temp1[52] = new AppleFarmer();
       temp1[53] = new UnHook();
       temp1[54] = new NameProtect();
@@ -260,6 +275,32 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[62] = new DanjHelper();
       temp1[63] = new AutoMsg();
       temp1[64] = new TargetStrafe();
+=======
+      temp1[52] = new NoPush();
+      temp1[53] = new NoDelay();
+      temp1[54] = new ClickHelper();
+      temp1[55] = new UseWorldTracker();
+      temp1[56] = new ElytraHelper();
+      temp1[57] = new AutoLeave();
+      temp1[58] = new AutoTool();
+      temp1[59] = new AuctionHelper();
+      temp1[60] = new LockSlot();
+      temp1[61] = new PvpSafe();
+      temp1[62] = new AppleFarmer();
+      temp1[63] = new UnHook();
+      temp1[64] = new NameProtect();
+      temp1[65] = new GlassFarmer();
+      temp1[66] = new FakePlayer();
+      temp1[67] = new AutoStorage();
+      temp1[68] = new WardenHelper();
+      temp1[69] = new AuraCrafter();
+      temp1[70] = new AutoResell();
+      temp1[71] = new ItemScroller();
+      temp1[72] = new DanjHelper();
+      temp1[73] = new AutoMsg();
+      temp1[74] = new TargetStrafe();
+      temp1[75] = new SusChunkFinder();
+>>>>>>> 329b5d2ca944d2d5e03c419e06e6c526fb308a9d
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

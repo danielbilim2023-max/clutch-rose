@@ -8,8 +8,10 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.decoration.ArmorStandEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
 import dev.clutch.Client;
 import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventPlayerLook;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
@@ -22,38 +24,54 @@ import dev.clutch.module.setting.SliderSetting;
 
 @ModuleAnnotation(
    name = "TargetStrafe",
-   desc = "Orbits around the nearest combat target",
+   desc = "Advanced target strafe with input and motion modes",
    category = Category.MOVEMENT
 )
 @Environment(EnvType.CLIENT)
 public class TargetStrafe extends Module {
-   public ModeSetting mode = new ModeSetting(this, "Mode", "Circle", "Face", "Corner");
-   public SliderSetting strafeDistance = new SliderSetting(this, "Strafe Distance", 3.0F, 0.0F, 6.0F, 0.1F);
-   public SliderSetting strafeSpeed = new SliderSetting(this, "Strafe Speed", 0.5F, 0.0F, 2.0F, 0.1F);
+   public ModeSetting mode = new ModeSetting(this, "Mode", "Input", "Motion");
+   public ModeSetting style = new ModeSetting(this, "Style", "Circle", "Behind", "Corner", "Timed Orbit");
+   public SliderSetting strafeDistance = new SliderSetting(this, "Distance", 2.5F, 0.5F, 6.0F, 0.1F);
+   public SliderSetting strafeSpeed = new SliderSetting(this, "Speed", 0.5F, 0.1F, 2.0F, 0.05F);
    public BooleanSetting reverse = new BooleanSetting(this, "Reverse", false);
    public BooleanSetting timerReverse = new BooleanSetting(this, "Timer Reverse", false);
+   public SliderSetting switchInterval = new SliderSetting(this, "Switch Interval", 3.0F, 0.5F, 10.0F, 0.5F);
+   public BooleanSetting autoJump = new BooleanSetting(this, "Auto Jump", true);
+   public BooleanSetting onlyWhenMoving = new BooleanSetting(this, "Only When Moving", false);
+   public BooleanSetting onlyInCombat = new BooleanSetting(this, "Only In Combat", true);
+   public BooleanSetting behindSway = new BooleanSetting(this, "Behind Sway", true);
    public BooleanSetting sprint = new BooleanSetting(this, "Sprint", true);
-   public BooleanSetting onlyInCombat = new BooleanSetting(this, "Only In Combat", false);
-   public BooleanSetting behindTarget = new BooleanSetting(this, "Behind Target", false);
-   public BooleanSetting faceTarget = new BooleanSetting(this, "Face Target", true);
+   public BooleanSetting faceTarget = new BooleanSetting(this, "Face Target", false);
 
+   public static LivingEntity currentTarget = null;
    private int cornerIndex;
-   private boolean flipped;
-   private long lastFlip;
 
    public TargetStrafe() {
       this.cornerIndex = 0;
-      this.flipped = false;
-      this.lastFlip = System.currentTimeMillis();
    }
 
    private int getDirection() {
       int dir = this.reverse.getValue() ? -1 : 1;
-      if (this.timerReverse.getValue() && System.currentTimeMillis() - this.lastFlip >= 3000L) {
-         this.flipped = !this.flipped;
-         this.lastFlip = System.currentTimeMillis();
+      if (this.timerReverse.getValue()) {
+         long interval = (long)(this.switchInterval.getValue().floatValue() * 1000.0F);
+         if (interval <= 0L) {
+            interval = 3000L;
+         }
+         if ((System.currentTimeMillis() / interval % 2L) == 0L) {
+            dir = -dir;
+         }
       }
-      return this.flipped ? -dir : dir;
+      return dir;
+   }
+
+   private boolean isMovementKeyPressed() {
+      if (EventItemUse.options == null) {
+         return false;
+      }
+      return EventItemUse.options.forwardKey.isPressed()
+         || EventItemUse.options.backKey.isPressed()
+         || EventItemUse.options.leftKey.isPressed()
+         || EventItemUse.options.rightKey.isPressed();
    }
 
    private boolean isValidTarget(LivingEntity entity) {
@@ -84,6 +102,12 @@ public class TargetStrafe extends Module {
    }
 
    private LivingEntity resolveTarget() {
+      if (AttackAura.target != null && this.isValidTarget(AttackAura.target)) {
+         return AttackAura.target;
+      }
+      if (this.onlyInCombat.getValue()) {
+         return null;
+      }
       LivingEntity nearest = null;
       double best = Double.MAX_VALUE;
       for (Entity entity : EventItemUse.world.getEntities()) {
@@ -98,104 +122,161 @@ public class TargetStrafe extends Module {
       return nearest;
    }
 
-   private void steerInput(double destX, double destZ) {
-      double dx = destX - EventItemUse.player.getX();
-      double dz = destZ - EventItemUse.player.getZ();
-      float destYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-      float diff = MathHelper.wrapDegrees(destYaw - EventItemUse.player.getYaw());
-      EventItemUse.options.forwardKey.setPressed(diff >= -67.5F && diff <= 67.5F);
-      EventItemUse.options.backKey.setPressed(diff <= -112.5F || diff >= 112.5F);
-      EventItemUse.options.leftKey.setPressed(diff >= 22.5F && diff <= 157.5F);
-      EventItemUse.options.rightKey.setPressed(diff <= -22.5F && diff >= -157.5F);
+   private Vec3d[] getCorners(Vec3d targetPos, Vec3d playerPos, double dist) {
+      return new Vec3d[]{
+         new Vec3d(targetPos.x - dist, playerPos.y, targetPos.z - dist),
+         new Vec3d(targetPos.x - dist, playerPos.y, targetPos.z + dist),
+         new Vec3d(targetPos.x + dist, playerPos.y, targetPos.z + dist),
+         new Vec3d(targetPos.x + dist, playerPos.y, targetPos.z - dist)
+      };
+   }
+
+   private Vec3d computeDestination(LivingEntity target, Vec3d playerPos, Vec3d targetPos, double radius, int dir, double speed) {
+      if (this.style.is("Behind")) {
+         float targetYaw = target.getYaw();
+         double destX;
+         double destZ;
+         if (this.behindSway.getValue()) {
+            double sway = Math.cos((double)System.currentTimeMillis() / 500.0) * radius * (double)dir;
+            destX = targetPos.x - Math.sin(Math.toRadians((double)targetYaw)) * radius + Math.cos(Math.toRadians((double)targetYaw)) * sway;
+            destZ = targetPos.z + Math.cos(Math.toRadians((double)targetYaw)) * radius + Math.sin(Math.toRadians((double)targetYaw)) * sway;
+         } else {
+            destX = targetPos.x - Math.sin(Math.toRadians((double)targetYaw)) * radius * (double)dir;
+            destZ = targetPos.z + Math.cos(Math.toRadians((double)targetYaw)) * radius * (double)dir;
+         }
+         return new Vec3d(destX, playerPos.y, destZ);
+      } else if (this.style.is("Corner")) {
+         Vec3d[] corners = this.getCorners(targetPos, playerPos, radius);
+         if (playerPos.distanceTo(corners[this.cornerIndex]) < 0.5) {
+            this.cornerIndex = (this.cornerIndex + dir + corners.length) % corners.length;
+         }
+         return corners[this.cornerIndex];
+      } else if (this.style.is("Timed Orbit")) {
+         double period = 3600.0;
+         double cycle = (double)(System.currentTimeMillis() % 3600L) / period * 2.0 * Math.PI;
+         double angle = dir > 0 ? cycle : 2.0 * Math.PI - cycle;
+         double destX = targetPos.x + Math.cos(angle) * radius;
+         double destZ = targetPos.z + Math.sin(angle) * radius;
+         return new Vec3d(destX, playerPos.y, destZ);
+      } else {
+         // Circle (Polar orbit with radial convergence)
+         double angle = Math.atan2(playerPos.z - targetPos.z, playerPos.x - targetPos.x);
+         angle += (double)dir * (speed / Math.max(playerPos.distanceTo(targetPos), radius));
+         double destX = targetPos.x + radius * Math.cos(angle);
+         double destZ = targetPos.z + radius * Math.sin(angle);
+         return new Vec3d(destX, playerPos.y, destZ);
+      }
+   }
+
+   @EventTarget
+   public void onInput(EventPlayerLook event) {
+      if (!this.mode.is("Input")) {
+         return;
+      }
+      if (EventItemUse.player == null || EventItemUse.world == null || EventItemUse.currentScreen != null) {
+         currentTarget = null;
+         return;
+      }
+      LivingEntity target = this.resolveTarget();
+      currentTarget = target;
+      if (target == null) {
+         return;
+      }
+      if (this.onlyWhenMoving.getValue() && !this.isMovementKeyPressed()) {
+         return;
+      }
+
+      Vec3d playerPos = EventItemUse.player.getEntityPos();
+      Vec3d targetPos = target.getEntityPos();
+      double radius = this.strafeDistance.getValue().doubleValue();
+      int dir = this.getDirection();
+      double speed = this.strafeSpeed.getValue().doubleValue();
+
+      Vec3d dest = this.computeDestination(target, playerPos, targetPos, radius, dir, speed);
+      Vec3d dirVec = dest.subtract(playerPos).normalize();
+      float targetAngle = (float)Math.toDegrees(Math.atan2(dirVec.z, dirVec.x)) - 90.0F;
+      float diff = MathHelper.wrapDegrees(targetAngle - EventItemUse.player.getYaw());
+
+      float fwd;
+      float str;
+
+      if (diff >= -22.5F && diff < 22.5F) {
+         fwd = 1.0F;
+         str = 0.0F;
+      } else if (diff >= 22.5F && diff < 67.5F) {
+         fwd = 1.0F;
+         str = -1.0F;
+      } else if (diff >= 67.5F && diff < 112.5F) {
+         fwd = 0.0F;
+         str = -1.0F;
+      } else if (diff >= 112.5F && diff < 157.5F) {
+         fwd = -1.0F;
+         str = -1.0F;
+      } else if (diff >= -67.5F && diff < -22.5F) {
+         fwd = 1.0F;
+         str = 1.0F;
+      } else if (diff >= -112.5F && diff < -67.5F) {
+         fwd = 0.0F;
+         str = 1.0F;
+      } else if (diff >= -157.5F && diff < -112.5F) {
+         fwd = -1.0F;
+         str = 1.0F;
+      } else {
+         fwd = -1.0F;
+         str = 0.0F;
+      }
+
+      event.setForward(fwd);
+      event.setStrafe(str);
+
+      if (this.autoJump.getValue() && EventItemUse.player.isOnGround()) {
+         event.setJump(true);
+      }
    }
 
    @EventTarget
    public void onUpdate(EventTick event) {
-      if (EventItemUse.player == null || EventItemUse.world == null) {
-         return;
-      }
-      if (EventItemUse.currentScreen != null) {
+      if (EventItemUse.player == null || EventItemUse.world == null || EventItemUse.currentScreen != null) {
+         currentTarget = null;
          return;
       }
       LivingEntity target = this.resolveTarget();
-      if (target == null || !target.isAlive() || target.isRemoved()) {
-         return;
-      }
-      if (EventItemUse.player.distanceTo(target) > 6.0F) {
-         return;
-      }
-      if (this.onlyInCombat.getValue() && (AttackAura.target == null || !AttackAura.target.isAlive())) {
+      currentTarget = target;
+      if (target == null) {
          return;
       }
 
-      double tx = target.getX();
-      double tz = target.getZ();
-      if (this.behindTarget.getValue()) {
-         double rad = Math.toRadians(target.getYaw());
-         tx = tx + Math.sin(rad) * this.strafeDistance.getValue().doubleValue();
-         tz = tz - Math.cos(rad) * this.strafeDistance.getValue().doubleValue();
-      }
-
-      double px = EventItemUse.player.getX();
-      double pz = EventItemUse.player.getZ();
-      double speed = this.strafeSpeed.getValue().doubleValue();
-      int dir = this.getDirection();
-      double vx;
-      double vz;
-      double destX;
-      double destZ;
-
-      if (this.mode.is("Corner")) {
-         double d = this.strafeDistance.getValue().doubleValue();
-         double[][] corners = {{d, d}, {d, -d}, {-d, -d}, {-d, d}};
-         this.cornerIndex = this.cornerIndex % corners.length;
-         destX = tx + corners[this.cornerIndex][0];
-         destZ = tz + corners[this.cornerIndex][1];
-         double cdx = destX - px;
-         double cdz = destZ - pz;
-         double distSq = cdx * cdx + cdz * cdz;
-         if (distSq <= 0.25) {
-            this.cornerIndex = (this.cornerIndex + 1) % corners.length;
-            destX = tx + corners[this.cornerIndex][0];
-            destZ = tz + corners[this.cornerIndex][1];
-            cdx = destX - px;
-            cdz = destZ - pz;
-         }
-         double len = Math.sqrt(cdx * cdx + cdz * cdz);
-         if (len < 1.0E-4) {
+      if (this.mode.is("Motion")) {
+         if (this.onlyWhenMoving.getValue() && !this.isMovementKeyPressed()) {
             return;
          }
-         vx = cdx / len * speed;
-         vz = cdz / len * speed;
-      } else {
-         double dx = px - tx;
-         double dz = pz - tz;
-         double dist = Math.sqrt(dx * dx + dz * dz);
-         if (dist < 1.0E-4) {
-            return;
-         }
-         double nx = dx / dist;
-         double nz = dz / dist;
-         vx = -nz * dir * speed;
-         vz = nx * dir * speed;
-         double radial = dist - this.strafeDistance.getValue().doubleValue();
-         double correction = MathHelper.clamp(radial * 0.5, -speed, speed);
-         vx += nx * correction;
-         vz += nz * correction;
-         if (this.mode.is("Face")) {
-            destX = tx + nx * this.strafeDistance.getValue().doubleValue();
-            destZ = tz + nz * this.strafeDistance.getValue().doubleValue();
-         } else {
-            destX = px + vx;
-            destZ = pz + vz;
-         }
-      }
 
-      EventItemUse.player.setVelocity(vx, EventItemUse.player.getVelocity().y, vz);
+         if (this.autoJump.getValue() && EventItemUse.player.isOnGround()) {
+            EventItemUse.player.jump();
+         }
+
+         Vec3d playerPos = EventItemUse.player.getEntityPos();
+         Vec3d targetPos = target.getEntityPos();
+         double radius = this.strafeDistance.getValue().doubleValue();
+         int dir = this.getDirection();
+         double speed = this.strafeSpeed.getValue().doubleValue();
+
+         Vec3d dest = this.computeDestination(target, playerPos, targetPos, radius, dir, speed);
+         Vec3d dirVec = dest.subtract(playerPos).normalize();
+         float moveYaw = (float)Math.toDegrees(Math.atan2(dirVec.z, dirVec.x)) - 90.0F;
+
+         double vx = -Math.sin(Math.toRadians((double)moveYaw)) * speed;
+         double vz = Math.cos(Math.toRadians((double)moveYaw)) * speed;
+         EventItemUse.player.setVelocity(vx, EventItemUse.player.getVelocity().y, vz);
+      }
 
       if (this.faceTarget.getValue()) {
-         this.steerInput(destX, destZ);
+         double dx = target.getX() - EventItemUse.player.getX();
+         double dz = target.getZ() - EventItemUse.player.getZ();
+         float yaw = (float)Math.toDegrees(Math.atan2(-dx, dz));
+         EventItemUse.player.setYaw(yaw);
       }
+
       if (this.sprint.getValue() && EventItemUse.player.isOnGround()) {
          EventItemUse.player.setSprinting(true);
       }
@@ -204,8 +285,7 @@ public class TargetStrafe extends Module {
    @Override
    public void onDisable() {
       this.cornerIndex = 0;
-      this.flipped = false;
-      this.lastFlip = System.currentTimeMillis();
+      currentTarget = null;
       super.onDisable();
    }
 }
