@@ -1,0 +1,433 @@
+Summary for krapti-renamed.jar
+Decompiled with CFR 0.152
+
+
+kr.AimAssist
+----------------------------
+
+<init>()
+  Unable to fully structure code
+ysy(kr.HudRenderEvent )
+  Unable to fully structure code
+kqq()
+  Unable to fully structure code
+
+
+kr.AuctionSniper
+----------------------------
+
+<init>()
+  Unable to fully structure code
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+ki(java.util.List )
+  Unable to fully structure code
+jzv(net.minecraft.class_1707 )
+  Unable to fully structure code
+qk(java.util.List )
+  Unable to fully structure code
+
+
+kr.AutoDoubleHand
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.AutoInvTotem
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.AutoLog
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.AutoLoot
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.AutoSell
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.AutoShop
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Started 2 blocks at once
+id(net.minecraft.class_1792 )
+  Unable to fully structure code
+
+
+kr.AutoShulkerBuy
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.AutoSpawnerSell
+----------------------------
+
+<init>()
+  Unable to fully structure code
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.BlockColorEditScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.BlockColorScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.BlockEntityDebug
+----------------------------
+
+<init>()
+  Unable to fully structure code
+bur(net.minecraft.class_2622 )
+  Unable to fully structure code
+hp(java.lang.Object int int )
+  Unable to fully structure code
+
+
+kr.BlockSelectScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.ColorPickerScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.ConfigScreen
+----------------------------
+
+aaa(kr.RenderContext int int int int int int )
+  Unable to fully structure code
+wf(kr.RenderContext int int int int int kr.CategoryEntry int int )
+  Unable to fully structure code
+if_(kr.RenderContext int int int int int int )
+  Unable to fully structure code
+
+
+kr.CordSnapper
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.DiscordIpc
+----------------------------
+
+kf()
+  Unable to fully structure code
+lrr(kr.IpcMessage )
+  Unable to fully structure code
+
+
+kr.EnchantmentSelectScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.EntityColorEditScreen
+----------------------------
+
+method_25394(net.minecraft.class_332 int int float )
+  Unable to fully structure code
+
+
+kr.EntityColorWidget
+----------------------------
+
+vk(kr.RenderContext int int float )
+  Unable to fully structure code
+
+
+kr.FakeStats
+----------------------------
+
+ln(net.minecraft.class_2561 )
+  Unable to fully structure code
+
+
+kr.FreeLook
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.Friends
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.Hud
+----------------------------
+
+<init>()
+  Unable to fully structure code
+sty(kr.Module boolean )
+  Unable to fully structure code
+nns(net.minecraft.class_332 int )
+  Unable to fully structure code
+gw(int )
+  Unable to fully structure code
+
+
+kr.IpcPipe
+----------------------------
+
+<clinit>()
+  Unable to fully structure code
+
+
+kr.ItemDropper
+----------------------------
+
+<init>()
+  Unable to fully structure code
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.ItemSelectScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.JumpCircles
+----------------------------
+
+<init>()
+  Unable to fully structure code
+jw(kr.WorldRenderEvent )
+  Unable to fully structure code
+
+
+kr.KeybindWidget
+----------------------------
+
+yr(net.minecraft.class_11909 boolean )
+  Unable to fully structure code
+
+
+kr.KryptonPlus
+----------------------------
+
+<clinit>()
+  Unable to fully structure code
+
+
+kr.LightFinder
+----------------------------
+
+jw(kr.WorldRenderEvent )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [39[UNCONDITIONALDOLOOP]], but top level block is 21[SWITCH]
+
+
+kr.MaceBomber
+----------------------------
+
+hso()
+  Unable to fully structure code
+
+
+kr.MacroEditorScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.MacroListSetting
+----------------------------
+
+vz(com.google.gson.JsonElement )
+  Unable to fully structure code
+  Could not resolve type clashes
+
+
+kr.MathUtil
+----------------------------
+
+dns(java.lang.String )
+  Exception : org.benf.cfr.reader.util.ConfusedCFRException: Tried to end blocks [5[CASE]], but top level block is 16[UNCONDITIONALDOLOOP]
+
+
+kr.MobColorScreen
+----------------------------
+
+rnw()
+  Unable to fully structure code
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.NameTags
+----------------------------
+
+<init>()
+  Unable to fully structure code
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+ys(net.minecraft.class_332 net.minecraft.class_1657 float float float )
+  Unable to fully structure code
+
+
+kr.OreSelectScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.PearlTrajectory
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.PlayerChunks
+----------------------------
+
+tgu(net.minecraft.class_2818 )
+  Unable to fully structure code
+
+
+kr.PrimeChunkFinder
+----------------------------
+
+gd(kr.WorldTickEvent )
+  Unable to fully structure code
+
+
+kr.Proxy
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.Radio
+----------------------------
+
+xxq()
+  Unable to fully structure code
+  Could not resolve type clashes
+
+
+kr.RangeSetting
+----------------------------
+
+vz(com.google.gson.JsonElement )
+  Unable to fully structure code
+
+
+kr.RtpBaseFinder
+----------------------------
+
+hnq()
+  Unable to fully structure code
+qc(java.lang.String int int int boolean )
+  Unable to fully structure code
+wn(java.lang.String int int int )
+  Unable to fully structure code
+
+
+kr.SeedChunkFinder
+----------------------------
+
+lambda$su$0(net.minecraft.class_2818 )
+  Unable to fully structure code
+
+
+kr.SkinProtect
+----------------------------
+
+lambda$eb$0(java.lang.String )
+  Unable to fully structure code
+
+
+kr.SpawnerProtect
+----------------------------
+
+<init>()
+  Unable to fully structure code
+wy(kr.PacketReceiveEvent )
+  Unable to fully structure code
+ww()
+  Unable to fully structure code
+
+
+kr.StringListScreen
+----------------------------
+
+pn(kr.RenderContext int int int int int int float )
+  Unable to fully structure code
+
+
+kr.TotemOffhand
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.TriggerBot
+----------------------------
+
+<init>()
+  Unable to fully structure code
+
+
+kr.TunnelBaseFinder
+----------------------------
+
+<init>()
+  Unable to fully structure code
+yqt()
+  Unable to fully structure code
+hnq()
+  Unable to fully structure code
+wn(java.lang.String int int int )
+  Unable to fully structure code
+qc(java.lang.String int int int boolean )
+  Unable to fully structure code

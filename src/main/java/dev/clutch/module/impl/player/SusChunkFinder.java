@@ -9,6 +9,7 @@ import dev.clutch.event.EventTarget;
 import dev.clutch.event.impl.EventChunkData;
 import dev.clutch.event.impl.EventChunkUnload;
 import dev.clutch.event.impl.EventSync;
+import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
 import dev.clutch.event.impl.EventWorldChange;
 import dev.clutch.module.Category;
@@ -39,6 +40,8 @@ import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -57,6 +60,12 @@ public class SusChunkFinder extends Module {
    public final SliderSetting simulationDistance = new SliderSetting(this, "Simulation Distance", 4.0F, 2.0F, 16.0F, 1.0F);
    public final SliderSetting sensitivity = new SliderSetting(this, "Sensitivity", 3.0F, 1.0F, 20.0F, 1.0F);
    public final SliderSetting alpha = new SliderSetting(this, "Alpha", 80.0F, 10.0F, 255.0F, 1.0F);
+   public final SliderSetting renderY = new SliderSetting(this, "Render Y", 63.0F, -64.0F, 320.0F, 1.0F);
+   public final BooleanSetting followPlayerY = new BooleanSetting(this, "Follow Player Y", false);
+   public final BooleanSetting fullHeightPillars = new BooleanSetting(this, "Corner Pillars", true);
+   public final BooleanSetting strictFilter = new BooleanSetting(this, "Strict Filter", false);
+   public final BooleanSetting deepslateBuriedOnly = new BooleanSetting(this, "Deepslate Buried Only", false);
+
    public final BooleanSetting kelp = new BooleanSetting(this, "Kelp", true);
    public final BooleanSetting caveVines = new BooleanSetting(this, "Cave Vines", true);
    public final BooleanSetting vines = new BooleanSetting(this, "Vines", true);
@@ -68,13 +77,15 @@ public class SusChunkFinder extends Module {
    public final ConcurrentHashMap<ChunkPos, Integer> chunkHeatmap = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Integer> trackedChunks = new ConcurrentHashMap<>();
    public final Set<ChunkPos> loadedChunkPositions = ConcurrentHashMap.newKeySet();
+   public final Set<ChunkPos> scannedChunkPositions = ConcurrentHashMap.newKeySet();
    public final Set<BlockPos> suspiciousDeepslateBlocks = ConcurrentHashMap.newKeySet();
    public final ConcurrentHashMap<ChunkPos, Set<BlockPos>> chunkDeepslateMap = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Integer> chunkGrowthCounts = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Boolean> chunkHasFullyGrown = new ConcurrentHashMap<>();
-   private ExecutorService executor;
 
+   private ExecutorService executor;
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
+   private int tickCounter = 0;
 
    private static RenderLayer boxLayerCache;
    private static RenderLayer BOX_LAYER() {
@@ -134,12 +145,12 @@ public class SusChunkFinder extends Module {
 
    public static class ScanResult {
       public final int growthCount;
-      public final boolean hasGrown;
+      public final boolean hasNaturalGrowing;
       public final Set<BlockPos> deepslatePositions;
 
-      public ScanResult(int growthCount, boolean hasGrown, Set<BlockPos> deepslatePositions) {
+      public ScanResult(int growthCount, boolean hasNaturalGrowing, Set<BlockPos> deepslatePositions) {
          this.growthCount = growthCount;
-         this.hasGrown = hasGrown;
+         this.hasNaturalGrowing = hasNaturalGrowing;
          this.deepslatePositions = deepslatePositions;
       }
    }
@@ -169,6 +180,7 @@ public class SusChunkFinder extends Module {
       this.chunkHeatmap.clear();
       this.trackedChunks.clear();
       this.loadedChunkPositions.clear();
+      this.scannedChunkPositions.clear();
       this.suspiciousDeepslateBlocks.clear();
       this.chunkDeepslateMap.clear();
       this.chunkGrowthCounts.clear();
@@ -186,9 +198,13 @@ public class SusChunkFinder extends Module {
          for (int dz = -radius; dz <= radius; dz++) {
             int cx = playerPos.x + dx;
             int cz = playerPos.z + dz;
+            ChunkPos pos = new ChunkPos(cx, cz);
+            if (this.scannedChunkPositions.contains(pos)) continue;
+
             if (EventItemUse.world.getChunkManager().isChunkLoaded(cx, cz)) {
                WorldChunk chunk = EventItemUse.world.getChunk(cx, cz);
-               if (chunk != null) {
+               if (chunk != null && !chunk.isEmpty()) {
+                  this.scannedChunkPositions.add(pos);
                   this.processChunkAsync(chunk);
                }
             }
@@ -197,8 +213,17 @@ public class SusChunkFinder extends Module {
    }
 
    @EventTarget
+   public void onTick(EventTick event) {
+      if (EventItemUse.player == null || EventItemUse.world == null) return;
+      if (++this.tickCounter % 10 == 0) {
+         this.scanLoadedChunks();
+      }
+   }
+
+   @EventTarget
    public void onChunkData(EventChunkData event) {
-      if (event.getChunk() != null) {
+      if (event.getChunk() != null && !event.getChunk().isEmpty()) {
+         this.scannedChunkPositions.add(new ChunkPos(event.getChunkX(), event.getChunkZ()));
          this.processChunkAsync(event.getChunk());
       }
    }
@@ -207,6 +232,7 @@ public class SusChunkFinder extends Module {
    public void onChunkUnload(EventChunkUnload event) {
       ChunkPos pos = event.getPos();
       if (pos != null) {
+         this.scannedChunkPositions.remove(pos);
          this.loadedChunkPositions.remove(pos);
          Set<BlockPos> removedDeepslate = this.chunkDeepslateMap.remove(pos);
          if (removedDeepslate != null && !removedDeepslate.isEmpty()) {
@@ -226,13 +252,13 @@ public class SusChunkFinder extends Module {
    }
 
    public void processChunkAsync(WorldChunk chunk) {
-      if (this.executor != null && !this.executor.isShutdown() && chunk != null) {
+      if (this.executor != null && !this.executor.isShutdown() && chunk != null && !chunk.isEmpty()) {
          this.executor.submit(() -> this.analyzeChunk(chunk));
       }
    }
 
    public void analyzeChunk(WorldChunk chunk) {
-      if (!this.isEnabled() || EventItemUse.world == null) return;
+      if (!this.isEnabled() || EventItemUse.world == null || chunk.isEmpty()) return;
       ChunkPos chunkPos = chunk.getPos();
       this.loadedChunkPositions.add(chunkPos);
       this.updateChunkData(chunkPos, chunk);
@@ -267,9 +293,9 @@ public class SusChunkFinder extends Module {
 
       ScanResult result = this.scanChunkBlocks(chunkPos, chunk);
       this.chunkGrowthCounts.put(chunkPos, result.growthCount);
-      this.chunkHasFullyGrown.put(chunkPos, result.hasGrown);
+      this.chunkHasFullyGrown.put(chunkPos, result.hasNaturalGrowing);
 
-      if (result.hasGrown) {
+      if (result.hasNaturalGrowing) {
          for (int dx = -simDist; dx <= simDist; dx++) {
             for (int dz = -simDist; dz <= simDist; dz++) {
                this.addTrackedChunk(new ChunkPos(chunkPos.x + dx, chunkPos.z + dz));
@@ -310,12 +336,13 @@ public class SusChunkFinder extends Module {
       int startX = chunkPos.getStartX();
       int startZ = chunkPos.getStartZ();
 
-      int kelpGrown = 0, kelpNotGrown = 0;
-      int caveVinesGrown = 0, caveVinesNotGrown = 0;
-      int vinesGrown = 0, vinesNotGrown = 0;
-      int amethystGrown = 0, amethystNotGrown = 0;
-      int bambooGrown = 0, bambooNotGrown = 0;
-      int beeNestGrown = 0, beeNestNotGrown = 0;
+      int kelpFullyGrown = 0, kelpGrowing = 0;
+      int caveVinesFullyGrown = 0, caveVinesGrowing = 0;
+      int vinesFullyGrown = 0, vinesGrowing = 0;
+      int amethystFullyGrown = 0;
+      int bambooFullyGrown = 0, bambooGrowing = 0;
+      int beeNestFullyGrown = 0;
+      int deepslateCount = 0;
 
       boolean checkDonutFolia = this.amethyst.getValue() && this.isDonutFolia();
       boolean foundBuds = false;
@@ -340,6 +367,8 @@ public class SusChunkFinder extends Module {
                for (int y = 0; y < 16; y++) {
                   for (int z = 0; z < 16; z++) {
                      BlockState state = section.getBlockState(x, y, z);
+                     if (state.isAir()) continue;
+
                      int blockX = startX + x;
                      int blockY = sectionMinY + y;
                      int blockZ = startZ + z;
@@ -348,10 +377,10 @@ public class SusChunkFinder extends Module {
                         int age = state.get(Properties.AGE_25);
                         BlockPos above = new BlockPos(blockX, blockY + 1, blockZ);
                         boolean waterAbove = EventItemUse.world != null && EventItemUse.world.getBlockState(above).isOf(Blocks.WATER);
-                        if (age != 25 && waterAbove) {
-                           kelpGrown++;
+                        if (age == 25 || !waterAbove) {
+                           kelpFullyGrown++;
                         } else {
-                           kelpNotGrown++;
+                           kelpGrowing++;
                         }
                      }
 
@@ -359,59 +388,50 @@ public class SusChunkFinder extends Module {
                         int age = state.get(Properties.AGE_25);
                         BlockPos below = new BlockPos(blockX, blockY - 1, blockZ);
                         boolean airBelow = EventItemUse.world != null && EventItemUse.world.getBlockState(below).isAir();
-                        if (age != 25 && airBelow) {
-                           caveVinesGrown++;
+                        if (age == 25 || !airBelow) {
+                           caveVinesFullyGrown++;
                         } else {
-                           caveVinesNotGrown++;
+                           caveVinesGrowing++;
                         }
                      }
 
                      if (this.vines.getValue() && state.isOf(Blocks.VINE)) {
                         BlockPos pos = new BlockPos(blockX, blockY, blockZ);
                         BlockState stateBelow = EventItemUse.world != null ? EventItemUse.world.getBlockState(pos.down()) : Blocks.AIR.getDefaultState();
-                        if (!stateBelow.isOf(Blocks.VINE)) {
-                           if (!stateBelow.isAir()) {
-                              vinesNotGrown++;
-                           } else if (state.get(Properties.NORTH) || state.get(Properties.EAST) || state.get(Properties.SOUTH) || state.get(Properties.WEST)) {
-                              vinesGrown++;
-                           } else {
-                              vinesNotGrown++;
-                           }
+                        if (!stateBelow.isAir() && !stateBelow.isOf(Blocks.VINE)) {
+                           vinesFullyGrown++;
+                        } else {
+                           vinesGrowing++;
                         }
                      }
 
                      if (this.amethyst.getValue() && !checkDonutFolia) {
                         if (state.isOf(Blocks.AMETHYST_CLUSTER)) {
-                           amethystNotGrown++;
+                           amethystFullyGrown += 2;
                         } else if ((state.isOf(Blocks.SMALL_AMETHYST_BUD) || state.isOf(Blocks.MEDIUM_AMETHYST_BUD) || state.isOf(Blocks.LARGE_AMETHYST_BUD))
                            && state.contains(Properties.FACING)) {
                            Direction facing = state.get(Properties.FACING);
                            BlockPos parentPos = (new BlockPos(blockX, blockY, blockZ)).offset(facing.getOpposite());
                            if (EventItemUse.world != null && EventItemUse.world.getBlockState(parentPos).isOf(Blocks.BUDDING_AMETHYST)) {
-                              amethystGrown++;
-                           } else {
-                              amethystNotGrown++;
+                              amethystFullyGrown += 3;
                            }
                         }
                      }
 
                      if (this.bamboo.getValue() && state.isOf(Blocks.BAMBOO) && state.contains(Properties.STAGE)) {
-                        BlockPos above = new BlockPos(blockX, blockY + 1, blockZ);
-                        BlockState stateAbove = EventItemUse.world != null ? EventItemUse.world.getBlockState(above) : Blocks.AIR.getDefaultState();
-                        if (!stateAbove.isOf(Blocks.BAMBOO)) {
-                           if (state.get(Properties.STAGE) == 1) {
-                              bambooNotGrown++;
-                           } else if (stateAbove.isAir()) {
-                              bambooGrown++;
-                           }
+                        if (state.get(Properties.STAGE) == 1) {
+                           bambooFullyGrown++;
+                        } else {
+                           bambooGrowing++;
                         }
                      }
 
                      if (this.beeNest.getValue() && state.isOf(Blocks.BEE_NEST) && state.contains(Properties.HONEY_LEVEL)) {
-                        if (state.get(Properties.HONEY_LEVEL) == 5) {
-                           beeNestNotGrown++;
-                        } else {
-                           beeNestGrown++;
+                        int honey = state.get(Properties.HONEY_LEVEL);
+                        if (honey == 5) {
+                           beeNestFullyGrown += 5;
+                        } else if (honey > 0) {
+                           beeNestFullyGrown += 2;
                         }
                      }
 
@@ -419,13 +439,13 @@ public class SusChunkFinder extends Module {
                         && state.isOf(Blocks.DEEPSLATE)
                         && state.contains(Properties.AXIS)
                         && state.get(Properties.AXIS) != Axis.Y
-                        && blockY >= 0
+                        && blockY >= -64
                         && blockY <= 60) {
 
                         BlockPos pos = new BlockPos(blockX, blockY, blockZ);
                         boolean fullySurrounded = true;
 
-                        if (EventItemUse.world != null) {
+                        if (this.deepslateBuriedOnly.getValue() && EventItemUse.world != null) {
                            for (Direction dir : Direction.values()) {
                               if (EventItemUse.world.getBlockState(pos.offset(dir)).isAir()) {
                                  fullySurrounded = false;
@@ -434,8 +454,9 @@ public class SusChunkFinder extends Module {
                            }
                         }
 
-                        if (fullySurrounded) {
+                        if (!this.deepslateBuriedOnly.getValue() || fullySurrounded) {
                            deepslatePosSet.add(pos);
+                           deepslateCount += 5;
                         }
                      }
                   }
@@ -446,28 +467,28 @@ public class SusChunkFinder extends Module {
 
       if (checkDonutFolia) {
          if (foundBuds) {
-            amethystGrown++;
-         } else if (foundClusters) {
-            amethystNotGrown++;
+            amethystFullyGrown += 5;
+         }
+         if (foundClusters) {
+            amethystFullyGrown += 2;
          }
       }
 
-      int totalGrown = (this.kelp.getValue() ? kelpGrown : 0)
-         + (this.caveVines.getValue() ? caveVinesGrown : 0)
-         + (this.vines.getValue() ? vinesGrown : 0)
-         + (this.amethyst.getValue() ? amethystGrown : 0)
-         + (this.bamboo.getValue() ? bambooGrown : 0)
-         + (this.beeNest.getValue() ? beeNestGrown : 0);
+      int totalSuspiciousGrowth = (this.kelp.getValue() ? kelpFullyGrown : 0)
+         + (this.caveVines.getValue() ? caveVinesFullyGrown : 0)
+         + (this.vines.getValue() ? vinesFullyGrown : 0)
+         + (this.amethyst.getValue() ? amethystFullyGrown : 0)
+         + (this.bamboo.getValue() ? bambooFullyGrown : 0)
+         + (this.beeNest.getValue() ? beeNestFullyGrown : 0)
+         + (this.rotatedDeepslate.getValue() ? deepslateCount : 0);
 
-      int totalNotGrown = (this.kelp.getValue() ? kelpNotGrown : 0)
-         + (this.caveVines.getValue() ? caveVinesNotGrown : 0)
-         + (this.vines.getValue() ? vinesNotGrown : 0)
-         + (this.amethyst.getValue() ? amethystNotGrown : 0)
-         + (this.bamboo.getValue() ? bambooNotGrown : 0)
-         + (this.beeNest.getValue() ? beeNestNotGrown : 0);
+      int totalNaturalGrowing = (this.kelp.getValue() ? kelpGrowing : 0)
+         + (this.caveVines.getValue() ? caveVinesGrowing : 0)
+         + (this.vines.getValue() ? vinesGrowing : 0)
+         + (this.bamboo.getValue() ? bambooGrowing : 0);
 
-      boolean hasGrown = totalGrown > 0;
-      return new ScanResult(totalNotGrown, hasGrown, deepslatePosSet);
+      boolean hasNaturalGrowing = totalNaturalGrowing > 0;
+      return new ScanResult(totalSuspiciousGrowth, hasNaturalGrowing, deepslatePosSet);
    }
 
    @EventTarget
@@ -476,62 +497,94 @@ public class SusChunkFinder extends Module {
 
       int alphaVal = Math.round(this.alpha.getValue());
       int minSensitivity = Math.round(this.sensitivity.getValue());
+      boolean strict = this.strictFilter.getValue();
 
       Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
       Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
 
-      VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
-      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
+      float baseY, topYBase;
+      if (this.followPlayerY.getValue()) {
+         float py = (float) (EventItemUse.player.getY() - cameraPos.y);
+         baseY = py - 0.05F;
+         topYBase = py + 0.15F;
+      } else {
+         float ry = (float) (this.renderY.getValue() - cameraPos.y);
+         baseY = ry;
+         topYBase = ry + 0.15F;
+      }
 
+      List<ChunkPos> flaggedChunks = new ArrayList<>();
       if (!this.chunkHeatmap.isEmpty()) {
          for (Entry<ChunkPos, Integer> entry : this.chunkHeatmap.entrySet()) {
             ChunkPos pos = entry.getKey();
             int count = entry.getValue();
 
-            if (count >= minSensitivity && !this.isChunkTracked(pos) && EventItemUse.world.getChunkManager().isChunkLoaded(pos.x, pos.z)) {
-               int neighborCount = 0;
-
-               for (int dx = -1; dx <= 1; dx++) {
-                  for (int dz = -1; dz <= 1; dz++) {
-                     if (dx != 0 || dz != 0) {
-                        if (this.loadedChunkPositions.contains(new ChunkPos(pos.x + dx, pos.z + dz))) {
-                           neighborCount++;
-                        }
-                     }
-                  }
-               }
-
-               if (neighborCount >= 3) {
-                  float x0 = (float) ((double) pos.getStartX() - cameraPos.x);
-                  float z0 = (float) ((double) pos.getStartZ() - cameraPos.z);
-                  float x1 = x0 + 16.0F;
-                  float z1 = z0 + 16.0F;
-                  float y0 = (float) (63.0 - cameraPos.y);
-                  float y1 = (float) (63.1 - cameraPos.y);
-
-                  int fillAlpha = Math.max(15, alphaVal / 3);
-                  drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x1, y1, z1, 255, 0, 0, fillAlpha);
-                  drawBoxOutline(lineConsumer, matrix, x0, y0, z0, x1, y1, z1, 255, 0, 0, alphaVal);
-               }
+            boolean isExcluded = strict && this.isChunkTracked(pos);
+            if (count >= minSensitivity && !isExcluded && EventItemUse.world.getChunkManager().isChunkLoaded(pos.x, pos.z)) {
+               flaggedChunks.add(pos);
             }
          }
       }
 
+      // PASS 1: Filled Quads
+      VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
+      int fillAlphaRed = Math.max(15, alphaVal / 4);
+      int fillAlphaCyan = Math.max(15, alphaVal / 4);
+
+      for (ChunkPos pos : flaggedChunks) {
+         float x0 = (float) ((double) pos.getStartX() - cameraPos.x);
+         float z0 = (float) ((double) pos.getStartZ() - cameraPos.z);
+         float x1 = x0 + 16.0F;
+         float z1 = z0 + 16.0F;
+         drawBoxFaces(quadConsumer, matrix, x0, baseY, z0, x1, topYBase, z1, 255, 0, 0, fillAlphaRed);
+      }
+
       if (!this.suspiciousDeepslateBlocks.isEmpty()) {
          this.suspiciousDeepslateBlocks.removeIf(this::isChunkNotLoaded);
-
          for (BlockPos pos : this.suspiciousDeepslateBlocks) {
             float x0 = (float) ((double) pos.getX() - cameraPos.x);
             float y0 = (float) ((double) pos.getY() - cameraPos.y);
             float z0 = (float) ((double) pos.getZ() - cameraPos.z);
-            float x1 = x0 + 1.0F;
-            float y1 = y0 + 1.0F;
-            float z1 = z0 + 1.0F;
+            drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, 0, 255, 255, fillAlphaCyan);
+         }
+      }
 
-            int fillAlpha = Math.max(15, alphaVal / 4);
-            drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x1, y1, z1, 0, 255, 255, fillAlpha);
-            drawBoxOutline(lineConsumer, matrix, x0, y0, z0, x1, y1, z1, 0, 255, 255, alphaVal);
+      // PASS 2: Outlines / Lines
+      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
+
+      float pillarBottom = (float) (EventItemUse.world.getBottomY() - cameraPos.y);
+      float pillarTop = (float) (EventItemUse.world.getTopYInclusive() - cameraPos.y);
+
+      for (ChunkPos pos : flaggedChunks) {
+         float x0 = (float) ((double) pos.getStartX() - cameraPos.x);
+         float z0 = (float) ((double) pos.getStartZ() - cameraPos.z);
+         float x1 = x0 + 16.0F;
+         float z1 = z0 + 16.0F;
+
+         drawBoxOutline(lineConsumer, matrix, x0, baseY, z0, x1, topYBase, z1, 255, 0, 0, alphaVal);
+
+         if (this.fullHeightPillars.getValue()) {
+            lineConsumer.vertex(matrix, x0, pillarBottom, z0).color(255, 0, 0, alphaVal);
+            lineConsumer.vertex(matrix, x0, pillarTop, z0).color(255, 0, 0, alphaVal);
+
+            lineConsumer.vertex(matrix, x1, pillarBottom, z0).color(255, 0, 0, alphaVal);
+            lineConsumer.vertex(matrix, x1, pillarTop, z0).color(255, 0, 0, alphaVal);
+
+            lineConsumer.vertex(matrix, x1, pillarBottom, z1).color(255, 0, 0, alphaVal);
+            lineConsumer.vertex(matrix, x1, pillarTop, z1).color(255, 0, 0, alphaVal);
+
+            lineConsumer.vertex(matrix, x0, pillarBottom, z1).color(255, 0, 0, alphaVal);
+            lineConsumer.vertex(matrix, x0, pillarTop, z1).color(255, 0, 0, alphaVal);
+         }
+      }
+
+      if (!this.suspiciousDeepslateBlocks.isEmpty()) {
+         for (BlockPos pos : this.suspiciousDeepslateBlocks) {
+            float x0 = (float) ((double) pos.getX() - cameraPos.x);
+            float y0 = (float) ((double) pos.getY() - cameraPos.y);
+            float z0 = (float) ((double) pos.getZ() - cameraPos.z);
+            drawBoxOutline(lineConsumer, matrix, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, 0, 255, 255, alphaVal);
          }
       }
 
