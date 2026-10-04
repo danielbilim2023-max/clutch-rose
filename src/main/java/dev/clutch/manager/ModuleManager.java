@@ -23,6 +23,7 @@ import dev.clutch.module.impl.player.NoPush;
 import dev.clutch.module.impl.player.PvpSafe;
 import dev.clutch.module.impl.player.UseWorldTracker;
 import dev.clutch.module.impl.player.AuctionHelper;
+import dev.clutch.module.impl.player.SusChunkFinder;
 import dev.clutch.event.EventTarget;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
@@ -207,7 +208,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       // kj, uk, wi, ej, nk, ai, ki, ii, ji, mm, om, cm, sl, tl, xl, ul) had no declarations
       // anywhere in src and were removed from registration. Lowercase aliases resolved:
       // jj=Gamma, lm=NameProtect, pm=UnHook, gm=FakePlayer.
-      Module[] temp1 = new Module[75];
+      Module[] temp1 = new Module[76];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -283,6 +284,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[72] = new DanjHelper();
       temp1[73] = new AutoMsg();
       temp1[74] = new TargetStrafe();
+      temp1[75] = new SusChunkFinder();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

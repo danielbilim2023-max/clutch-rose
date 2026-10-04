@@ -51,7 +51,8 @@
     "PlayerEntityRenderStateMixin",
     "PlayerEntityModelMixin",
     "ItemEntityRendererMixin",
-    "ItemEntityRenderStateMixin"
+    "ItemEntityRenderStateMixin",
+    "ClientChunkManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
