@@ -75,7 +75,7 @@ public abstract class KeyboardInputMixin extends Input {
             forward < 0.0F,
             strafe > 0.0F,
             strafe < 0.0F,
-            this.settings.jumpKey.isPressed(),
+            this.settings.jumpKey.isPressed() || event.isJump(),
             this.settings.sneakKey.isPressed(),
             this.settings.sprintKey.isPressed()
          );

@@ -164,7 +164,7 @@ public class DiscordManager implements IMinecraft {
             .setState("User: " + v1)
             .setButtons(
                Mn.create("Telegram", "https://t.me/ClutchClients"),
-               Mn.create("Discord", "https://discord.gg/Egn5puSMEh")
+               Mn.create("Discord", "https://discord.gg/papijunior")
             )
             .build();
          Xm.INSTANCE.Discord_UpdatePresence(v3);
