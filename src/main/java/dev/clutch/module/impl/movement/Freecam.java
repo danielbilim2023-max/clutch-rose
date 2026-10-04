@@ -5,12 +5,17 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.Entity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventKeyInput;
+import dev.clutch.event.impl.EventMouseButton;
+import dev.clutch.event.impl.EventMouseScroll;
 import dev.clutch.event.impl.EventPlayerInput;
 import dev.clutch.event.impl.EventRaytrace;
+import dev.clutch.event.impl.EventScreenOpen;
 import dev.clutch.event.impl.EventSendPacket;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.module.Category;
@@ -26,50 +31,91 @@ import dev.clutch.module.setting.SliderSetting;
 )
 @Environment(EnvType.CLIENT)
 public class Freecam extends Module {
-   public final SliderSetting speed = new SliderSetting(this, "Speed", 1.0F, 0.1F, 10.0F, 0.1F);
+   public final SliderSetting speed = new SliderSetting(this, "Speed", 1.0F, 1.0F, 10.0F, 0.1F);
    public final BooleanSetting continueWalking = new BooleanSetting(this, "Continue Walking", true);
 
-   private static Freecam instance;
+   public static Freecam INSTANCE;
 
-   private double camX, camY, camZ;
-   private double prevX, prevY, prevZ;
-   private float camYaw, camPitch;
-   private float prevYaw, prevPitch;
+   public Vec3d currentPos = Vec3d.ZERO;
+   public Vec3d prevPos = Vec3d.ZERO;
+   public float yaw;
+   public float pitch;
+   public float prevYaw;
+   public float prevPitch;
+
    private Perspective savedPerspective;
-
-   private boolean walkForward, walkBack, walkLeft, walkRight, walkJump, walkSneak;
+   private double savedFovEffectScale = 1.0D;
+   private boolean savedBobView = true;
+   private double currentSpeed;
+   private boolean inFwd;
+   private boolean inBack;
+   private boolean inRight;
+   private boolean inLeft;
+   private boolean inUp;
+   private boolean inDown;
+   private boolean walkFwd;
+   private boolean walkBack;
+   private boolean walkRight;
+   private boolean walkLeft;
+   private boolean walkUp;
+   private boolean walkDown;
 
    public Freecam() {
       super();
-      instance = this;
+      INSTANCE = this;
    }
 
    public static Freecam getInstance() {
-      return instance;
+      return INSTANCE;
    }
 
    @Override
    protected void onEnable() {
-      if (EventItemUse.player == null || EventItemUse.world == null) return;
-
-      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      this.camX = this.prevX = cameraPos.x;
-      this.camY = this.prevY = cameraPos.y;
-      this.camZ = this.prevZ = cameraPos.z;
-      this.camYaw = this.prevYaw = EventItemUse.player.getYaw();
-      this.camPitch = this.prevPitch = EventItemUse.player.getPitch();
-
-      this.savedPerspective = EventItemUse.options.getPerspective();
-      if (this.savedPerspective.isFirstPerson()) {
-         EventItemUse.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+      if (EventItemUse.player == null || EventItemUse.world == null || EventItemUse.options == null) {
+         this.setEnabled(false);
+         return;
       }
 
-      this.walkForward = EventItemUse.options.forwardKey.isPressed();
-      this.walkBack = EventItemUse.options.backKey.isPressed();
-      this.walkLeft = EventItemUse.options.leftKey.isPressed();
-      this.walkRight = EventItemUse.options.rightKey.isPressed();
-      this.walkJump = EventItemUse.options.jumpKey.isPressed();
-      this.walkSneak = EventItemUse.options.sneakKey.isPressed();
+      this.savedFovEffectScale = EventItemUse.options.getFovEffectScale().getValue();
+      this.savedBobView = EventItemUse.options.getBobView().getValue();
+      EventItemUse.options.getFovEffectScale().setValue(0.0D);
+      EventItemUse.options.getBobView().setValue(false);
+
+      this.yaw = EventItemUse.player.getYaw();
+      this.pitch = EventItemUse.player.getPitch();
+      this.savedPerspective = EventItemUse.options.getPerspective();
+      this.currentSpeed = this.speed.getValue();
+      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
+      this.currentPos = cameraPos;
+      this.prevPos = cameraPos;
+      if (EventItemUse.options.getPerspective() == Perspective.THIRD_PERSON_FRONT) {
+         this.yaw += 180.0F;
+         this.pitch *= -1.0F;
+      }
+
+      this.prevYaw = this.yaw;
+      this.prevPitch = this.pitch;
+      if (this.continueWalking.getValue()) {
+         this.walkFwd = EventItemUse.options.forwardKey.isPressed();
+         this.walkBack = EventItemUse.options.backKey.isPressed();
+         this.walkRight = EventItemUse.options.rightKey.isPressed();
+         this.walkLeft = EventItemUse.options.leftKey.isPressed();
+         this.walkUp = EventItemUse.options.jumpKey.isPressed();
+         this.walkDown = EventItemUse.options.sneakKey.isPressed();
+         this.inFwd = false;
+         this.inBack = false;
+         this.inRight = false;
+         this.inLeft = false;
+         this.inUp = false;
+         this.inDown = false;
+      } else {
+         this.inFwd = EventItemUse.options.forwardKey.isPressed();
+         this.inBack = EventItemUse.options.backKey.isPressed();
+         this.inRight = EventItemUse.options.rightKey.isPressed();
+         this.inLeft = EventItemUse.options.leftKey.isPressed();
+         this.inUp = EventItemUse.options.jumpKey.isPressed();
+         this.inDown = EventItemUse.options.sneakKey.isPressed();
+      }
       this.releaseKeys();
 
       super.onEnable();
@@ -77,11 +123,27 @@ public class Freecam extends Module {
 
    @Override
    protected void onDisable() {
-      super.onDisable();
-      this.releaseKeys();
-      if (EventItemUse.options != null && this.savedPerspective != null) {
-         EventItemUse.options.setPerspective(this.savedPerspective);
+      if (EventItemUse.player != null) {
+         this.walkFwd = false;
+         this.walkBack = false;
+         this.walkRight = false;
+         this.walkLeft = false;
+         this.walkUp = false;
+         this.walkDown = false;
+         this.releaseKeys();
+         this.prevPos = this.currentPos;
+         this.prevYaw = this.yaw;
+         this.prevPitch = this.pitch;
+         super.onDisable();
+      }
+      if (EventItemUse.options != null) {
+         EventItemUse.options.setPerspective(this.savedPerspective != null ? this.savedPerspective : Perspective.FIRST_PERSON);
          this.savedPerspective = null;
+         try {
+            EventItemUse.options.getFovEffectScale().setValue(this.savedFovEffectScale);
+            EventItemUse.options.getBobView().setValue(this.savedBobView);
+         } catch (Exception ignored) {
+         }
       }
    }
 
@@ -95,93 +157,236 @@ public class Freecam extends Module {
       EventItemUse.options.sneakKey.setPressed(false);
    }
 
-   private boolean pressed(KeyBinding key) {
-      if (EventItemUse.player == null) return false;
+   private static int boundKeyCode(KeyBinding key) {
       try {
          InputUtil.Key bound = InputUtil.fromTranslationKey(key.getBoundKeyTranslationKey());
-         long handle = EventItemUse.getWindow().getHandle();
-         if (bound.getCategory() == InputUtil.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(handle, bound.getCode()) == GLFW.GLFW_PRESS;
-         }
-         return GLFW.glfwGetKey(handle, bound.getCode()) == GLFW.GLFW_PRESS;
+         return bound.getCategory() == InputUtil.Type.KEYSYM ? bound.getCode() : -1;
+      } catch (Exception e) {
+         return -1;
+      }
+   }
+
+   private static int boundMouseCode(KeyBinding key) {
+      try {
+         InputUtil.Key bound = InputUtil.fromTranslationKey(key.getBoundKeyTranslationKey());
+         return bound.getCategory() == InputUtil.Type.MOUSE ? bound.getCode() : -1;
+      } catch (Exception e) {
+         return -1;
+      }
+   }
+
+   private static boolean isF3Held() {
+      try {
+         return GLFW.glfwGetKey(EventItemUse.getWindow().getHandle(), GLFW.GLFW_KEY_F3) == GLFW.GLFW_PRESS;
       } catch (Exception e) {
          return false;
       }
+   }
+
+
+   @EventTarget
+   public void onScreenOpen(EventScreenOpen event) {
+      this.releaseKeys();
+      this.prevPos = this.currentPos;
+      this.prevYaw = this.yaw;
+      this.prevPitch = this.pitch;
    }
 
    @EventTarget
    public void onTick(EventTick event) {
       if (EventItemUse.player == null || EventItemUse.world == null || EventItemUse.options == null) return;
 
+      Entity cameraEntity = EventItemUse.getCameraEntity();
+      if (cameraEntity != null && cameraEntity.isInsideWall()) {
+         cameraEntity.noClip = true;
+      }
+
       if (this.continueWalking.getValue()) {
-         EventItemUse.options.forwardKey.setPressed(this.walkForward);
+         EventItemUse.options.forwardKey.setPressed(this.walkFwd);
          EventItemUse.options.backKey.setPressed(this.walkBack);
-         EventItemUse.options.leftKey.setPressed(this.walkLeft);
          EventItemUse.options.rightKey.setPressed(this.walkRight);
-         EventItemUse.options.jumpKey.setPressed(this.walkJump);
-         EventItemUse.options.sneakKey.setPressed(this.walkSneak);
+         EventItemUse.options.leftKey.setPressed(this.walkLeft);
+         EventItemUse.options.jumpKey.setPressed(this.walkUp);
+         EventItemUse.options.sneakKey.setPressed(this.walkDown);
+      }
+      if (this.savedPerspective != null && !this.savedPerspective.isFirstPerson()) {
+         EventItemUse.options.setPerspective(Perspective.FIRST_PERSON);
       }
 
-      double speedVal = this.speed.getValue();
-      double mult = this.pressed(EventItemUse.options.sprintKey) ? 1.0 : 0.5;
+      Vec3d fwd = Vec3d.fromPolar(0.0F, this.yaw);
+      Vec3d rgt = Vec3d.fromPolar(0.0F, this.yaw + 90.0F);
+      double mult = EventItemUse.options.sprintKey.isPressed() ? 1.0D : 0.5D;
+      double dx = 0.0D;
+      double dy = 0.0D;
+      double dz = 0.0D;
+      boolean straight = false;
+      boolean side = false;
 
-      double rad = Math.toRadians(this.camYaw);
-      double fwdX = -Math.sin(rad);
-      double fwdZ = Math.cos(rad);
-      double strafeX = -Math.cos(rad);
-      double strafeZ = -Math.sin(rad);
-
-      double dx = 0.0, dy = 0.0, dz = 0.0;
-      boolean straight = false, side = false;
-
-      if (this.pressed(EventItemUse.options.forwardKey)) {
-         dx += fwdX * mult * speedVal;
-         dz += fwdZ * mult * speedVal;
+      if (this.inFwd) {
+         dx += fwd.x * mult * this.currentSpeed;
+         dz += fwd.z * mult * this.currentSpeed;
          straight = true;
       }
-      if (this.pressed(EventItemUse.options.backKey)) {
-         dx -= fwdX * mult * speedVal;
-         dz -= fwdZ * mult * speedVal;
+      if (this.inBack) {
+         dx -= fwd.x * mult * this.currentSpeed;
+         dz -= fwd.z * mult * this.currentSpeed;
          straight = true;
       }
-      if (this.pressed(EventItemUse.options.rightKey)) {
-         dx += strafeX * mult * speedVal;
-         dz += strafeZ * mult * speedVal;
+      if (this.inRight) {
+         dx += rgt.x * mult * this.currentSpeed;
+         dz += rgt.z * mult * this.currentSpeed;
          side = true;
       }
-      if (this.pressed(EventItemUse.options.leftKey)) {
-         dx -= strafeX * mult * speedVal;
-         dz -= strafeZ * mult * speedVal;
+      if (this.inLeft) {
+         dx -= rgt.x * mult * this.currentSpeed;
+         dz -= rgt.z * mult * this.currentSpeed;
          side = true;
       }
       if (straight && side) {
-         double norm = 1.0 / Math.sqrt(2.0);
+         double norm = 1.0D / Math.sqrt(2.0D);
          dx *= norm;
          dz *= norm;
       }
-      if (this.pressed(EventItemUse.options.jumpKey)) {
-         dy += mult * speedVal;
+      if (this.inUp) {
+         dy += mult * this.currentSpeed;
       }
-      if (this.pressed(EventItemUse.options.sneakKey)) {
-         dy -= mult * speedVal;
+      if (this.inDown) {
+         dy -= mult * this.currentSpeed;
       }
 
-      this.prevX = this.camX;
-      this.prevY = this.camY;
-      this.prevZ = this.camZ;
-      this.camX += dx;
-      this.camY += dy;
-      this.camZ += dz;
+      this.prevPos = this.currentPos;
+      this.currentPos = new Vec3d(
+         this.currentPos.x + dx,
+         this.currentPos.y + dy,
+         this.currentPos.z + dz
+      );
+   }
+
+   @EventTarget
+   public void onKeyInput(EventKeyInput event) {
+      if (EventItemUse.player == null || EventItemUse.options == null) return;
+      if (isF3Held()) return;
+      int code = event.getKey();
+      boolean down = event.getAction() != 0;
+      boolean matched = false;
+      if (boundKeyCode(EventItemUse.options.forwardKey) == code && code != -1) {
+         this.inFwd = down;
+         EventItemUse.options.forwardKey.setPressed(false);
+         matched = true;
+      }
+      if (boundKeyCode(EventItemUse.options.backKey) == code && code != -1) {
+         this.inBack = down;
+         EventItemUse.options.backKey.setPressed(false);
+         matched = true;
+      }
+      if (boundKeyCode(EventItemUse.options.rightKey) == code && code != -1) {
+         this.inRight = down;
+         EventItemUse.options.rightKey.setPressed(false);
+         matched = true;
+      }
+      if (boundKeyCode(EventItemUse.options.leftKey) == code && code != -1) {
+         this.inLeft = down;
+         EventItemUse.options.leftKey.setPressed(false);
+         matched = true;
+      }
+      if (boundKeyCode(EventItemUse.options.jumpKey) == code && code != -1) {
+         this.inUp = down;
+         EventItemUse.options.jumpKey.setPressed(false);
+         matched = true;
+      }
+      if (boundKeyCode(EventItemUse.options.sneakKey) == code && code != -1) {
+         this.inDown = down;
+         EventItemUse.options.sneakKey.setPressed(false);
+         matched = true;
+      }
+      if (matched) {
+         event.setCancelled(true);
+      }
+   }
+
+   @EventTarget
+   public void onMouseInput(EventMouseButton event) {
+      if (EventItemUse.player == null || EventItemUse.options == null) return;
+      if (isF3Held()) return;
+      int button = event.getButton();
+      boolean down = event.getAction() != 0;
+      boolean matched = false;
+      if (boundMouseCode(EventItemUse.options.forwardKey) == button && button != -1) {
+         this.inFwd = down;
+         EventItemUse.options.forwardKey.setPressed(false);
+         matched = true;
+      }
+      if (boundMouseCode(EventItemUse.options.backKey) == button && button != -1) {
+         this.inBack = down;
+         EventItemUse.options.backKey.setPressed(false);
+         matched = true;
+      }
+      if (boundMouseCode(EventItemUse.options.rightKey) == button && button != -1) {
+         this.inRight = down;
+         EventItemUse.options.rightKey.setPressed(false);
+         matched = true;
+      }
+      if (boundMouseCode(EventItemUse.options.leftKey) == button && button != -1) {
+         this.inLeft = down;
+         EventItemUse.options.leftKey.setPressed(false);
+         matched = true;
+      }
+      if (boundMouseCode(EventItemUse.options.jumpKey) == button && button != -1) {
+         this.inUp = down;
+         EventItemUse.options.jumpKey.setPressed(false);
+         matched = true;
+      }
+      if (boundMouseCode(EventItemUse.options.sneakKey) == button && button != -1) {
+         this.inDown = down;
+         EventItemUse.options.sneakKey.setPressed(false);
+         matched = true;
+      }
+      if (matched) {
+         event.setCancelled(true);
+      }
+   }
+
+   @EventTarget
+   public void onScrollWheel(EventMouseScroll event) {
+      this.currentSpeed += event.getVertical() * 0.25D * this.currentSpeed;
+      if (this.currentSpeed < 0.1D) {
+         this.currentSpeed = 0.1D;
+      }
+      event.setCancelled(true);
+   }
+
+   public void updateRotation(double dx, double dy) {
+      this.prevYaw = this.yaw;
+      this.prevPitch = this.pitch;
+      this.yaw = (float) ((double) this.yaw + dx);
+      this.pitch = (float) ((double) this.pitch + dy);
+      this.pitch = MathHelper.clamp(this.pitch, -90.0F, 90.0F);
+   }
+
+   public double getInterpolatedX(float td) {
+      return MathHelper.lerp((double) td, this.prevPos.x, this.currentPos.x);
+   }
+
+   public double getInterpolatedY(float td) {
+      return MathHelper.lerp((double) td, this.prevPos.y, this.currentPos.y);
+   }
+
+   public double getInterpolatedZ(float td) {
+      return MathHelper.lerp((double) td, this.prevPos.z, this.currentPos.z);
+   }
+
+   public double getInterpolatedYaw(float td) {
+      return MathHelper.lerpAngleDegrees(td, this.prevYaw, this.yaw);
+   }
+
+   public double getInterpolatedPitch(float td) {
+      return MathHelper.lerpAngleDegrees(td, this.prevPitch, this.pitch);
    }
 
    @EventTarget
    public void onLook(EventPlayerInput event) {
       if (EventItemUse.player == null) return;
-      this.prevYaw = this.camYaw;
-      this.prevPitch = this.camPitch;
-      this.camYaw += (float) (event.getYaw() * 0.15);
-      this.camPitch += (float) (event.getPitch() * 0.15);
-      this.camPitch = MathHelper.clamp(this.camPitch, -90.0F, 90.0F);
+      this.updateRotation(event.getYaw() * 0.15D, event.getPitch() * 0.15D);
       event.setCancelled(true);
    }
 
@@ -190,9 +395,9 @@ public class Freecam extends Module {
       if (EventItemUse.player == null) return;
       float tickDelta = EventItemUse.getRenderTickCounter().getTickProgress(true);
       event.setPos(new Vec3d(
-         MathHelper.lerp(tickDelta, this.prevX, this.camX),
-         MathHelper.lerp(tickDelta, this.prevY, this.camY),
-         MathHelper.lerp(tickDelta, this.prevZ, this.camZ)
+         this.getInterpolatedX(tickDelta),
+         this.getInterpolatedY(tickDelta),
+         this.getInterpolatedZ(tickDelta)
       ));
    }
 
@@ -200,7 +405,7 @@ public class Freecam extends Module {
    public void onCameraRot(EventRaytrace event) {
       if (EventItemUse.player == null) return;
       float tickDelta = event.getPartialTicks();
-      event.setYaw(MathHelper.lerp(tickDelta, this.prevYaw, this.camYaw));
-      event.setPitch(MathHelper.lerp(tickDelta, this.prevPitch, this.camPitch));
+      event.setYaw((float) this.getInterpolatedYaw(tickDelta));
+      event.setPitch((float) this.getInterpolatedPitch(tickDelta));
    }
 }

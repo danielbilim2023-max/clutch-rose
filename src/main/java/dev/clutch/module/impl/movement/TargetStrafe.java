@@ -259,7 +259,10 @@ public class TargetStrafe extends Module {
          Vec3d targetPos = target.getEntityPos();
          double radius = this.strafeDistance.getValue().doubleValue();
          int dir = this.getDirection();
-         double speed = this.strafeSpeed.getValue().doubleValue();
+         // Legit cap: vanilla sprint is ~0.28 blocks/tick. Direct setVelocity
+         // above that can never match Grim's simulation - use Input mode
+         // (vanilla physics) for anything faster.
+         double speed = Math.min(this.strafeSpeed.getValue().doubleValue(), 0.28D);
 
          Vec3d dest = this.computeDestination(target, playerPos, targetPos, radius, dir, speed);
          Vec3d dirVec = dest.subtract(playerPos).normalize();
@@ -270,14 +273,22 @@ public class TargetStrafe extends Module {
          EventItemUse.player.setVelocity(vx, EventItemUse.player.getVelocity().y, vz);
       }
 
+      // Rate-limited turn instead of an instant snap (instant snaps trip
+      // rotation checks such as DmModulo360).
       if (this.faceTarget.getValue()) {
          double dx = target.getX() - EventItemUse.player.getX();
          double dz = target.getZ() - EventItemUse.player.getZ();
-         float yaw = (float)Math.toDegrees(Math.atan2(-dx, dz));
-         EventItemUse.player.setYaw(yaw);
+         if (dx * dx + dz * dz > 1.0E-6D) {
+            float targetYaw = (float)Math.toDegrees(Math.atan2(-dx, dz));
+            float cur = EventItemUse.player.getYaw();
+            float diff = MathHelper.wrapDegrees(targetYaw - cur);
+            EventItemUse.player.setYaw(cur + MathHelper.clamp(diff, -25.0F, 25.0F));
+         }
       }
 
-      if (this.sprint.getValue() && EventItemUse.player.isOnGround()) {
+      // Only sprint when actually moving forward like vanilla would. Forcing
+      // sprint while strafing sideways is a permanent Simulation mismatch.
+      if (this.sprint.getValue() && EventItemUse.player.isOnGround() && EventItemUse.options.forwardKey.isPressed()) {
          EventItemUse.player.setSprinting(true);
       }
    }

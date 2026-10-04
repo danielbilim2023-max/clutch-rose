@@ -175,7 +175,7 @@ public class AttackAura extends Module implements Jf {
    private LivingEntity f261;
    public SliderSetting spiralHeight;
    private float f255;
-   public SliderSetting attackRange = new SliderSetting(this, "Attack range", 3.0F, 2.5F, 6.0F, 0.1F);
+   public SliderSetting attackRange = new SliderSetting(this, "Attack range", 3.0F, 2.5F, 3.0F, 0.1F);
    public SliderSetting spiralSpeed;
    public SliderSetting lightningBranches;
    private Vec3d f262;
@@ -400,7 +400,7 @@ public class AttackAura extends Module implements Jf {
 
          return false;
       });
-      this.typeSprint = new ModeSetting(this, "Sprint mode", "Packet", "Silent", "Legit");
+      this.typeSprint = new ModeSetting(this, "Sprint mode", "Legit", "Packet", "Silent");
       this.typeMove = new ModeSetting(
          this,
          "Movement correction",
@@ -1442,7 +1442,7 @@ public class AttackAura extends Module implements Jf {
    public void attackEntity() {
       double result = Kp.getStrictDistance(target);
 
-      if (!(result >= (double)this.attackRange.getValue().floatValue())) {
+      if (!(result >= (double) Math.min(this.attackRange.getValue().floatValue(), 3.0F))) {
          float[] v1 = this.getRanges();
          v1 = new float[]{v1[0], v1[1], v1[0] + v1[1]};
          if (target != null) {

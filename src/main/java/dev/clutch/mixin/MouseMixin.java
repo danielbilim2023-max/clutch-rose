@@ -22,6 +22,8 @@ import dev.clutch.module.impl.render.Emotions;
 import dev.clutch.event.impl.EventJump;
 import dev.clutch.event.impl.EventChatMessage;
 import dev.clutch.event.impl.EventPostMotion;
+import dev.clutch.event.impl.EventMouseButton;
+import dev.clutch.event.impl.EventMouseScroll;
 import dev.clutch.event.impl.EventPlayerInput;
 import dev.clutch.event.impl.EventRender3D;
 import dev.clutch.utils.IMinecraft;
@@ -148,6 +150,32 @@ public class MouseMixin {
 
             ci.cancel();
          }
+      }
+   }
+
+   @Inject(
+      method = {"method_1598"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private void onScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
+      EventMouseScroll event = new EventMouseScroll(horizontal, vertical);
+      event.hook();
+      if (event.isCancelled()) {
+         ci.cancel();
+      }
+   }
+
+   @Inject(
+      method = {"method_1601"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private void onMouseButtonInput(long window, net.minecraft.client.input.MouseInput input, int action, CallbackInfo ci) {
+      EventMouseButton event = new EventMouseButton(input.button(), action);
+      event.hook();
+      if (event.isCancelled()) {
+         ci.cancel();
       }
    }
 }

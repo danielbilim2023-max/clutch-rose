@@ -15,4 +15,10 @@ public interface MinecraftClientAccessor {
    @Mutable
    @Accessor("field_1726")
    void setSession(Session v1);
+
+   @Accessor("field_1730")
+   boolean clutch$getChunkCullingEnabled();
+
+   @Accessor("field_1730")
+   void clutch$setChunkCullingEnabled(boolean v1);
 }

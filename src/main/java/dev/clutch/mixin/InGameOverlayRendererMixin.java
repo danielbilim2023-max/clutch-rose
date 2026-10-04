@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import dev.clutch.module.impl.movement.Freecam;
 import dev.clutch.module.impl.render.NoRender;
 
 @Environment(EnvType.CLIENT)
@@ -33,8 +34,13 @@ public class InGameOverlayRendererMixin {
       cancellable = true
    )
    private static void renderInWallOverlayHook(Sprite sprite, MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
+      Freecam freecam = Freecam.getInstance();
+      if (freecam != null && freecam.isEnabled()) {
+         ci.cancel();
+         return;
+      }
       NoRender noRender = NoRender.getInstance();
-      if (noRender.isEnabled() && noRender.ignoreZalupa.getValue()) {
+      if (noRender != null && noRender.isEnabled() && noRender.ignoreZalupa.getValue()) {
          ci.cancel();
       }
    }

@@ -41,6 +41,7 @@
     "ClientWorldPropertiesMixin",
     "ItemStackTooltipMixin",
     "MinecraftClientAccessor",
+    "MinecraftClientScreenMixin",
     "MixinHandledScreen",
     "MinecraftClientDisconnectMixin",
     "GameMenuScreenMixin",

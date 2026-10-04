@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.utils.helper.Ra;
 import dev.clutch.module.impl.render.Emotions;
+import dev.clutch.event.impl.EventKeyInput;
 import dev.clutch.event.impl.EventPostMotion;
 
 @Environment(EnvType.CLIENT)
@@ -52,6 +53,19 @@ public class KeyboardMixin {
                }
             }
          }
+      }
+   }
+
+   @Inject(
+      method = {"method_1466"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private void onKeyInput(long window, int action, net.minecraft.client.input.KeyInput input, CallbackInfo ci) {
+      EventKeyInput event = new EventKeyInput(input.key(), action);
+      event.hook();
+      if (event.isCancelled()) {
+         ci.cancel();
       }
    }
 }
