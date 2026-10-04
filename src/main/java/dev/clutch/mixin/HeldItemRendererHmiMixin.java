@@ -28,7 +28,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.module.impl.render.HoldMyItems;
 
 import dev.clutch.module.setting.BooleanSetting;
@@ -192,14 +191,6 @@ public abstract class HeldItemRendererHmiMixin {
       HoldMyItems swings = HoldMyItems.getInstance();
       if (swings != null && swings.isEnabled() && swings.hmiEnable.getValue()) {
          boolean isMainHand = hand == Hand.MAIN_HAND;
-         if (isMainHand && AutoTool.isSilentActive()) {
-            ItemStack visual = AutoTool.getVisualItem();
-            if (visual != null) {
-               item = visual;
-            }
-
-            equipProgress = 1.0F;
-         }
 
          Arm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();
          float sideFactor = isMainHand ? 1.0F : -1.0F;

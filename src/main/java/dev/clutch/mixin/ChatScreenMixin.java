@@ -20,7 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.clutch.Client;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({ChatScreen.class})
 public class ChatScreenMixin {
@@ -46,11 +45,11 @@ public class ChatScreenMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void interceptMessage(String message, boolean addToHistory, CallbackInfo AutoTool) {
+   private void interceptMessage(String message, boolean addToHistory, CallbackInfo ci) {
       if (!message.isEmpty()) {
          char prefix = Client.get().commandManager().getPrefix();
          if (message.charAt(0) == prefix) {
-            AutoTool.cancel();
+            ci.cancel();
             Client.get().commandManager().handleMessage(message);
          }
       }
@@ -60,7 +59,7 @@ public class ChatScreenMixin {
       method = {"method_25394"},
       at = {@At("TAIL")}
    )
-   private void clutch$renderSuggestions(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo AutoTool) {
+   private void clutch$renderSuggestions(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       this.clutch$boxCount = 0;
       String text = this.chatField.getText();
       char prefix = Client.get().commandManager().getPrefix();

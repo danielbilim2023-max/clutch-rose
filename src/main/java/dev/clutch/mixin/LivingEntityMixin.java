@@ -18,13 +18,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import dev.clutch.module.impl.player.NoDelay;
 import dev.clutch.utils.IMinecraft;
 import dev.clutch.utils.PacketUtil;
 import dev.clutch.event.impl.EventFOV;
 import dev.clutch.event.impl.EventPreMotion;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({LivingEntity.class})
 public abstract class LivingEntityMixin implements IMinecraft {
@@ -42,14 +39,6 @@ public abstract class LivingEntityMixin implements IMinecraft {
       )}
    )
    private int modifyJumpTicks(int original) {
-      LivingEntity self = (LivingEntity)(Object)this;
-      if (self instanceof ClientPlayerEntity) {
-         NoDelay noDelay = NoDelay.get();
-         if (noDelay != null && noDelay.isEnabled() && noDelay.jump.getValue()) {
-            return PacketUtil.randomInt(0, 3);
-         }
-      }
-
       return original;
    }
 

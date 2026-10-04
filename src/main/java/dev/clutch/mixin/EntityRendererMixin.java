@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.clutch.module.impl.render.NameTag;
 
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.command.Command;
 @Environment(EnvType.CLIENT)
 @Mixin({EntityRenderer.class})
@@ -28,12 +27,12 @@ public class EntityRendererMixin<T extends Entity, S extends EntityRenderState> 
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onRenderLabelIfPresent(S state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraRenderState, CallbackInfo AutoTool) {
+   private void onRenderLabelIfPresent(S state, MatrixStack matrices, OrderedRenderCommandQueue queue, CameraRenderState cameraRenderState, CallbackInfo ci) {
       NameTag esp = NameTag.get();
       if (esp != null && esp.isEnabled()) {
          if (state.entityType == EntityType.PLAYER && esp.player.getValue()) {
             if (state.displayName == null) {
-               AutoTool.cancel();
+               ci.cancel();
             }
          }
       }

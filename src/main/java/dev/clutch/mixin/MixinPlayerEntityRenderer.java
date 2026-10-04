@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.utils.helper.La;
 import dev.clutch.utils.helper.Pa;
 import dev.clutch.module.impl.render.NameTag;
@@ -40,20 +39,6 @@ public class MixinPlayerEntityRenderer {
    private void onUpdateRenderState(PlayerLikeEntity player, PlayerEntityRenderState state, float tickDelta, CallbackInfo ci) {
       if (state instanceof Pa carrier) {
          carrier.clutch$setEmotePose(La.INSTANCE.poseFor(player.getUuid()));
-      }
-
-      if (player == MinecraftClient.getInstance().player && AutoTool.isSilentActive()) {
-         ItemStack visual = AutoTool.getVisualItem();
-         if (visual != null) {
-            Arm mainArm = player.getMainArm();
-            if (mainArm == Arm.RIGHT) {
-               state.rightHandItem = visual;
-               MinecraftClient.getInstance().getItemModelManager().updateForLivingEntity(state.rightHandItemState, visual, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, player);
-            } else {
-               state.leftHandItem = visual;
-               MinecraftClient.getInstance().getItemModelManager().updateForLivingEntity(state.leftHandItemState, visual, ItemDisplayContext.THIRD_PERSON_LEFT_HAND, player);
-            }
-         }
       }
 
       NameTag esp = NameTag.get();

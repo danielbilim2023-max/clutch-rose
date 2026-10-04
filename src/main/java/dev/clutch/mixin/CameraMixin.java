@@ -20,7 +20,6 @@ import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.event.impl.EventSendPacket;
 import dev.clutch.event.impl.EventRaytrace;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({Camera.class})
 public abstract class CameraMixin {
@@ -42,7 +41,7 @@ public abstract class CameraMixin {
       method = {"method_19321"},
       at = {@At("HEAD")}
    )
-   private void onUpdateHead(World area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickProgress, CallbackInfo AutoTool) {
+   private void onUpdateHead(World area, Entity focusedEntity, boolean thirdPerson, boolean inverseView, float tickProgress, CallbackInfo ci) {
       this.night$inverseView = thirdPerson && inverseView;
       if (focusedEntity != null) {
          this.night$originalYaw = focusedEntity.getYaw(tickProgress);
@@ -94,11 +93,11 @@ public abstract class CameraMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void posHook(Vec3d pos, CallbackInfo AutoTool) {
+   private void posHook(Vec3d pos, CallbackInfo ci) {
       EventSendPacket event = new EventSendPacket(pos);
       event.hook();
       this.pos = pos = event.getPos();
       this.blockPos.set(pos.x, pos.y, pos.z);
-      AutoTool.cancel();
+      ci.cancel();
    }
 }

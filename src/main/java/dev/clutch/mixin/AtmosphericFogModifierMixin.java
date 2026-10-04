@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.clutch.module.impl.render.WorldTweaks;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({AtmosphericFogModifier.class})
 public class AtmosphericFogModifierMixin {
@@ -34,7 +33,7 @@ public class AtmosphericFogModifierMixin {
       method = {"method_42591"},
       at = {@At("RETURN")}
    )
-   private void onApplyStartEnd(FogData fogData, Camera camera, ClientWorld world, float viewDistance, RenderTickCounter tickCounter, CallbackInfo AutoTool) {
+   private void onApplyStartEnd(FogData fogData, Camera camera, ClientWorld world, float viewDistance, RenderTickCounter tickCounter, CallbackInfo ci) {
       WorldTweaks worldTweaks = WorldTweaks.get();
       if (worldTweaks != null && worldTweaks.isEnabled() && worldTweaks.fogs.getValue()) {
          float end = worldTweaks.fog.getValue();

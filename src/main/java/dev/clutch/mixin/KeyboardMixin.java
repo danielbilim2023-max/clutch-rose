@@ -16,7 +16,6 @@ import dev.clutch.utils.helper.Ra;
 import dev.clutch.module.impl.render.Emotions;
 import dev.clutch.event.impl.EventPostMotion;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({Keyboard.class})
 public class KeyboardMixin {
@@ -28,7 +27,7 @@ public class KeyboardMixin {
       method = {"method_1466"},
       at = {@At("HEAD")}
    )
-   private void onKey(long window, int action, KeyInput input, CallbackInfo AutoTool) {
+   private void onKey(long window, int action, KeyInput input, CallbackInfo ci) {
       Screen screen = this.client.currentScreen;
       int key = input.key();
       if (key != -1 && key != 0) {
@@ -36,7 +35,7 @@ public class KeyboardMixin {
             if (action == 1 && key == 256 && Ra.isOpen()) {
                Ra.requestCancel();
                Ra.close(this.client);
-               AutoTool.cancel();
+               ci.cancel();
             } else {
                Emotions emotions = Emotions.get();
                if (emotions != null && emotions.isEnabled() && screen == null && key == emotions.wheelBind.getValue()) {

@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.module.impl.render.NoRender;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({InGameOverlayRenderer.class})
 public class InGameOverlayRendererMixin {
@@ -21,10 +20,10 @@ public class InGameOverlayRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private static void renderFireOverlayHook(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Sprite sprite, CallbackInfo AutoTool) {
+   private static void renderFireOverlayHook(MatrixStack matrices, VertexConsumerProvider vertexConsumers, Sprite sprite, CallbackInfo ci) {
       NoRender noRender = NoRender.getInstance();
       if (noRender.isEnabled() && noRender.ignoreFire.getValue()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -33,10 +32,10 @@ public class InGameOverlayRendererMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private static void renderInWallOverlayHook(Sprite sprite, MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo AutoTool) {
+   private static void renderInWallOverlayHook(Sprite sprite, MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
       NoRender noRender = NoRender.getInstance();
       if (noRender.isEnabled() && noRender.ignoreZalupa.getValue()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 }

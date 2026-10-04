@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.clutch.event.Event;
 import dev.clutch.event.impl.EventBlockBreak;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({ClientPlayerInteractionManager.class})
 public class ClientPlayerInteractionManagerMixin {
@@ -37,11 +36,11 @@ public class ClientPlayerInteractionManagerMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onAttackEntity(PlayerEntity player, Entity target, CallbackInfo AutoTool) {
+   private void onAttackEntity(PlayerEntity player, Entity target, CallbackInfo ci) {
       Event event = new Event(target);
       event.hook();
       if (event.isCancelled()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -50,11 +49,11 @@ public class ClientPlayerInteractionManagerMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   public void stopUsingItemHook(CallbackInfo AutoTool) {
+   public void stopUsingItemHook(CallbackInfo ci) {
       EventBlockBreak event = new EventBlockBreak((byte)2);
       event.hook();
       if (event.isCancelled()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 

@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.Client;
 import dev.clutch.manager.eb;
 import dev.clutch.module.impl.render.NoRender;
@@ -148,13 +147,6 @@ public abstract class InGameHudMixin {
       )}
    )
    private int clutch$spoofHotbarSelectedSlot(int original) {
-      if (AutoTool.isSilentActive()) {
-         int spoofSlot = AutoTool.getVisualSlot();
-         if (spoofSlot >= 0 && spoofSlot < 9) {
-            return spoofSlot;
-         }
-      }
-
       return original;
    }
 
@@ -164,8 +156,5 @@ public abstract class InGameHudMixin {
       cancellable = true
    )
    private void clutch$hideTooltipOnAutoTool(DrawContext context, CallbackInfo ci) {
-      if (AutoTool.isSilentActive()) {
-         ci.cancel();
-      }
    }
 }

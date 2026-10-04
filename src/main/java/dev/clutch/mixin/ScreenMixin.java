@@ -15,7 +15,6 @@ import dev.clutch.utils.animation.Animation;
 import dev.clutch.utils.animation.ap;
 import dev.clutch.utils.PacketUtil;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({Screen.class})
 public abstract class ScreenMixin {
@@ -32,7 +31,7 @@ public abstract class ScreenMixin {
       method = {"method_25426"},
       at = {@At("HEAD")}
    )
-   private void onScreenInit(CallbackInfo AutoTool) {
+   private void onScreenInit(CallbackInfo ci) {
       Screen self = (Screen)(Object)this;
       if (!(self instanceof GuiCategoryPanel)) {
          this.screenOpenAnim.set(0.0);
@@ -45,7 +44,7 @@ public abstract class ScreenMixin {
       method = {"method_47413"},
       at = {@At("HEAD")}
    )
-   private void preRenderWithTooltip(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo AutoTool) {
+   private void preRenderWithTooltip(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       Screen self = (Screen)(Object)this;
       if (!(self instanceof GuiCategoryPanel)) {
          if (!this.screenAnimInitialized) {
@@ -70,7 +69,7 @@ public abstract class ScreenMixin {
       method = {"method_47413"},
       at = {@At("RETURN")}
    )
-   private void postRenderWithTooltip(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo AutoTool) {
+   private void postRenderWithTooltip(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       Screen self = (Screen)(Object)this;
       if (!(self instanceof GuiCategoryPanel)) {
          float progress = PacketUtil.clamp(this.screenOpenAnim.get(), 0.0F, 1.0F);

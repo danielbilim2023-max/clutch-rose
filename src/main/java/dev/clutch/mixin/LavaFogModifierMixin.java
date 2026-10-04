@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.module.impl.render.NoRender;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({LavaFogModifier.class})
 public class LavaFogModifierMixin {
@@ -22,12 +21,12 @@ public class LavaFogModifierMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onApplyStartEnd(FogData fogData, Camera camera, ClientWorld world, float viewDistance, RenderTickCounter tickCounter, CallbackInfo AutoTool) {
+   private void onApplyStartEnd(FogData fogData, Camera camera, ClientWorld world, float viewDistance, RenderTickCounter tickCounter, CallbackInfo ci) {
       NoRender noRender = NoRender.getInstance();
       if (noRender != null && noRender.isEnabled() && noRender.ignoreLava.getValue()) {
          fogData.environmentalStart = Float.MAX_VALUE;
          fogData.environmentalEnd = Float.MAX_VALUE;
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 }

@@ -16,7 +16,6 @@ import dev.clutch.utils.IMinecraft;
 import dev.clutch.event.impl.EventSound;
 import dev.clutch.event.impl.EventStep;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({ClientConnection.class})
 public class ClientConnectionMixin {
@@ -28,11 +27,11 @@ public class ClientConnectionMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private static <T extends PacketListener> void triggerReceivePacketEvent(Packet<T> packet, PacketListener listener, CallbackInfo AutoTool) {
+   private static <T extends PacketListener> void triggerReceivePacketEvent(Packet<T> packet, PacketListener listener, CallbackInfo ci) {
       EventStep event = new EventStep(packet, EventStep.rb.RECEIVE);
       event.hook();
       if (event.isCancelled()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -41,17 +40,17 @@ public class ClientConnectionMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   public void triggerSendPacketEvent(Packet<?> packet, CallbackInfo AutoTool) {
+   public void triggerSendPacketEvent(Packet<?> packet, CallbackInfo ci) {
       if (!stackOverflowFix) {
          EventStep event = new EventStep(packet, EventStep.rb.SEND);
          event.hook();
          if (event.isCancelled()) {
-            AutoTool.cancel();
+            ci.cancel();
          }
 
          Packet<?> newPacket = event.getPacket();
          if (newPacket != packet) {
-            AutoTool.cancel();
+            ci.cancel();
             stackOverflowFix = true;
             IMinecraft.EventItemUse.getNetworkHandler().sendPacket(newPacket);
             stackOverflowFix = false;
@@ -62,7 +61,7 @@ public class ClientConnectionMixin {
             EventSound screenCloseEvent = new EventSound(IMinecraft.EventItemUse.currentScreen, closePacket.getSyncId());
             screenCloseEvent.hook();
             if (screenCloseEvent.isCancelled()) {
-               AutoTool.cancel();
+               ci.cancel();
             }
          }
       }

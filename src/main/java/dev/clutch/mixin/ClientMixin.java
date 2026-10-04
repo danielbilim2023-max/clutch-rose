@@ -14,7 +14,6 @@ import dev.clutch.Client;
 import dev.clutch.utils.Aq;
 import dev.clutch.event.impl.EventRenderModel;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({MinecraftClient.class})
 public class ClientMixin {
@@ -22,7 +21,7 @@ public class ClientMixin {
       method = {"method_15993"},
       at = {@At("TAIL")}
    )
-   private void applyDarkMode(CallbackInfo AutoTool) {
+   private void applyDarkMode(CallbackInfo ci) {
       MinecraftClient client = MinecraftClient.getInstance();
       Aq.enableImmersiveDarkMode(client.getWindow().getHandle());
    }
@@ -31,7 +30,7 @@ public class ClientMixin {
       method = {"method_1574"},
       at = {@At("TAIL")}
    )
-   private void publishClientTick(CallbackInfo AutoTool) {
+   private void publishClientTick(CallbackInfo ci) {
       MinecraftClient client = (MinecraftClient)(Object)this;
       if (!client.isPaused()) {
          ClientPlayerEntity player = client.player;

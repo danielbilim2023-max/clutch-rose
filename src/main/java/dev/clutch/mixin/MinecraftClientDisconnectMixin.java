@@ -7,9 +7,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.PvpSafe;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({MinecraftClient.class})
 public class MinecraftClientDisconnectMixin {
@@ -18,10 +15,7 @@ public class MinecraftClientDisconnectMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void pvpSafe$blockLeave(CallbackInfo AutoTool) {
-      if (PvpSafe.isActive()) {
-         AutoTool.cancel();
-      }
+   private void pvpSafe$blockLeave(CallbackInfo ci) {
    }
 
    @Inject(
@@ -29,9 +23,6 @@ public class MinecraftClientDisconnectMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void pvpSafe$blockLeaveTransfer(boolean transferring, CallbackInfo AutoTool) {
-      if (PvpSafe.isActive()) {
-         AutoTool.cancel();
-      }
+   private void pvpSafe$blockLeaveTransfer(boolean transferring, CallbackInfo ci) {
    }
 }

@@ -16,7 +16,6 @@ import dev.clutch.utils.helper.Fa;
 import dev.clutch.utils.helper.Oa;
 import dev.clutch.utils.helper.Pa;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({PlayerEntityModel.class})
 public abstract class PlayerEntityModelMixin {
@@ -24,7 +23,7 @@ public abstract class PlayerEntityModelMixin {
       method = {"method_62110"},
       at = {@At("TAIL")}
    )
-   private void clutch$applyEmotePose(PlayerEntityRenderState state, CallbackInfo AutoTool) {
+   private void clutch$applyEmotePose(PlayerEntityRenderState state, CallbackInfo ci) {
       if (state instanceof Pa carrier) {
          EnumMap<Oa, float[]> pose = carrier.clutch$getEmotePose();
          if (pose != null) {

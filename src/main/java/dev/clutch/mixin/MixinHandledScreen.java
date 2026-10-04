@@ -31,13 +31,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import dev.clutch.module.impl.player.LockSlot;
 import dev.clutch.Client;
 import dev.clutch.screen.GuiModeButton;
 import dev.clutch.manager.InventoryPresetManager;
 import dev.clutch.module.impl.misc.ItemScroller;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({HandledScreen.class})
 public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen {
@@ -195,37 +192,24 @@ public abstract class MixinHandledScreen<T extends ScreenHandler> extends Screen
    )
    private void onKeyPressed(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
       if (this.client != null && this.client.player != null) {
-         LockSlot lockSlot = Client.get().moduleManager().get(LockSlot.class);
-         if (this.client.options.dropKey.matchesKey(input)
-            && this.focusedSlot != null
-            && this.focusedSlot.hasStack()
-            && lockSlot != null
-            && lockSlot.isDropProtected(this.focusedSlot.getStack(), this.toInventorySlot(this.focusedSlot.id))) {
-            cir.setReturnValue(true);
-            cir.cancel();
-         } else {
-            ItemScroller itemScroller = ItemScroller.getInstance();
-            if (itemScroller != null && itemScroller.isEnabled()) {
-               if (this.client.options.dropKey.matchesKey(input)
-                  && this.hasControlDown()
-                  && this.hasShiftDown()
-                  && this.focusedSlot != null
-                  && this.focusedSlot.hasStack()) {
-                  ItemStack hoveredStack = this.focusedSlot.getStack();
-                  Item itemToDrop = hoveredStack.getItem();
+         ItemScroller itemScroller = ItemScroller.getInstance();
+         if (itemScroller != null && itemScroller.isEnabled()) {
+            if (this.client.options.dropKey.matchesKey(input)
+               && this.hasControlDown()
+               && this.hasShiftDown()
+               && this.focusedSlot != null
+               && this.focusedSlot.hasStack()) {
+               ItemStack hoveredStack = this.focusedSlot.getStack();
+               Item itemToDrop = hoveredStack.getItem();
 
-                  for (Slot slot : this.handler.slots) {
-                     int inventorySlot = this.toInventorySlot(slot.id);
-                     if (slot.hasStack()
-                        && slot.getStack().getItem() == itemToDrop
-                        && (lockSlot == null || !lockSlot.isDropProtected(slot.getStack(), inventorySlot))) {
-                        this.onMouseClick(slot, slot.id, 1, SlotActionType.THROW);
-                     }
+               for (Slot slot : this.handler.slots) {
+                  if (slot.hasStack() && slot.getStack().getItem() == itemToDrop) {
+                     this.onMouseClick(slot, slot.id, 1, SlotActionType.THROW);
                   }
-
-                  cir.setReturnValue(true);
-                  cir.cancel();
                }
+
+               cir.setReturnValue(true);
+               cir.cancel();
             }
          }
       }

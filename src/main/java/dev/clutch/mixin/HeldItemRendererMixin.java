@@ -27,7 +27,6 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.module.impl.render.GlassHands;
 import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.module.impl.render.Hands;
@@ -154,13 +153,6 @@ public abstract class HeldItemRendererMixin {
    )
    private ItemStack clutch$useEditorMainHandItem(ItemStack original) {
       if (!GuiCheckBox.getInstance().isActive()) {
-         if (AutoTool.isSilentActive()) {
-            ItemStack spoof = AutoTool.getVisualItem();
-            if (spoof != null) {
-               return spoof;
-            }
-         }
-
          return original;
       } else {
          ClientPlayerEntity player = MinecraftClient.getInstance().player;
@@ -178,7 +170,7 @@ public abstract class HeldItemRendererMixin {
       index = 6
    )
    private float clutch$fixEquipProgressForAutoTool(float original) {
-      return AutoTool.isSilentActive() ? 1.0F : original;
+      return original;
    }
 
    @Inject(
@@ -186,10 +178,6 @@ public abstract class HeldItemRendererMixin {
       at = {@At("TAIL")}
    )
    private void clutch$keepEquipProgressOnSilentAutoTool(CallbackInfo ci) {
-      if (AutoTool.isSilentActive()) {
-         this.equipProgressMainHand = 1.0F;
-         this.lastEquipProgressMainHand = 1.0F;
-      }
    }
 
    @ModifyArg(

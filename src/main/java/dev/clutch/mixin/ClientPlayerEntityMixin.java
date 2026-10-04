@@ -19,8 +19,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import dev.clutch.module.impl.player.LockSlot;
-import dev.clutch.module.impl.player.NoPush;
 import dev.clutch.Client;
 import dev.clutch.utils.IMinecraft;
 import dev.clutch.event.impl.EventMove;
@@ -28,8 +26,6 @@ import dev.clutch.event.EventCancelable;
 import dev.clutch.event.impl.EventWorldChange;
 import dev.clutch.event.impl.EventBlockBreak;
 import dev.clutch.event.impl.EventTick;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({ClientPlayerEntity.class})
 public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity {
@@ -119,10 +115,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
       cancellable = true
    )
    public void pushOutOfBlocks(double x, double z, CallbackInfo ci) {
-      NoPush noPush = Client.get().moduleManager().get(NoPush.class);
-      if (noPush.block.getValue() && noPush.isEnabled()) {
-         ci.cancel();
-      }
    }
 
    @Inject(
@@ -131,13 +123,6 @@ public abstract class ClientPlayerEntityMixin extends AbstractClientPlayerEntity
       cancellable = true
    )
    private void onDropSelectedItem(boolean entireStack, CallbackInfoReturnable<Boolean> cir) {
-      LockSlot lockSlot = Client.get().moduleManager().get(LockSlot.class);
-      if (lockSlot != null && lockSlot.isEnabled()) {
-         int slot = IMinecraft.EventItemUse.player.getInventory().getSelectedSlot();
-         if (lockSlot.isSlotLocked(slot) || lockSlot.isDropProtected(IMinecraft.EventItemUse.player.getMainHandStack(), slot)) {
-            cir.setReturnValue(false);
-         }
-      }
    }
 
    @Shadow

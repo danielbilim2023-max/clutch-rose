@@ -12,13 +12,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import dev.clutch.module.impl.player.NoPush;
 import dev.clutch.Client;
 import dev.clutch.module.impl.combat.HitBoxes;
 import dev.clutch.module.impl.render.ShaderESP;
 import dev.clutch.utils.IMinecraft;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({Entity.class})
 public abstract class EntityMixin implements IMinecraft {
@@ -92,16 +89,5 @@ public abstract class EntityMixin implements IMinecraft {
       cancellable = true
    )
    private void onPushAwayFrom(Entity entity, CallbackInfo ci) {
-      Entity self = (Entity)(Object)this;
-      if (self instanceof ClientPlayerEntity) {
-         NoPush noPush = NoPush.get();
-         if (noPush != null && noPush.isEnabled()) {
-            if (entity instanceof PlayerEntity && noPush.entity.getValue()) {
-               ci.cancel();
-            } else if (entity instanceof LivingEntity && !(entity instanceof PlayerEntity) && noPush.entity.getValue()) {
-               ci.cancel();
-            }
-         }
-      }
    }
 }

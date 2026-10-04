@@ -14,11 +14,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import dev.clutch.module.impl.player.LockSlot;
 import dev.clutch.Client;
 import dev.clutch.utils.IMinecraft;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({InventoryScreen.class})
 public class InventoryScreenMixin {
@@ -41,7 +38,7 @@ public class InventoryScreenMixin {
       method = {"method_25394"},
       at = {@At("TAIL")}
    )
-   private void onRender(DrawContext ctx, int mouseX, int mouseY, float delta, CallbackInfo AutoTool) {
+   private void onRender(DrawContext ctx, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       InventoryScreen self = (InventoryScreen)(Object)this;
       MinecraftClient EventItemUse = MinecraftClient.getInstance();
       if (IMinecraft.EventItemUse.player != null) {
@@ -72,11 +69,9 @@ public class InventoryScreenMixin {
             if (IMinecraft.EventItemUse.player != null && IMinecraft.EventItemUse.interactionManager != null) {
                int syncId = IMinecraft.EventItemUse.player.currentScreenHandler.syncId;
                int slotCount = IMinecraft.EventItemUse.player.currentScreenHandler.slots.size();
-               LockSlot lockSlot = Client.get().moduleManager().get(LockSlot.class);
 
                for (int i = 0; i < slotCount; i++) {
-                  if (((Slot)IMinecraft.EventItemUse.player.currentScreenHandler.slots.get(i)).hasStack()
-                     && (lockSlot == null || !lockSlot.isDropProtected(((Slot)IMinecraft.EventItemUse.player.currentScreenHandler.slots.get(i)).getStack(), toInventorySlot(i)))) {
+                  if (((Slot)IMinecraft.EventItemUse.player.currentScreenHandler.slots.get(i)).hasStack()) {
                      IMinecraft.EventItemUse.interactionManager.clickSlot(syncId, i, 1, SlotActionType.THROW, IMinecraft.EventItemUse.player);
                   }
                }

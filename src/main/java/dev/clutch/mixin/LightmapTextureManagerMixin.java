@@ -20,7 +20,6 @@ import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.module.impl.render.Gamma;
 import dev.clutch.module.impl.render.WorldTweaks;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({LightmapTextureManager.class})
 public class LightmapTextureManagerMixin {
@@ -33,7 +32,7 @@ public class LightmapTextureManagerMixin {
       method = {"method_3313"},
       at = {@At("HEAD")}
    )
-   private void onUpdateHead(float tickDelta, CallbackInfo AutoTool) {
+   private void onUpdateHead(float tickDelta, CallbackInfo ci) {
       WorldTweaks worldTweaks = WorldTweaks.get();
       boolean active = worldTweaks != null && worldTweaks.usesWorldColor();
       if (active || this.prevUsesWorldColor) {

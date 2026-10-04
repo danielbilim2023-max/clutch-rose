@@ -17,13 +17,11 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.AuctionHelper;
 import dev.clutch.Client;
 import dev.clutch.manager.InventoryPreset;
 import dev.clutch.manager.InventoryPresetManager;
 import dev.clutch.utils.IMinecraft;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({HandledScreen.class})
 public abstract class HandledScreenMixin {
@@ -47,73 +45,22 @@ public abstract class HandledScreenMixin {
       method = {"method_25393"},
       at = {@At("HEAD")}
    )
-   private void onTick(CallbackInfo AutoTool) {
-      AuctionHelper mod = AuctionHelper.get();
-      if (mod != null && mod.isEnabled()) {
-         MinecraftClient EventItemUse = MinecraftClient.getInstance();
-         if (IMinecraft.EventItemUse.currentScreen != null) {
-            String title = IMinecraft.EventItemUse.currentScreen.getTitle().getString();
-            if (!this.isAuctionScreen(title)) {
-               this.ahSlot1 = this.ahSlot2 = this.ahSlot3 = null;
-            } else {
-               this.ahSlot1 = this.ahSlot2 = this.ahSlot3 = null;
-               long p1 = Long.MAX_VALUE;
-               long p2 = Long.MAX_VALUE;
-               long p3 = Long.MAX_VALUE;
-
-               for (Slot slot : this.getScreenHandler().slots) {
-                  if (slot.hasStack()) {
-                     int total = AuctionHelper.getPrice(slot);
-                     if (total > 0) {
-                        long perOne = (long)total / (long)Math.max(slot.getStack().getCount(), 1);
-                        if (perOne < p1) {
-                           p3 = p2;
-                           this.ahSlot3 = this.ahSlot2;
-                           p2 = p1;
-                           this.ahSlot2 = this.ahSlot1;
-                           p1 = perOne;
-                           this.ahSlot1 = slot;
-                        } else if (perOne < p2) {
-                           p3 = p2;
-                           this.ahSlot3 = this.ahSlot2;
-                           p2 = perOne;
-                           this.ahSlot2 = slot;
-                        } else if (perOne < p3) {
-                           p3 = perOne;
-                           this.ahSlot3 = slot;
-                        }
-                     }
-                  }
-               }
-            }
-         }
-      } else {
-         this.ahSlot1 = this.ahSlot2 = this.ahSlot3 = null;
-      }
+   private void onTick(CallbackInfo ci) {
+      this.ahSlot1 = this.ahSlot2 = this.ahSlot3 = null;
    }
 
    @Inject(
       method = {"method_2385"},
       at = {@At("HEAD")}
    )
-   private void onDrawSlot(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo AutoTool) {
-      AuctionHelper mod = AuctionHelper.get();
-      if (mod != null && mod.isEnabled()) {
-         if (slot == this.ahSlot1) {
-            mod.renderSlot(context, slot, 1);
-         } else if (slot == this.ahSlot2) {
-            mod.renderSlot(context, slot, 2);
-         } else if (slot == this.ahSlot3) {
-            mod.renderSlot(context, slot, 3);
-         }
-      }
+   private void onDrawSlot(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
    }
 
    @Inject(
       method = {"method_2385"},
       at = {@At("TAIL")}
    )
-   private void onDrawPresetSlot(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo AutoTool) {
+   private void onDrawPresetSlot(DrawContext context, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
       if ((Object) this instanceof InventoryScreen && Client.get() != null && Client.get().inventoryPresetManager() != null) {
          InventoryPresetManager manager = Client.get().inventoryPresetManager();
          InventoryPreset preset = manager.activePreset().orElse(null);

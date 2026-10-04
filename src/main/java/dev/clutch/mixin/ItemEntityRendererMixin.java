@@ -20,7 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.module.impl.render.ItemPhysics;
 import dev.clutch.utils.render.is;
 
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.command.Command;
 @Environment(EnvType.CLIENT)
 @Mixin({ItemEntityRenderer.class})
@@ -33,7 +32,7 @@ public abstract class ItemEntityRendererMixin {
       method = {"method_62470"},
       at = {@At("TAIL")}
    )
-   private void captureOnGround(ItemEntity entity, ItemEntityRenderState state, float tickDelta, CallbackInfo AutoTool) {
+   private void captureOnGround(ItemEntity entity, ItemEntityRenderState state, float tickDelta, CallbackInfo ci) {
       if (state instanceof is access) {
          access.setOnGround(entity.isOnGround());
       }

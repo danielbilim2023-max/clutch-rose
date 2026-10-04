@@ -39,7 +39,6 @@ import dev.clutch.utils.misc.Ab;
 import dev.clutch.utils.media.Nr;
 import dev.clutch.event.impl.EventRender3D;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({GameRenderer.class})
 public abstract class GameRenderMixin {
@@ -65,7 +64,7 @@ public abstract class GameRenderMixin {
       method = {"close"},
       at = {@At("RETURN")}
    )
-   private void onClose(CallbackInfo AutoTool) {
+   private void onClose(CallbackInfo ci) {
       if (Client.get() != null && Client.get().render2D() != null) {
          Client.get().render2D().close();
       }
@@ -79,7 +78,7 @@ public abstract class GameRenderMixin {
          shift = Shift.AFTER
       )}
    )
-   private void afterGuiRender(RenderTickCounter tickCounter, boolean tick, CallbackInfo AutoTool) {
+   private void afterGuiRender(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
       if (this.client.world != null && this.client.player != null) {
          if (!this.isLoadingScreen(this.client.currentScreen)) {
             if (this.client.getOverlay() == null) {
@@ -122,10 +121,10 @@ public abstract class GameRenderMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void onShowFloatingItem(ItemStack stack, CallbackInfo AutoTool) {
+   private void onShowFloatingItem(ItemStack stack, CallbackInfo ci) {
       NoRender noRender = NoRender.getInstance();
       if (noRender != null && noRender.isEnabled() && noRender.ignoreTotemPop.getValue()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -220,9 +219,9 @@ public abstract class GameRenderMixin {
       at = {@At("HEAD")},
       cancellable = true
    )
-   private void spectator$hideHand(CallbackInfo AutoTool) {
+   private void spectator$hideHand(CallbackInfo ci) {
       if (Nr.isActive()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -234,7 +233,7 @@ public abstract class GameRenderMixin {
          shift = Shift.AFTER
       )}
    )
-   private void captureHandsForEditor(RenderTickCounter tickCounter, CallbackInfo AutoTool) {
+   private void captureHandsForEditor(RenderTickCounter tickCounter, CallbackInfo ci) {
       GuiCheckBox editor = GuiCheckBox.getInstance();
       if (editor.isActive()) {
          editor.captureAfterHands();
@@ -251,7 +250,7 @@ public abstract class GameRenderMixin {
    )
    public void hookWorldRender(
       RenderTickCounter tickCounter,
-      CallbackInfo AutoTool,
+      CallbackInfo ci,
       @Local(ordinal = 0) Matrix4f projection,
       @Local(ordinal = 1) Matrix4f view,
       @Local(ordinal = 0) float tickDelta,

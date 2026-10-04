@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.event.impl.EventKey;
 import dev.clutch.event.impl.EventPlayerLook;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({KeyboardInput.class})
 public abstract class KeyboardInputMixin extends Input {
@@ -59,7 +58,7 @@ public abstract class KeyboardInputMixin extends Input {
       )},
       cancellable = true
    )
-   public void injectInputEvent(CallbackInfo AutoTool) {
+   public void injectInputEvent(CallbackInfo ci) {
       EventPlayerLook event = new EventPlayerLook(
          this.playerInput,
          this.abobaGetMovementMultiplier(this.playerInput.forward(), this.playerInput.backward()),
@@ -79,7 +78,7 @@ public abstract class KeyboardInputMixin extends Input {
             this.settings.sneakKey.isPressed(),
             this.settings.sprintKey.isPressed()
          );
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 }

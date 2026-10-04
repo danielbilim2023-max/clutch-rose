@@ -10,9 +10,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import dev.clutch.module.impl.player.PvpSafe;
-
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({GameMenuScreen.class})
 public class GameMenuScreenMixin {
@@ -23,9 +20,9 @@ public class GameMenuScreenMixin {
       method = {"method_25394"},
       at = {@At("HEAD")}
    )
-   private void pvpSafe$disableExit(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo AutoTool) {
+   private void pvpSafe$disableExit(DrawContext context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
       if (this.exitButton != null) {
-         this.exitButton.active = !PvpSafe.isActive();
+         this.exitButton.active = true;
       }
    }
 }

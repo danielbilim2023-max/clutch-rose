@@ -25,7 +25,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix3x2fStack;
 import org.joml.Vector4d;
-import dev.clutch.module.impl.player.UseWorldTracker;
 import dev.clutch.event.EventTarget;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.utils.misc.Uq;
@@ -154,13 +153,6 @@ public class NameTag extends Module {
                      PlayerEntity v29 = (PlayerEntity)v5;
                      if (this.player.getValue() && this.handItems.getValue()) {
                         this.renderHandItems(v2, v29, v8, (float)v6.w);
-                     }
-                  }
-
-                  if (v5 instanceof PlayerEntity) {
-                     PlayerEntity v30 = (PlayerEntity)v5;
-                     if (this.player.getValue()) {
-                        UseWorldTracker.get().render(v2, v30, v8, v9 - 3.0F);
                      }
                   }
                }

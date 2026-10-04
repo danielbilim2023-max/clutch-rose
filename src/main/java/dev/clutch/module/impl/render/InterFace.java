@@ -3,7 +3,6 @@ package dev.clutch.module.impl.render;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import org.joml.Vector2f;
-import dev.clutch.module.impl.player.ClickHelper;
 import dev.clutch.event.EventTarget;
 import dev.clutch.module.setting.SliderSetting;
 import dev.clutch.module.setting.BooleanSetting;
@@ -136,12 +135,6 @@ public class InterFace extends Module {
             this.f421.onRender(this.useTracker, this);
          }
 
-         if (this.element.getValue("Item hud")) {
-            Vector2f v2 = ClickHelper.getInstance().getHudSize();
-
-            this.itemHud.size.set(v2.x, v2.y);
-            ClickHelper.getInstance().renderHud(eventDisplay.getDrawContext(), this.itemHud.position.x, this.itemHud.position.y);
-         }
       }
    }
 

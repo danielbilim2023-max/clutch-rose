@@ -32,7 +32,6 @@ import dev.clutch.utils.render.kt;
 import dev.clutch.utils.render.pr;
 import dev.clutch.event.impl.EventTrace;
 
-import dev.clutch.module.impl.player.AutoTool;
 @Environment(EnvType.CLIENT)
 @Mixin({WorldRenderer.class})
 public class WorldRendererMixin {
@@ -46,10 +45,10 @@ public class WorldRendererMixin {
       cancellable = true,
       require = 0
    )
-   private void espCancelOutlineDraw(CallbackInfo AutoTool) {
+   private void espCancelOutlineDraw(CallbackInfo ci) {
       ShaderESP esp = ShaderESP.getInstance();
       if (esp != null && esp.isEnabled() && !ShaderESP.getAllTargets().isEmpty()) {
-         AutoTool.cancel();
+         ci.cancel();
       }
    }
 
@@ -62,7 +61,7 @@ public class WorldRendererMixin {
       )},
       require = 0
    )
-   private static void renderShaderSkyLayer(GpuBufferSlice fogBuffer, SkyRenderState skyRenderState, SkyRendering skyRendering, CallbackInfo AutoTool) {
+   private static void renderShaderSkyLayer(GpuBufferSlice fogBuffer, SkyRenderState skyRenderState, SkyRendering skyRendering, CallbackInfo ci) {
       pr.getInstance().setSkyRenderState(skyRenderState);
       ShaderSky shaderSky = ShaderSky.getInstance();
       if (shaderSky != null && shaderSky.isEnabled() && !shaderSky.mode.is("Blur")) {
@@ -85,7 +84,7 @@ public class WorldRendererMixin {
       GpuBufferSlice fogBuffer,
       Vector4f fogColor,
       boolean renderSky,
-      CallbackInfo AutoTool
+      CallbackInfo ci
    ) {
       MatrixStack stack = new MatrixStack();
       Matrix4f basePositionMatrix = new Matrix4f(positionMatrix);

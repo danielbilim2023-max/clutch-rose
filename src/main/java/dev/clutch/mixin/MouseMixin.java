@@ -26,7 +26,6 @@ import dev.clutch.event.impl.EventPlayerInput;
 import dev.clutch.event.impl.EventRender3D;
 import dev.clutch.utils.IMinecraft;
 
-import dev.clutch.module.impl.player.AutoTool;
 import dev.clutch.screen.Ro;
 import dev.clutch.notification.Notification;
 @Environment(EnvType.CLIENT)

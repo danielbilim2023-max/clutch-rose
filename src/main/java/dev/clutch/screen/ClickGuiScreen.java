@@ -1240,7 +1240,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          v41 = this.m1410(
             "MAIN",
             new Category[]{Category.COMBAT, Category.MOVEMENT, Category.PLAYER, Category.RENDER, Category.OTHER},
-            new String[]{"Main", "Movement", "Donut", "Render", "Misc"},
+            new String[]{"Combat", "Movement", "Donut", "Render", "Misc"},
             v16 + v30,
             v41,
             var116 - v30 * 2.0F,

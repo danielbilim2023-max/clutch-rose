@@ -28,8 +28,6 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import dev.clutch.auth.StrDec;
 import dev.clutch.utils.IMinecraft;
-
-import dev.clutch.module.impl.player.AutoLeave;
 @Environment(EnvType.CLIENT)
 public final class Rq implements IMinecraft {
    private static final Map<String, Integer> dynamicIdCounters = Maps.newHashMap();
@@ -125,10 +123,10 @@ public final class Rq implements IMinecraft {
       throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
    }
 
-   public static void registerBufferedImageTexture(Identifier i, BufferedImage AutoLeave) {
+   public static void registerBufferedImageTexture(Identifier i, BufferedImage image) {
       try {
          ByteArrayOutputStream v2 = new ByteArrayOutputStream();
-         ImageIO.write(AutoLeave, "png", v2);
+         ImageIO.write(image, "png", v2);
          byte[] v3 = v2.toByteArray();
          int v4 = -1066611882;
 
