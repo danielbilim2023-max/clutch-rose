@@ -1,0 +1,34 @@
+package dev.clutch.mixin;
+
+import dev.clutch.event.impl.EventBlockUpdate;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.block.BlockState;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.World;
+import net.minecraft.world.chunk.WorldChunk;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Environment(EnvType.CLIENT)
+@Mixin(WorldChunk.class)
+public class WorldChunkMixin {
+   @Shadow
+   @Final
+   World world;
+
+   @Inject(
+      method = "setBlockState",
+      at = @At("TAIL")
+   )
+   private void onSetBlockState(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> cir) {
+      if (this.world != null && this.world.isClient()) {
+         BlockState oldState = cir.getReturnValue();
+         new EventBlockUpdate(pos.toImmutable(), oldState, state).hook();
+      }
+   }
+}

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import dev.clutch.module.impl.movement.Freecam;
 import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.event.impl.EventSendPacket;
 import dev.clutch.event.impl.EventRaytrace;
@@ -59,6 +60,11 @@ public abstract class CameraMixin {
       cancellable = true
    )
    private void onClipToSpace(float desiredCameraDistance, CallbackInfoReturnable<Float> cir) {
+      Freecam freecam = Freecam.getInstance();
+      if (freecam != null && freecam.isEnabled()) {
+         cir.setReturnValue(desiredCameraDistance);
+         return;
+      }
       NoRender noRender = NoRender.getInstance();
       if (noRender != null && noRender.isEnabled() && noRender.noCameraClip.getValue()) {
          cir.setReturnValue(desiredCameraDistance);

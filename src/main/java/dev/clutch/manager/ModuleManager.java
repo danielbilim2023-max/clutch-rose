@@ -9,8 +9,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import dev.clutch.module.impl.movement.Freecam;
 import dev.clutch.module.impl.movement.InventoryMove;
 import dev.clutch.module.impl.player.SusChunkFinder;
+import dev.clutch.module.impl.player.StorageESP;
 import dev.clutch.event.EventTarget;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
@@ -191,8 +193,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
    }
 
    public void init() {
-      // Registered modules: 66 (HEAD 65 + SusChunkFinder from player package).
-      Module[] temp1 = new Module[66];
+      // Registered modules: 67 (HEAD 65 + SusChunkFinder + Freecam).
+      Module[] temp1 = new Module[68];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -259,6 +261,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[63] = new AutoMsg();
       temp1[64] = new TargetStrafe();
       temp1[65] = new SusChunkFinder();
+      temp1[66] = new Freecam();
+      temp1[67] = new StorageESP();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

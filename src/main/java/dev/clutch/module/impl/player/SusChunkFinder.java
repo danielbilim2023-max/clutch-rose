@@ -7,11 +7,11 @@ import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import dev.clutch.event.EventTarget;
 import dev.clutch.event.impl.EventChunkData;
+import dev.clutch.event.impl.EventBlockUpdate;
 import dev.clutch.event.impl.EventChunkUnload;
 import dev.clutch.event.impl.EventSync;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
-import dev.clutch.event.impl.EventWorldChange;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -62,6 +62,8 @@ public class SusChunkFinder extends Module {
    public final SliderSetting simulationDistance = new SliderSetting(this, "Simulation Distance", 4.0F, 2.0F, 16.0F, 1.0F);
    public final SliderSetting sensitivity = new SliderSetting(this, "Sensitivity", 3.0F, 1.0F, 20.0F, 1.0F);
    public final SliderSetting alpha = new SliderSetting(this, "Alpha", 80.0F, 10.0F, 255.0F, 1.0F);
+   public final SliderSetting renderY = new SliderSetting(this, "Render Y", 63.0F, -64.0F, 320.0F, 1.0F);
+   public final BooleanSetting strictFilter = new BooleanSetting(this, "Strict Filter", true);
 
    public final BooleanSetting kelp = new BooleanSetting(this, "Kelp", true);
    public final BooleanSetting caveVines = new BooleanSetting(this, "Cave Vines", true);
@@ -90,7 +92,7 @@ public class SusChunkFinder extends Module {
       if (boxLayerCache == null) {
          boxLayerCache = RenderLayer.of(
             "sus_chunk_quads",
-            RenderSetup.builder(BOX_PIPELINE()).expectedBufferSize(16384).build()
+            RenderSetup.builder(BOX_PIPELINE()).expectedBufferSize(131072).build()
          );
       }
       return boxLayerCache;
@@ -214,8 +216,28 @@ public class SusChunkFinder extends Module {
    }
 
    @EventTarget
-   public void onWorldChange(EventWorldChange event) {
-      this.clearData();
+   public void onBlockUpdate(EventBlockUpdate event) {
+      if (EventItemUse.world == null || event.getPos() == null) return;
+      if (!isTrackedState(event.getOldState()) && !isTrackedState(event.getNewState())) return;
+      BlockPos pos = event.getPos();
+      int cx = pos.getX() >> 4;
+      int cz = pos.getZ() >> 4;
+      if (!EventItemUse.world.getChunkManager().isChunkLoaded(cx, cz)) return;
+      WorldChunk chunk = EventItemUse.world.getChunk(cx, cz);
+      if (chunk != null && !chunk.isEmpty()) {
+         this.scannedChunkPositions.add(chunk.getPos());
+         this.processChunkAsync(chunk);
+      }
+   }
+
+   public static boolean isTrackedState(BlockState state) {
+      if (state == null || state.isAir()) return false;
+      if (state.isOf(Blocks.KELP) || state.isOf(Blocks.CAVE_VINES) || state.isOf(Blocks.VINE)) return true;
+      if (state.isOf(Blocks.AMETHYST_CLUSTER) || state.isOf(Blocks.SMALL_AMETHYST_BUD)
+         || state.isOf(Blocks.MEDIUM_AMETHYST_BUD) || state.isOf(Blocks.LARGE_AMETHYST_BUD)) return true;
+      if (state.isOf(Blocks.BAMBOO) || state.isOf(Blocks.BEE_NEST)) return true;
+      if (state.isOf(Blocks.DEEPSLATE)) return true;
+      return false;
    }
 
    @EventTarget
@@ -410,7 +432,7 @@ public class SusChunkFinder extends Module {
                         if (!stateBelow.isOf(Blocks.VINE)) {
                            if (!stateBelow.isAir()) {
                               vinesNotGrown++;
-                           } else if (state.get(Properties.NORTH) || state.get(Properties.EAST) || state.get(Properties.SOUTH) || state.get(Properties.WEST)) {
+                           } else if (state.contains(Properties.NORTH) && state.contains(Properties.EAST) && state.contains(Properties.SOUTH) && state.contains(Properties.WEST) && (state.get(Properties.NORTH) || state.get(Properties.EAST) || state.get(Properties.SOUTH) || state.get(Properties.WEST))) {
                               vinesGrown++;
                            } else {
                               vinesNotGrown++;
@@ -519,8 +541,9 @@ public class SusChunkFinder extends Module {
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
       Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
 
-      float baseY = (float) (63.0 - cameraPos.y);
-      float topYBase = (float) (63.1 - cameraPos.y);
+      float ry = (float) (this.renderY.getValue() - cameraPos.y);
+      float baseY = ry;
+      float topYBase = ry + 0.15F;
 
       // One filled shape per sus chunk, no outline.
       VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
@@ -583,6 +606,7 @@ public class SusChunkFinder extends Module {
       b.vertex(m, x1, y1, z1).color(r, g, bCol, a);
       b.vertex(m, x1, y0, z1).color(r, g, bCol, a);
    }
+
 
    public boolean isDonutFolia() {
       if (EventItemUse.getNetworkHandler() != null) {
