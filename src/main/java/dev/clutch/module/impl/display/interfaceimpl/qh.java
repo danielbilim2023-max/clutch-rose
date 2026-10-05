@@ -1,4 +1,5 @@
 package dev.clutch.module.impl.display.interfaceimpl;
+import dev.clutch.module.impl.render.Optimization;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -278,7 +279,7 @@ public class qh implements element {
       float temp1 = entity.getAbsorptionAmount();
 
       float v2 = result + temp1;
-      if (entity instanceof PlayerEntity v3 && EventItemUse.world != null) {
+      if (!Optimization.optScoreboard && entity instanceof PlayerEntity v3 && EventItemUse.world != null) {
          ScoreboardObjective v4 = EventItemUse.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.BELOW_NAME);
          if (v4 != null) {
             MutableText v5 = ReadableScoreboardScore.getFormattedScore(

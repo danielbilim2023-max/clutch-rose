@@ -43,6 +43,11 @@ import dev.clutch.module.Module;
 import dev.clutch.utils.misc.Up;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
+import dev.clutch.utils.ChatUtil;
+import dev.clutch.module.impl.render.Optimization;
+import net.minecraft.client.option.GraphicsMode;
+import net.minecraft.particle.ParticlesMode;
+import net.minecraft.client.option.CloudRenderMode;
 import dev.clutch.manager.Theme;
 import dev.clutch.module.impl.render.ClickGui;
 import dev.clutch.theme.xo;
@@ -104,6 +109,15 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private static final Identifier ANIME_GUI_TEX = Identifier.of("client", "textures/anime_gui.png");
    public dev.clutch.utils.animation.Animation glomalAnim = new dev.clutch.utils.animation.Animation();
    public Category active;
+   private String activeConfig = null;
+   private String lastLoadedConfig = null;
+   private int optimizationPreset = -1;
+   private static ParticlesMode savedParticles = null;
+   private static GraphicsMode savedGraphics = null;
+   private static CloudRenderMode savedClouds = null;
+   private static Boolean savedAo = null;
+   private static Boolean savedShadows = null;
+   private static Integer savedBlend = null;
    private final IdentityHashMap<Module, Long> f1181;
    private static final Identifier DONT_ACTIVE_TEX = Identifier.of("client", "textures/dont_active.png");
    private final Animation f1165;
@@ -1247,6 +1261,14 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             v7,
             v22
          );
+         v41 = this.m1412(
+            "EXTRA",
+            v16 + v30,
+            v41,
+            var116 - v30 * 2.0F,
+            v7,
+            v22
+         );
          float v42 = var116 - v30 * 2.0F;
          float v43 = 30.0F * S;
          float v44 = v17 + var120 - v30 - v43;
@@ -1339,8 +1361,8 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          v74 = this.m1408(v22, v74, v72, 7.0F * S, v7);
          v74 = this.m1407(v22, "Categories", v74, v72, 7.0F * S, Up.getColor(255, 0.45F * v7));
          v74 = this.m1408(v22, v74, v72, 7.0F * S, v7);
-         String v75 = this.m1425() ? "Search" : this.m1406(this.active);
-         if (!this.m1425()) {
+         String v75 = this.m1425() ? "Search" : (this.activeConfig != null ? this.activeConfig : this.m1406(this.active));
+         if (!this.m1425() && this.activeConfig == null) {
             try {
                String v76 = this.active.getIcon();
                Hu.nightix_2.draw(v76, v74, v72 + 1.0F * S, 7.0F * S, Up.replAlpha(Up.client(), v7));
@@ -1377,6 +1399,17 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          for (Module v86 : Client.get().moduleManager().values()) {
             if (this.m1426(v86)) {
                v84.add(v86);
+            }
+         }
+
+         if (!this.m1425() && this.activeConfig != null) {
+            v84.clear();
+            if ("Optimization".equals(this.activeConfig)) {
+               this.mOptPage(v22, var129, v78, v79, v7);
+            } else if ("Settings".equals(this.activeConfig)) {
+               this.mSettingsPage(v22, var129, v78, v79, v80, v7);
+            } else if ("Configs".equals(this.activeConfig)) {
+               this.mConfigsPage(v22, var129, v78, v79, v80, v7);
             }
          }
 
@@ -2178,6 +2211,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                            this.active = v36;
                            animCategoryReset.reset();
                         }
+                        this.activeConfig = null;
 
                         this.f1146 = 0.0F;
                         Tq.category(v28, Category.values().length);
@@ -2191,6 +2225,21 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   v26 += 7.0F * S;
                }
 
+               {
+                  String[] tabs = new String[]{"Optimization", "Settings", "Configs"};
+                  v26 += 11.0F * S;
+                  for (int ti = 0; ti < tabs.length; ti++) {
+                     float trowH = 19.0F * S;
+                     if (click.button() == 0
+                        && PacketUtil.isHovered(v3, v4, v15 + v19, v26, v8 - v19 * 2.0F, trowH)) {
+                        this.activeConfig = tabs[ti];
+                        this.f1146 = 0.0F;
+                        return true;
+                     }
+                     v26 += trowH + 1.0F * S;
+                  }
+                  v26 += 7.0F * S;
+               }
                float v58 = v8 - v19 * 2.0F;
                float v59 = 30.0F * S;
                float v60 = v14 + v12 - v19 - v59;
@@ -2222,6 +2271,96 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   float v40 = (v66 - v39) / 2.0F;
                   float v41 = v64 + v40 + v39;
                   float v42 = 8.0F * S;
+if (!this.m1425() && this.activeConfig != null) {
+                      if ("Optimization".equals(this.activeConfig)) {
+                         float oy = v65 + 4.0F * S;
+                         for (int q = 0; q < 3; q++) {
+                            if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v64, oy, v66, 62.0F * S)) {
+                               this.optimizationPreset = q;
+                               this.applyOptimizationPreset(q);
+                               return true;
+                            }
+                            oy += 62.0F * S + 8.0F * S;
+                         }
+                      } else if ("Settings".equals(this.activeConfig)) {
+                         try {
+                            Module sm = Client.get().moduleManager().get(Optimization.class);
+                            if (sm instanceof Optimization sopt) {
+                               BooleanSetting[] srow = new BooleanSetting[]{sopt.sBlur, sopt.sEntities, sopt.sRaycasts, sopt.sGc, sopt.sSmartTicks, sopt.sNameTags, sopt.sFrustum, sopt.sFastProj, sopt.sFontCache, sopt.sParticles, sopt.sNameTagsArmor, sopt.sGlow, sopt.sScoreboard, sopt.sEntityLimit, sopt.sFastDraw};
+                               float sy = v65 + 4.0F * S - this.f1147;
+                               for (int si = 0; si < srow.length; si++) {
+                                  if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v64, sy, v66, 22.0F * S)) {
+                                     srow[si].set(!srow[si].getValue());
+                                     sopt.syncFlags();
+                                     return true;
+                                  }
+                                  sy += 22.0F * S + 4.0F * S;
+                               }
+                            }
+                         } catch (Exception e) {
+                         }
+                      } else if ("Configs".equals(this.activeConfig)) {
+                         List<String> ccf = new ArrayList<>();
+                         try {
+                            if (Client.get() != null && Client.get().configManager() != null) {
+                               ccf.addAll(Client.get().configManager().listConfigs());
+                            }
+                         } catch (Exception e) {
+                         }
+                         Collections.sort(ccf, String.CASE_INSENSITIVE_ORDER);
+                         float cy = v65 + 4.0F * S - this.f1147;
+                         if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v64, cy, v66, 24.0F * S)) {
+                            String nm = "config-" + (ccf.size() + 1);
+                            while (ccf.contains(nm)) {
+                               nm = nm + "-";
+                            }
+                            boolean ok = false;
+                            try {
+                               Client.get().configManager().save(nm);
+                               ok = true;
+                            } catch (Exception e) {
+                            }
+                            if (ok) {
+                               this.lastLoadedConfig = nm;
+                               ChatUtil.addChatMessage("\u00a77Saved config \u00a7f" + nm);
+                            }
+                            return true;
+                         }
+                         cy += 24.0F * S + 6.0F * S;
+                         for (int ci = 0; ci < ccf.size(); ci++) {
+                            String nm = ccf.get(ci);
+                            float xbx = v64 + v66 - 10.0F * S - 16.0F * S;
+                            if (click.button() == 0 && PacketUtil.isHovered(v3, v4, xbx, cy + 3.0F * S, 16.0F * S, 16.0F * S)) {
+                               boolean ok = false;
+                               try {
+                                  ok = Client.get().configManager().deleteConfig(nm);
+                               } catch (Exception e) {
+                               }
+                               if (ok && nm.equals(this.lastLoadedConfig)) {
+                                  this.lastLoadedConfig = null;
+                               }
+                               ChatUtil.addChatMessage(ok ? "\u00a77Deleted config \u00a7f" + nm : "\u00a7cCould not delete \u00a7f" + nm);
+                               return true;
+                            }
+                            if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v64, cy, v66, 22.0F * S)) {
+                               boolean ok = false;
+                               try {
+                                  ok = Client.get().configManager().load(nm);
+                               } catch (Exception e) {
+                               }
+                               if (ok) {
+                                  this.lastLoadedConfig = nm;
+                                  ChatUtil.addChatMessage("\u00a77Loaded config \u00a7f" + nm);
+                               } else {
+                                  ChatUtil.addChatMessage("\u00a7cFailed to load config \u00a7f" + nm);
+                               }
+                               return true;
+                            }
+                            cy += 22.0F * S + 4.0F * S;
+                         }
+                      }
+                      return true;
+                   }
                   ArrayList<Module> v43 = new ArrayList<>();
 
                   for (Module v45 : Client.get().moduleManager().values()) {
@@ -2688,7 +2827,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
       for (int v31 = 0; v31 < cats.length; v31++) {
          Category v32 = cats[v31];
-         boolean v14 = this.active == v32;
+         boolean v14 = this.active == v32 && this.activeConfig == null;
          v32.alphaS.setDirection(v14 ? cp.FORWARDS : cp.BACKWARDS);
          float v15 = v32.alphaS.getOutput();
          float v16 = 19.0F * S;
@@ -2739,6 +2878,211 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       }
 
       return gy + 7.0F * S;
+   }
+
+   private float m1412(String header, float gx, float gy, float gw, float globalAnim, Yt draw) {
+      String[] tabs = new String[]{"Optimization", "Settings", "Configs"};
+      draw.draw(header, gx, gy, 6.0F * S, Up.getColor(255, 0.38F * globalAnim));
+      String count = "3";
+      float v30 = draw.getWidth(count, 6.0F * S);
+      draw.draw(count, gx + gw - v30, gy, 6.0F * S, Up.getColor(255, 0.38F * globalAnim));
+      draw.draw("v", gx + gw - v30 - 8.0F * S, gy, 6.0F * S, Up.getColor(255, 0.3F * globalAnim));
+      gy += 11.0F * S;
+
+      for (int i = 0; i < tabs.length; i++) {
+         float rowH = 19.0F * S;
+         boolean hovered = PacketUtil.isHovered((float) this.lastMouseX, (float) this.lastMouseY, gx, gy, gw, rowH);
+         boolean selected = tabs[i].equals(this.activeConfig);
+         if (hovered || selected) {
+            vs.ys.rect(gx, gy, gw, rowH, Up.replAlpha(Up.client(), (selected ? 0.14F : 0.07F) * globalAnim), 5.0F * S);
+         }
+         if (selected) {
+            vs.ys.rect(gx, gy + 4.0F * S, 2.0F * S, rowH - 8.0F * S, Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
+         }
+         float bx = gx + 8.0F * S, by = gy + 6.5F * S, bs = 7.0F * S;
+         int bc = Up.replAlpha(Up.client(), globalAnim * (selected ? 0.95F : hovered ? 0.7F : 0.45F));
+         if (i == 0) {
+            vs.ys.rect(bx + bs * 0.43F, by, bs * 0.28F, bs * 0.42F, bc, bs * 0.1F);
+            vs.ys.rect(bx + bs * 0.14F, by + bs * 0.32F, bs * 0.57F, bs * 0.26F, bc, bs * 0.1F);
+            vs.ys.rect(bx + bs * 0.29F, by + bs * 0.50F, bs * 0.28F, bs * 0.50F, bc, bs * 0.1F);
+         } else if (i == 1) {
+            vs.ys.rect(bx, by + bs * 0.1F, bs, bs * 0.12F, bc, bs * 0.06F);
+            vs.ys.rect(bx, by + bs * 0.44F, bs, bs * 0.12F, bc, bs * 0.06F);
+            vs.ys.rect(bx, by + bs * 0.78F, bs, bs * 0.12F, bc, bs * 0.06F);
+            vs.ys.rect(bx + bs * 0.14F, by + bs * 0.02F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
+            vs.ys.rect(bx + bs * 0.58F, by + bs * 0.36F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
+            vs.ys.rect(bx + bs * 0.28F, by + bs * 0.70F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
+         } else {
+            vs.ys.outline(bx, by + bs * 0.28F, bs, bs * 0.55F, 0.6F * S, bc, 1.5F * S);
+            vs.ys.rect(bx + bs * 0.14F, by, bs * 0.42F, bs * 0.22F, bc, bs * 0.08F);
+         }
+         draw.draw(tabs[i], gx + 22.0F * S, gy + 5.5F * S, 7.0F * S, Up.getColor(255, globalAnim * (selected ? 0.92F : 0.55F)));
+         gy += rowH + 1.0F * S;
+      }
+
+      return gy + 7.0F * S;
+   }
+
+   private void applyOptimizationPreset(int idx) {
+      try {
+         Module m = Client.get().moduleManager().get(Optimization.class);
+         if (!(m instanceof Optimization opt)) return;
+         boolean[] vals;
+         if (idx == 0) {
+            vals = new boolean[]{true, true, true, true, true, true, true, true, true, true, true, true, true, true, true};
+         } else if (idx == 1) {
+            vals = new boolean[]{false, true, true, true, true, true, true, true, true, false, false, false, true, false, true};
+         } else {
+            vals = new boolean[]{false, false, false, false, false, false, false, false, false, false, false, false, false, false, false};
+         }
+         BooleanSetting[] all = new BooleanSetting[]{opt.sBlur, opt.sEntities, opt.sRaycasts, opt.sGc, opt.sSmartTicks, opt.sNameTags, opt.sFrustum, opt.sFastProj, opt.sFontCache, opt.sParticles, opt.sNameTagsArmor, opt.sGlow, opt.sScoreboard, opt.sEntityLimit, opt.sFastDraw};
+         for (int i = 0; i < all.length && i < vals.length; i++) {
+            all[i].set(vals[i]);
+         }
+         opt.syncFlags();
+         try {
+            if (EventItemUse.options != null) {
+               Optimization.performanceMode = idx == 0;
+               if (idx == 0) {
+                  if (savedParticles == null) savedParticles = EventItemUse.options.getParticles().getValue();
+                  if (savedGraphics == null) savedGraphics = EventItemUse.options.getPreset().getValue();
+                  if (savedClouds == null) savedClouds = EventItemUse.options.getCloudRenderMode().getValue();
+                  if (savedAo == null) savedAo = EventItemUse.options.getAo().getValue();
+                  if (savedShadows == null) savedShadows = EventItemUse.options.getEntityShadows().getValue();
+                  if (savedBlend == null) savedBlend = EventItemUse.options.getBiomeBlendRadius().getValue();
+                  EventItemUse.options.getParticles().setValue(ParticlesMode.MINIMAL);
+                  EventItemUse.options.getPreset().setValue(GraphicsMode.FAST);
+                  EventItemUse.options.applyGraphicsMode(GraphicsMode.FAST);
+                  EventItemUse.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+                  EventItemUse.options.getAo().setValue(false);
+                  EventItemUse.options.getEntityShadows().setValue(false);
+                  EventItemUse.options.getBiomeBlendRadius().setValue(0);
+               } else {
+                  if (savedParticles != null) {
+                     EventItemUse.options.getParticles().setValue(savedParticles);
+                     savedParticles = null;
+                  }
+                  if (savedGraphics != null) {
+                     EventItemUse.options.getPreset().setValue(savedGraphics);
+                     EventItemUse.options.applyGraphicsMode(savedGraphics);
+                     savedGraphics = null;
+                  }
+                  if (savedClouds != null) {
+                     EventItemUse.options.getCloudRenderMode().setValue(savedClouds);
+                     savedClouds = null;
+                  }
+                  if (savedAo != null) {
+                     EventItemUse.options.getAo().setValue(savedAo);
+                     savedAo = null;
+                  }
+                  if (savedShadows != null) {
+                     EventItemUse.options.getEntityShadows().setValue(savedShadows);
+                     savedShadows = null;
+                  }
+                  if (savedBlend != null) {
+                     EventItemUse.options.getBiomeBlendRadius().setValue(savedBlend);
+                     savedBlend = null;
+                  }
+               }
+            }
+         } catch (Exception e2) {
+         }
+      } catch (Exception e) {
+      }
+   }
+
+   private void mSettingsPage(Yt draw, float gx, float gy, float gw, float gh, float globalAnim) {
+      Module m = Client.get().moduleManager().get(Optimization.class);
+      if (!(m instanceof Optimization opt)) return;
+      BooleanSetting[] all = new BooleanSetting[]{opt.sBlur, opt.sEntities, opt.sRaycasts, opt.sGc, opt.sSmartTicks, opt.sNameTags, opt.sFrustum, opt.sFastProj, opt.sFontCache, opt.sParticles, opt.sNameTagsArmor, opt.sGlow, opt.sScoreboard, opt.sEntityLimit, opt.sFastDraw};
+      float y = gy + 4.0F * S - this.f1147;
+      float rowH = 22.0F * S;
+      for (int i = 0; i < all.length; i++) {
+         BooleanSetting s = all[i];
+         boolean on = s.getValue();
+         vs.ys.rect(gx, y, gw, rowH, Up.getColor(255, (int) (14.0F * globalAnim)), 6.0F * S);
+         draw.draw(s.getName(), gx + 10.0F * S, y + 7.0F * S, 6.0F * S, Up.getColor(255, globalAnim * 0.75F));
+         float pw = 26.0F * S, ph = 12.0F * S;
+         float px = gx + gw - 10.0F * S - pw, py = y + rowH / 2.0F - ph / 2.0F;
+         vs.ys.rect(px, py, pw, ph, on ? Up.replAlpha(Up.client(), 0.85F * globalAnim) : Up.getColor(255, (int) (25.0F * globalAnim)), ph / 2.0F);
+         String st = on ? "ON" : "OFF";
+         float sw = draw.getWidth(st, 5.0F * S);
+         draw.draw(st, px + pw / 2.0F - sw / 2.0F, py + 2.5F * S, 5.0F * S, Up.getColor(255, globalAnim * (on ? 0.95F : 0.5F)));
+         y += rowH + 4.0F * S;
+      }
+      this.f1148 = Math.max(0.0F, y - 4.0F * S - (gy + gh));
+   }
+
+   private void mConfigsPage(Yt draw, float gx, float gy, float gw, float gh, float globalAnim) {
+      List<String> configs = new ArrayList<>();
+      try {
+         if (Client.get() != null && Client.get().configManager() != null) {
+            configs.addAll(Client.get().configManager().listConfigs());
+         }
+      } catch (Exception e) {
+      }
+      Collections.sort(configs, String.CASE_INSENSITIVE_ORDER);
+      float y = gy + 4.0F * S - this.f1147;
+      vs.ys.rect(gx, y, gw, 24.0F * S, Up.replAlpha(Up.client(), 0.18F * globalAnim), 6.0F * S);
+      draw.draw("+ Save current setup", gx + 10.0F * S, y + 8.0F * S, 6.0F * S, Up.getColor(255, globalAnim * 0.85F));
+      y += 24.0F * S + 6.0F * S;
+      for (int i = 0; i < configs.size(); i++) {
+         String name = configs.get(i);
+         float rowH = 22.0F * S;
+         boolean selected = name.equals(this.lastLoadedConfig);
+         vs.ys.rect(gx, y, gw, rowH, Up.getColor(255, (int) (14.0F * globalAnim)), 6.0F * S);
+         if (selected) {
+            vs.ys.rect(gx, y + 4.0F * S, 2.0F * S, rowH - 8.0F * S, Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
+         }
+         draw.draw(name, gx + 10.0F * S, y + 7.0F * S, 6.0F * S, Up.getColor(255, globalAnim * (selected ? 0.92F : 0.7F)));
+         float xb = 16.0F * S;
+         float xx = gx + gw - 10.0F * S - xb, xy = y + 3.0F * S;
+         vs.ys.rect(xx, xy, xb, xb, Up.getColor(255, (int) (25.0F * globalAnim)), 3.0F * S);
+         draw.draw("x", xx + xb / 2.0F - draw.getWidth("x", 6.0F * S) / 2.0F, xy + 2.5F * S, 6.0F * S, Up.getColor(255, globalAnim * 0.6F));
+         y += rowH + 4.0F * S;
+      }
+      this.f1148 = Math.max(0.0F, y - 4.0F * S - (gy + gh));
+   }
+
+   private void mOptPage(Yt draw, float gx, float gy, float gw, float globalAnim) {
+      String[] names = new String[]{"Performance", "Normal", "Quality"};
+      String[] descs = new String[]{"Max FPS - fast graphics, no clouds, minimal particles", "Balanced - full visuals - background savings", "Untouched rendering - everything off"};
+      float y = gy + 4.0F * S;
+      for (int q = 0; q < 3; q++) {
+         float ch = 62.0F * S;
+         boolean ss = this.optimizationPreset == q;
+         vs.ys.rect(gx, y, gw, ch, ss ? Up.replAlpha(Up.client(), 0.22F * globalAnim) : Up.getColor(255, (int) (14.0F * globalAnim)), 6.0F * S);
+         vs.ys.outline(gx, y, gw, ch, 0.5F * S, Up.replAlpha(Up.client(), (ss ? 0.8F : 0.15F) * globalAnim), 6.0F * S);
+         float ix = gx + 14.0F * S;
+         float iy = y + ch / 2.0F;
+         float isz = 18.0F * S;
+         int ic = Up.replAlpha(Up.client(), globalAnim * (ss ? 0.95F : 0.55F));
+         if (q == 0) {
+            float bw = isz * 0.24F;
+            float bgp = (isz - bw * 3.0F) / 2.0F;
+            float yb = iy + isz / 2.0F;
+            vs.ys.rect(ix, yb - isz * 0.45F, bw, isz * 0.45F, ic, bw * 0.3F);
+            vs.ys.rect(ix + bw + bgp, yb - isz * 0.7F, bw, isz * 0.7F, ic, bw * 0.3F);
+            vs.ys.rect(ix + (bw + bgp) * 2.0F, yb - isz, bw, isz, ic, bw * 0.3F);
+         } else if (q == 1) {
+            vs.ys.outline(ix, iy - isz * 0.31F, isz, isz * 0.62F, 0.6F * S, ic, 2.0F * S);
+            float cdot = 2.5F * S;
+            vs.ys.rect(ix + isz / 2.0F - cdot / 2.0F, iy - cdot / 2.0F, cdot, cdot, ic, cdot * 0.5F);
+         } else {
+            float dr = isz * 0.2F;
+            vs.ys.rect(ix + isz * 0.425F, iy - isz / 2.0F, isz * 0.15F, dr, ic, 0.3F * S);
+            vs.ys.rect(ix + isz * 0.275F, iy - isz / 2.0F + dr, isz * 0.45F, dr, ic, 0.3F * S);
+            vs.ys.rect(ix + isz * 0.125F, iy - isz / 2.0F + dr * 2.0F, isz * 0.75F, dr, ic, 0.3F * S);
+            vs.ys.rect(ix + isz * 0.275F, iy - isz / 2.0F + dr * 3.0F, isz * 0.45F, dr, ic, 0.3F * S);
+            vs.ys.rect(ix + isz * 0.425F, iy - isz / 2.0F + dr * 4.0F, isz * 0.15F, dr, ic, 0.3F * S);
+         }
+         draw.draw(names[q], gx + 42.0F * S, y + 12.0F * S, 7.5F * S, Up.getColor(255, globalAnim * (ss ? 0.95F : 0.7F)));
+         draw.draw(descs[q], gx + 42.0F * S, y + 30.0F * S, 5.5F * S, Up.getColor(255, globalAnim * 0.45F));
+         String st = ss ? "ACTIVE" : "USE";
+         float sw = draw.getWidth(st, 6.0F * S);
+         draw.draw(st, gx + gw - 12.0F * S - sw, y + 12.0F * S, 6.0F * S, ss ? Up.replAlpha(Up.client(), globalAnim) : Up.getColor(255, globalAnim * 0.35F));
+         y += ch + 8.0F * S;
+      }
    }
 
    private void m1403(Module f) {

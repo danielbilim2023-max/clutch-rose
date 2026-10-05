@@ -82,6 +82,15 @@ public enum Theme {
       Up.getColor(160),
       Up.getColor(24, 24, 27),
       new Color(9151231).getRGB()
+   ),
+   RAINBOW(
+      "Rainbow",
+      new Color(255, 80, 180).getRGB(),
+      new Color(-1726867157, true).getRGB(),
+      Up.getColor(240),
+      Up.getColor(160),
+      Up.getColor(24, 24, 27),
+      new Color(255, 80, 180).getRGB()
    );
 
    private final String name;
@@ -105,6 +114,8 @@ public enum Theme {
    public int getText_client_c() {
       if (this == CUSTOM) {
          return xo.get().getActive().get(5);
+      } else if (this == RAINBOW) {
+         return Up.rainbow(10, 0, 0.85F, 1.0F, 1.0F);
       } else {
 
          return this.text_client_c;
@@ -132,7 +143,13 @@ public enum Theme {
    }
 
    public int getClient() {
-      return this == CUSTOM ? xo.get().getActive().get(0) : this.client;
+      if (this == CUSTOM) {
+         return xo.get().getActive().get(0);
+      } else if (this == RAINBOW) {
+         return Up.rainbow(10, 0, 0.85F, 1.0F, 1.0F);
+      } else {
+         return this.client;
+      }
    }
 
    public String getName() {

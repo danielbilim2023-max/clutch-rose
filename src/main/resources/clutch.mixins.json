@@ -42,6 +42,8 @@
     "ItemStackTooltipMixin",
     "MinecraftClientAccessor",
     "MinecraftClientScreenMixin",
+    "EntityFlagAccessor",
+    "EntityCullingMixin",
     "MixinHandledScreen",
     "MinecraftClientDisconnectMixin",
     "GameMenuScreenMixin",

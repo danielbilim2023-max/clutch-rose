@@ -311,6 +311,15 @@ public class ConfigManager {
       result.subscribe(this);
    }
 
+   public boolean deleteConfig(String name) {
+      try {
+         return Files.deleteIfExists(CONFIG_DIR.resolve(name + ".json"));
+      } catch (IOException e) {
+         e.printStackTrace();
+         return false;
+      }
+   }
+
    public List<String> listConfigs() {
       ArrayList v1 = new ArrayList();
 

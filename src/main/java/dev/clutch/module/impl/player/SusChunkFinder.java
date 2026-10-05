@@ -17,6 +17,9 @@ import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.module.impl.render.Optimization;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.util.math.Box;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
@@ -544,11 +547,14 @@ public class SusChunkFinder extends Module {
       float ry = (float) (this.renderY.getValue() - cameraPos.y);
       float baseY = ry;
       float topYBase = ry + 0.15F;
+      float ryWorld = this.renderY.getValue();
+      Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
 
       // One filled shape per sus chunk, no outline.
       VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
 
       for (ChunkPos pos : this.flaggedChunks) {
+         if (frustum != null && !frustum.isVisible(new Box(pos.getStartX(), ryWorld, pos.getStartZ(), pos.getStartX() + 16, ryWorld + 0.15D, pos.getStartZ() + 16))) continue;
          float x0 = (float) ((double) pos.getStartX() - cameraPos.x);
          float z0 = (float) ((double) pos.getStartZ() - cameraPos.z);
          float x1 = x0 + 16.0F;
@@ -559,6 +565,7 @@ public class SusChunkFinder extends Module {
       if (!this.suspiciousDeepslateBlocks.isEmpty()) {
          this.suspiciousDeepslateBlocks.removeIf(this::isChunkNotLoaded);
          for (BlockPos pos : this.suspiciousDeepslateBlocks) {
+            if (frustum != null && !frustum.isVisible(new Box(pos))) continue;
             float x0 = (float) ((double) pos.getX() - cameraPos.x);
             float y0 = (float) ((double) pos.getY() - cameraPos.y);
             float z0 = (float) ((double) pos.getZ() - cameraPos.z);

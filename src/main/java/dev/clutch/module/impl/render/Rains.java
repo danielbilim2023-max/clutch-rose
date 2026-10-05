@@ -141,7 +141,7 @@ public class Rains extends Module {
          return true;
       });
       boolean v4 = this.f745.size() < v3 / 2;
-      int v5 = v4 ? Math.min(v3 - this.f745.size(), 900) : Math.min(v3 - this.f745.size(), 260);
+      int v5 = v4 ? Math.min(v3 - this.f745.size(), Optimization.optParticles ? 450 : 900) : Math.min(v3 - this.f745.size(), 260);
 
       for (int v6 = 0; v6 < v5; v6++) {
          this.m808(center, !v4);
@@ -273,7 +273,7 @@ public class Rains extends Module {
          v10.scale = (float)(0.32 + 0.22 * d.mass);
          v10.water = this.m806(x, y - 0.15, z);
          this.f746.add(v10);
-         if (this.f729.getValue() && this.f747.size() <= 1400) {
+         if (this.f729.getValue() && this.f747.size() <= (Optimization.optParticles ? 700 : 1400)) {
             int v11 = v10.water ? 4 : 3;
 
             for (int v12 = 0; v12 < v11; v12++) {
@@ -876,7 +876,7 @@ public class Rains extends Module {
             v6 = EventItemUse.world.getBottomY();
          }
 
-         if (this.f749.size() < 20000) {
+         if (this.f749.size() < (Optimization.optParticles ? 8000 : 20000)) {
             this.f749.put(v3, v6);
          }
 

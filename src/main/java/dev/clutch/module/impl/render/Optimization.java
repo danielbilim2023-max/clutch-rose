@@ -11,6 +11,11 @@ import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.auth.StrDec;
 
 import dev.clutch.module.setting.Setting;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+import dev.clutch.utils.IMinecraft;
 @ModuleAnnotation(
    name = "Optimization",
    desc = "Full client optimization for high stable FPS",
@@ -52,6 +57,7 @@ public class Optimization extends Module {
    public BooleanSetting sScoreboard;
    public BooleanSetting sGlow;
    public static volatile boolean optRaycasts = true;
+   public static volatile boolean performanceMode = false;
 
    @Override
    public void onEnable() {
@@ -244,10 +250,30 @@ public class Optimization extends Module {
       temp5[12] = this.sScoreboard;
       temp5[13] = this.sEntityLimit;
       temp5[14] = this.sFastDraw;
+      for (BooleanSetting s : temp5) {
+         s.onAction(this::syncFlags);
+      }
       this.features = new MultiSetting(this, "Optimizations", temp5);
       f711 = this;
       this.syncFlags();
       this.features.onAction(this::syncFlags);
+   }
+
+   public static Frustum buildFrustum() {
+      try {
+         if (IMinecraft.EventItemUse.gameRenderer == null || IMinecraft.EventItemUse.options == null) return null;
+         Camera camera = IMinecraft.EventItemUse.gameRenderer.getCamera();
+         if (camera == null || !camera.isReady()) return null;
+         Matrix4f rotation = new Matrix4f().rotation(camera.getRotation());
+         Matrix4f projection = IMinecraft.EventItemUse.gameRenderer.getBasicProjectionMatrix(
+            ((Integer) IMinecraft.EventItemUse.options.getFov().getValue()).floatValue());
+         Frustum frustum = new Frustum(rotation, projection);
+         Vec3d pos = camera.getCameraPos();
+         frustum.setPosition(pos.x, pos.y, pos.z);
+         return frustum;
+      } catch (Exception e) {
+         return null;
+      }
    }
 
    public static boolean isOptActive() {

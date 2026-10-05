@@ -6,6 +6,8 @@ import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -30,12 +32,16 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.module.impl.render.Optimization;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.util.math.Box;
 
 @ModuleAnnotation(
    name = "StorageESP",
@@ -63,6 +69,10 @@ public class StorageESP extends Module {
    }
 
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
+   private volatile List<int[]> scannedView = new ArrayList<>();
+   private BlockPos lastScanBlock = null;
+   private int scanCooldown = 0;
+   private int forceScanIn = 0;
 
    private static RenderLayer boxLayerCache;
    private static RenderLayer BOX_LAYER() {
@@ -143,13 +153,34 @@ public class StorageESP extends Module {
    }
 
    @EventTarget
-   public void onRender3D(EventTrace event) {
-      if (EventItemUse.world == null || EventItemUse.player == null) return;
-      if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
+   public void onTick(EventTick event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) {
+         this.scannedView = new ArrayList<>();
+         return;
+      }
+      if (++this.scanCooldown < 4) return;
+      this.scanCooldown = 0;
 
-      int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
-      boolean doTracers = this.tracers.getValue();
+      BlockPos ppos = EventItemUse.player.getBlockPos();
+      if (this.lastScanBlock != null) {
+         int dx = ppos.getX() - this.lastScanBlock.getX();
+         int dz = ppos.getZ() - this.lastScanBlock.getZ();
+         if (dx * dx + dz * dz > 65536) {
+            this.forceScanIn = 0;
+         }
+      }
+      // Skip redundant rescans while standing still. A forced rescan still
+      // runs periodically so blocks placed around you keep appearing.
+      if (Optimization.optSmartTicks && ppos.equals(this.lastScanBlock) && this.forceScanIn > 0) {
+         this.forceScanIn--;
+         return;
+      }
+      this.doScan();
+      this.lastScanBlock = ppos;
+      this.forceScanIn = 100;
+   }
 
+   private void doScan() {
       ChunkPos playerChunk = EventItemUse.player.getChunkPos();
       int viewDist = 8;
       try {
@@ -157,18 +188,7 @@ public class StorageESP extends Module {
       } catch (Exception ignored) {
       }
       int radius = viewDist + 1;
-
-      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
-      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
-      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      double cx = cameraPos.x;
-      double cy = cameraPos.y;
-      double cz = cameraPos.z;
-
-      VertexConsumer boxConsumer = immediate.getBuffer(BOX_LAYER());
-      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
-      boolean drewAny = false;
-
+      List<int[]> found = new ArrayList<>();
       for (int dx = -radius; dx <= radius; dx++) {
          for (int dz = -radius; dz <= radius; dz++) {
             int ccx = playerChunk.x + dx;
@@ -196,42 +216,58 @@ public class StorageESP extends Module {
                   continue;
                }
                if (be == null) continue;
-               Color col = this.resolveColor(be, alphaVal);
+               Color col = this.resolveColor(be, 255);
                if (col == null) continue;
-
-               float x0 = (float) ((double) pos.getX() + 0.1D - cx);
-               float y0 = (float) ((double) pos.getY() + 0.05D - cy);
-               float z0 = (float) ((double) pos.getZ() + 0.1D - cz);
-               float x1 = (float) ((double) pos.getX() + 0.9D - cx);
-               float y1 = (float) ((double) pos.getY() + 0.85D - cy);
-               float z1 = (float) ((double) pos.getZ() + 0.9D - cz);
-               drawBoxFaces(boxConsumer, matrix, x0, y0, z0, x1, y1, z1,
-                  col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
-               drawBoxEdges(lineConsumer, matrix, x0, y0, z0, x1, y1, z1,
-                  col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
-               drewAny = true;
-
-               if (doTracers) {
-                  Color full = this.resolveColor(be, 255);
-                  if (full == null) continue;
-                  float tx = (float) ((double) pos.getX() + 0.5D - cx);
-                  float ty = (float) ((double) pos.getY() + 0.45D - cy);
-                  float tz = (float) ((double) pos.getZ() + 0.5D - cz);
-                  lineConsumer.vertex(matrix, 0.0F, 0.0F, 0.0F)
-                     .color(full.getRed(), full.getGreen(), full.getBlue(), 255);
-                  lineConsumer.vertex(matrix, tx, ty, tz)
-                     .color(full.getRed(), full.getGreen(), full.getBlue(), 255);
-               }
+               found.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), col.getRed(), col.getGreen(), col.getBlue()});
             }
          }
       }
+      this.scannedView = found;
+   }
 
-      // NOTE: tracer origin is the camera (0,0,0 in view space), matching the
-      // reference which draws lines from the camera position.
-      if (drewAny) {
-         immediate.draw(BOX_LAYER());
-         immediate.draw(LINE_LAYER());
+   @EventTarget
+   public void onRender3D(EventTrace event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
+      List<int[]> snap = this.scannedView;
+      if (snap.isEmpty()) return;
+
+      int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
+      boolean doTracers = this.tracers.getValue();
+      Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
+
+      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
+      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
+      double cx = cameraPos.x;
+      double cy = cameraPos.y;
+      double cz = cameraPos.z;
+
+      VertexConsumer boxConsumer = immediate.getBuffer(BOX_LAYER());
+      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
+
+      for (int[] e : snap) {
+         if (frustum != null && !frustum.isVisible(new Box(e[0], e[1], e[2], e[0] + 1, e[1] + 1, e[2] + 1))) continue;
+         float x0 = (float) ((double) e[0] + 0.1D - cx);
+         float y0 = (float) ((double) e[1] + 0.05D - cy);
+         float z0 = (float) ((double) e[2] + 0.1D - cz);
+         float x1 = (float) ((double) e[0] + 0.9D - cx);
+         float y1 = (float) ((double) e[1] + 0.85D - cy);
+         float z1 = (float) ((double) e[2] + 0.9D - cz);
+         drawBoxFaces(boxConsumer, matrix, x0, y0, z0, x1, y1, z1, e[3], e[4], e[5], alphaVal);
+         drawBoxEdges(lineConsumer, matrix, x0, y0, z0, x1, y1, z1, e[3], e[4], e[5], alphaVal);
+
+         if (doTracers) {
+            float tx = (float) ((double) e[0] + 0.5D - cx);
+            float ty = (float) ((double) e[1] + 0.45D - cy);
+            float tz = (float) ((double) e[2] + 0.5D - cz);
+            lineConsumer.vertex(matrix, 0.0F, 0.0F, 0.0F).color(e[3], e[4], e[5], 255);
+            lineConsumer.vertex(matrix, tx, ty, tz).color(e[3], e[4], e[5], 255);
+         }
       }
+
+      immediate.draw(BOX_LAYER());
+      immediate.draw(LINE_LAYER());
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {

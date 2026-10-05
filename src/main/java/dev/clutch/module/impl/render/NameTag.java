@@ -74,6 +74,12 @@ public class NameTag extends Module {
       this.entities.clear();
       if (IMinecraft.EventItemUse.world != null) {
          for (Entity v3 : IMinecraft.EventItemUse.world.getEntities()) {
+            if (Optimization.optEntities) {
+               double ndx = v3.getX() - IMinecraft.EventItemUse.player.getX();
+               double ndy = v3.getY() - IMinecraft.EventItemUse.player.getY();
+               double ndz = v3.getZ() - IMinecraft.EventItemUse.player.getZ();
+               if (ndx * ndx + ndy * ndy + ndz * ndz > 4096.0D) continue;
+            }
             if (v3 instanceof PlayerEntity) {
                PlayerEntity v4 = (PlayerEntity)v3;
                if (this.player.getValue()
@@ -105,6 +111,7 @@ public class NameTag extends Module {
             Vector4d v6 = Zq.getVector4D(v5, v3);
             if (!Zq.cantSee(v6)) {
                float v7 = (float)IMinecraft.EventItemUse.gameRenderer.getCamera().getCameraPos().distanceTo(v5.getBoundingBox().getCenter());
+               if (Optimization.optNameTags && v7 > 64.0F) continue;
                if (!(v7 < 1.0F)) {
                   float v8 = (float)Zq.centerX(v6);
                   float v9 = (float)v6.y - 12.0F;
@@ -151,7 +158,7 @@ public class NameTag extends Module {
                   this.renderTag(v2, v5, v10, v8, v9, v11, v3);
                   if (v5 instanceof PlayerEntity) {
                      PlayerEntity v29 = (PlayerEntity)v5;
-                     if (this.player.getValue() && this.handItems.getValue()) {
+                     if (this.player.getValue() && this.handItems.getValue() && (!Optimization.optNameTagsArmor || v7 <= 32.0F)) {
                         this.renderHandItems(v2, v29, v8, (float)v6.w);
                      }
                   }
@@ -163,7 +170,7 @@ public class NameTag extends Module {
 
    private float getHealth(LivingEntity entity) {
       float v2 = entity.getHealth() + entity.getAbsorptionAmount();
-      if (entity instanceof PlayerEntity v3 && IMinecraft.EventItemUse.world != null) {
+      if (!Optimization.optScoreboard && entity instanceof PlayerEntity v3 && IMinecraft.EventItemUse.world != null) {
          ScoreboardObjective v4 = IMinecraft.EventItemUse.world.getScoreboard().getObjectiveForSlot(ScoreboardDisplaySlot.BELOW_NAME);
          if (v4 != null) {
             MutableText v5 = ReadableScoreboardScore.getFormattedScore(

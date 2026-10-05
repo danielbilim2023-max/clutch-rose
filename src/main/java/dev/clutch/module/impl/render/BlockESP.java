@@ -19,6 +19,8 @@ import net.minecraft.client.render.RenderSetup;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.render.Frustum;
+import net.minecraft.util.math.Box;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.registry.Registries;
@@ -152,8 +154,10 @@ public class BlockESP extends Module {
             int v6 = Up.replAlpha(v5, 0.7F);
             int v7 = Up.replAlpha(v5, 0.0F);
             VertexConsumer v8 = v2.getBuffer(BOX_LAYER());
+            Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
 
             for (BlockPos v10 : this.f641) {
+               if (frustum != null && !frustum.isVisible(new Box(v10))) continue;
                float v11 = (float)((double)v10.getX() - v4.x);
                float v12 = (float)((double)v10.getY() - v4.y);
                float v13 = (float)((double)v10.getZ() - v4.z);
