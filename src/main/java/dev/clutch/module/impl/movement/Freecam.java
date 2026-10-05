@@ -18,6 +18,7 @@ import dev.clutch.event.impl.EventRaytrace;
 import dev.clutch.event.impl.EventScreenOpen;
 import dev.clutch.event.impl.EventSendPacket;
 import dev.clutch.event.impl.EventTick;
+import dev.clutch.mixin.MinecraftClientAccessor;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -33,6 +34,7 @@ import dev.clutch.module.setting.SliderSetting;
 public class Freecam extends Module {
    public final SliderSetting speed = new SliderSetting(this, "Speed", 1.0F, 1.0F, 10.0F, 0.1F);
    public final BooleanSetting continueWalking = new BooleanSetting(this, "Continue Walking", true);
+   public final BooleanSetting smooth = new BooleanSetting(this, "Smooth", true);
 
    public static Freecam INSTANCE;
 
@@ -44,9 +46,15 @@ public class Freecam extends Module {
    public float prevPitch;
 
    private Perspective savedPerspective;
+   private boolean savedChunkCulling = true;
    private double savedFovEffectScale = 1.0D;
    private boolean savedBobView = true;
    private double currentSpeed;
+   private static final double ACCEL = 0.2D;
+   private static final double DRAG = 0.85D;
+   private double velX;
+   private double velY;
+   private double velZ;
    private boolean inFwd;
    private boolean inBack;
    private boolean inRight;
@@ -76,6 +84,11 @@ public class Freecam extends Module {
          return;
       }
 
+      try {
+         this.savedChunkCulling = ((MinecraftClientAccessor) EventItemUse).clutch$getChunkCullingEnabled();
+         ((MinecraftClientAccessor) EventItemUse).clutch$setChunkCullingEnabled(false);
+      } catch (Throwable ignored) {
+      }
       this.savedFovEffectScale = EventItemUse.options.getFovEffectScale().getValue();
       this.savedBobView = EventItemUse.options.getBobView().getValue();
       EventItemUse.options.getFovEffectScale().setValue(0.0D);
@@ -117,6 +130,9 @@ public class Freecam extends Module {
          this.inDown = EventItemUse.options.sneakKey.isPressed();
       }
       this.releaseKeys();
+      this.velX = 0.0D;
+      this.velY = 0.0D;
+      this.velZ = 0.0D;
 
       super.onEnable();
    }
@@ -130,6 +146,9 @@ public class Freecam extends Module {
          this.walkLeft = false;
          this.walkUp = false;
          this.walkDown = false;
+         this.velX = 0.0D;
+         this.velY = 0.0D;
+         this.velZ = 0.0D;
          this.releaseKeys();
          this.prevPos = this.currentPos;
          this.prevYaw = this.yaw;
@@ -143,6 +162,10 @@ public class Freecam extends Module {
             EventItemUse.options.getFovEffectScale().setValue(this.savedFovEffectScale);
             EventItemUse.options.getBobView().setValue(this.savedBobView);
          } catch (Exception ignored) {
+         }
+         try {
+            ((MinecraftClientAccessor) EventItemUse).clutch$setChunkCullingEnabled(this.savedChunkCulling);
+         } catch (Throwable ignored) {
          }
       }
    }
@@ -255,11 +278,27 @@ public class Freecam extends Module {
       }
 
       this.prevPos = this.currentPos;
-      this.currentPos = new Vec3d(
-         this.currentPos.x + dx,
-         this.currentPos.y + dy,
-         this.currentPos.z + dz
-      );
+      if (this.smooth.getValue()) {
+         this.velX += (dx - this.velX) * ACCEL;
+         this.velY += (dy - this.velY) * ACCEL;
+         this.velZ += (dz - this.velZ) * ACCEL;
+         if (dx == 0.0D && dy == 0.0D && dz == 0.0D) {
+            this.velX *= DRAG;
+            this.velY *= DRAG;
+            this.velZ *= DRAG;
+         }
+         this.currentPos = new Vec3d(
+            this.currentPos.x + this.velX,
+            this.currentPos.y + this.velY,
+            this.currentPos.z + this.velZ
+         );
+      } else {
+         this.currentPos = new Vec3d(
+            this.currentPos.x + dx,
+            this.currentPos.y + dy,
+            this.currentPos.z + dz
+         );
+      }
    }
 
    @EventTarget

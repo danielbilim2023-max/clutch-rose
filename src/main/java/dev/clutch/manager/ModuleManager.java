@@ -13,6 +13,9 @@ import dev.clutch.module.impl.movement.Freecam;
 import dev.clutch.module.impl.movement.InventoryMove;
 import dev.clutch.module.impl.player.SusChunkFinder;
 import dev.clutch.module.impl.player.StorageESP;
+import dev.clutch.module.impl.player.BlockEntityDebug;
+import dev.clutch.module.impl.render.ItemInspect;
+import dev.clutch.module.impl.render.SeeHands;
 import dev.clutch.module.impl.render.Glow;
 import dev.clutch.event.EventTarget;
 import dev.clutch.auth.StrDec;
@@ -194,8 +197,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
    }
 
    public void init() {
-      // Registered modules: 67 (HEAD 65 + SusChunkFinder + Freecam).
-      Module[] temp1 = new Module[69];
+      // Registered modules: 68 (HEAD 65 + SusChunkFinder + Freecam + SeeHands).
+      Module[] temp1 = new Module[72];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -265,6 +268,9 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[66] = new Freecam();
       temp1[67] = new StorageESP();
       temp1[68] = new Glow();
+      temp1[69] = new BlockEntityDebug();
+      temp1[70] = new ItemInspect();
+      temp1[71] = new SeeHands();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

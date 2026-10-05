@@ -189,7 +189,19 @@ public abstract class HeldItemRendererHmiMixin {
       CallbackInfo ci
    ) {
       HoldMyItems swings = HoldMyItems.getInstance();
+      try {
+         String hmiItem = net.minecraft.registry.Registries.ITEM.getId(item.getItem()).toString();
+         dev.clutch.utils.HandLog.log("hmi-state", 3000L, "[HMI] head: enabled=" + (swings != null && swings.isEnabled())
+            + " hmiEnable=" + (swings != null ? String.valueOf(swings.hmiEnable.getValue()) : "n/a")
+            + " hand=" + hand + " item=" + hmiItem);
+      } catch (Throwable ignored) {
+      }
       if (swings != null && swings.isEnabled() && swings.hmiEnable.getValue()) {
+         try {
+            String hmiItem2 = net.minecraft.registry.Registries.ITEM.getId(item.getItem()).toString();
+            dev.clutch.utils.HandLog.log("hmi-cancel", 3000L, "[HMI] CANCEL vanilla renderFirstPersonItem: hand=" + hand + " item=" + hmiItem2);
+         } catch (Throwable ignored) {
+         }
          boolean isMainHand = hand == Hand.MAIN_HAND;
 
          Arm arm = isMainHand ? player.getMainArm() : player.getMainArm().getOpposite();

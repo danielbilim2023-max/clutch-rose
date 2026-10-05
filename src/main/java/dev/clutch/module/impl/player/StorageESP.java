@@ -15,8 +15,8 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.block.ShulkerBoxBlock;
+import net.minecraft.util.DyeColor;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderSetup;
@@ -32,7 +32,15 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventBlockUpdate;
+import dev.clutch.event.impl.EventStep;
+import dev.clutch.event.impl.EventSync;
 import dev.clutch.event.impl.EventTick;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.registry.Registries;
 import dev.clutch.event.impl.EventTrace;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
@@ -64,15 +72,29 @@ public class StorageESP extends Module {
       DEFAULT_COLORS.put(Blocks.SHULKER_BOX, new Color(134, 0, 158));
       DEFAULT_COLORS.put(Blocks.FURNACE, new Color(125, 125, 125));
       DEFAULT_COLORS.put(Blocks.BARREL, new Color(255, 140, 140));
+      DEFAULT_COLORS.put(Blocks.WHITE_SHULKER_BOX, new Color(DyeColor.WHITE.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.ORANGE_SHULKER_BOX, new Color(DyeColor.ORANGE.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.MAGENTA_SHULKER_BOX, new Color(DyeColor.MAGENTA.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.LIGHT_BLUE_SHULKER_BOX, new Color(DyeColor.LIGHT_BLUE.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.YELLOW_SHULKER_BOX, new Color(DyeColor.YELLOW.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.LIME_SHULKER_BOX, new Color(DyeColor.LIME.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.PINK_SHULKER_BOX, new Color(DyeColor.PINK.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.GRAY_SHULKER_BOX, new Color(DyeColor.GRAY.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.LIGHT_GRAY_SHULKER_BOX, new Color(DyeColor.LIGHT_GRAY.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.CYAN_SHULKER_BOX, new Color(DyeColor.CYAN.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.PURPLE_SHULKER_BOX, new Color(DyeColor.PURPLE.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.BLUE_SHULKER_BOX, new Color(DyeColor.BLUE.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.BROWN_SHULKER_BOX, new Color(DyeColor.BROWN.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.GREEN_SHULKER_BOX, new Color(DyeColor.GREEN.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.RED_SHULKER_BOX, new Color(DyeColor.RED.getEntityColor()));
+      DEFAULT_COLORS.put(Blocks.BLACK_SHULKER_BOX, new Color(DyeColor.BLACK.getEntityColor()));
       DEFAULT_COLORS.put(Blocks.ENCHANTING_TABLE, new Color(80, 80, 255));
       DEFAULT_COLORS.put(Blocks.PISTON, new Color(35, 226, 0));
    }
 
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
-   private volatile List<int[]> scannedView = new ArrayList<>();
-   private BlockPos lastScanBlock = null;
-   private int scanCooldown = 0;
-   private int forceScanIn = 0;
+   private final Map<BlockPos, Boolean> tracked = new ConcurrentHashMap<>();
+   private int pruneCooldown = 0;
 
    private static RenderLayer boxLayerCache;
    private static RenderLayer BOX_LAYER() {
@@ -135,139 +157,195 @@ public class StorageESP extends Module {
       INSTANCE = this;
    }
 
-   public Color resolveColor(BlockEntity be, int alpha) {
-      Block block = be.getCachedState().getBlock();
-      Color base;
-      if (be instanceof ShulkerBoxBlockEntity) {
-         base = DEFAULT_COLORS.get(block);
-         if (base == null) {
-            base = DEFAULT_COLORS.get(Blocks.SHULKER_BOX);
-         }
-      } else {
-         base = DEFAULT_COLORS.get(block);
+   private static String beTypePath(BlockEntityType<?> type) {
+      try {
+         if (type == null) return "";
+         net.minecraft.util.Identifier id = Registries.BLOCK_ENTITY_TYPE.getId(type);
+         return id == null ? "" : id.getPath();
+      } catch (Exception e) {
+         return "";
       }
+   }
+
+   private static boolean isStorageType(String path) {
+      // NOTE: sculk is NEVER tracked (permanent exclusion, no toggle).
+      if (path == null || path.isEmpty() || path.contains("sculk")) return false;
+      switch (path) {
+         case "chest":
+         case "trapped_chest":
+         case "ender_chest":
+         case "mob_spawner":
+         case "shulker_box":
+         case "furnace":
+         case "blast_furnace":
+         case "smoker":
+         case "barrel":
+         case "enchanting_table":
+         case "hopper":
+            return true;
+         default:
+            return false;
+      }
+   }
+
+   public Color resolveColor(Block block, int alpha) {
+      Color base = DEFAULT_COLORS.get(block);
       if (base == null) {
-         return null;
+         if (block instanceof ShulkerBoxBlock) {
+            base = DEFAULT_COLORS.get(Blocks.SHULKER_BOX);
+         } else {
+            return null;
+         }
       }
       return new Color(base.getRed(), base.getGreen(), base.getBlue(), alpha);
+   }
+
+   private void trackType(BlockPos pos, BlockEntityType<?> type) {
+      if (pos == null || type == null) return;
+      String path = beTypePath(type);
+      if (path.isEmpty() || path.contains("sculk")) return;
+      if (!isStorageType(path)) return;
+      try {
+         this.tracked.put(pos.toImmutable(), Boolean.TRUE);
+      } catch (Exception ignored) {
+      }
+   }
+
+   @EventTarget
+   public void onPacket(EventStep event) {
+      if (event.isSend()) return;
+      Object packet = event.getPacket();
+      if (packet instanceof BlockEntityUpdateS2CPacket be) {
+         try {
+            this.trackType(be.getPos(), be.getBlockEntityType());
+         } catch (Exception ignored) {
+         }
+      } else if (packet instanceof ChunkDataS2CPacket chunk) {
+         try {
+            chunk.getChunkData().getBlockEntities(chunk.getChunkX(), chunk.getChunkZ()).accept(
+               (pos, type, nbt) -> this.trackType(pos, type));
+         } catch (Exception ignored) {
+         }
+      }
+   }
+
+   @EventTarget
+   public void onBlockUpdate(EventBlockUpdate event) {
+      if (event.getPos() == null || event.getNewState() == null) return;
+      try {
+         if (!event.getNewState().hasBlockEntity()) {
+            this.tracked.remove(event.getPos());
+         }
+      } catch (Exception ignored) {
+      }
    }
 
    @EventTarget
    public void onTick(EventTick event) {
       if (EventItemUse.world == null || EventItemUse.player == null) {
-         this.scannedView = new ArrayList<>();
+         this.tracked.clear();
          return;
       }
-      if (++this.scanCooldown < 4) return;
-      this.scanCooldown = 0;
-
-      BlockPos ppos = EventItemUse.player.getBlockPos();
-      if (this.lastScanBlock != null) {
-         int dx = ppos.getX() - this.lastScanBlock.getX();
-         int dz = ppos.getZ() - this.lastScanBlock.getZ();
-         if (dx * dx + dz * dz > 65536) {
-            this.forceScanIn = 0;
-         }
-      }
-      // Skip redundant rescans while standing still. A forced rescan still
-      // runs periodically so blocks placed around you keep appearing.
-      if (Optimization.optSmartTicks && ppos.equals(this.lastScanBlock) && this.forceScanIn > 0) {
-         this.forceScanIn--;
-         return;
-      }
-      this.doScan();
-      this.lastScanBlock = ppos;
-      this.forceScanIn = 100;
-   }
-
-   private void doScan() {
-      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
-      int viewDist = 8;
+      if (++this.pruneCooldown < 20) return;
+      this.pruneCooldown = 0;
       try {
-         viewDist = EventItemUse.options.getViewDistance().getValue();
+         this.tracked.keySet().removeIf(bp -> !EventItemUse.world.getChunkManager().isChunkLoaded(bp.getX() >> 4, bp.getZ() >> 4));
       } catch (Exception ignored) {
       }
-      int radius = viewDist + 1;
-      List<int[]> found = new ArrayList<>();
-      for (int dx = -radius; dx <= radius; dx++) {
-         for (int dz = -radius; dz <= radius; dz++) {
-            int ccx = playerChunk.x + dx;
-            int ccz = playerChunk.z + dz;
-            if (!EventItemUse.world.getChunkManager().isChunkLoaded(ccx, ccz)) continue;
-            WorldChunk chunk;
-            try {
-               chunk = EventItemUse.world.getChunk(ccx, ccz);
-            } catch (Exception e) {
-               continue;
-            }
-            if (chunk == null || chunk.isEmpty()) continue;
+   }
 
-            Set<BlockPos> positions;
-            try {
-               positions = chunk.getBlockEntityPositions();
-            } catch (Exception e) {
-               continue;
-            }
-            for (BlockPos pos : positions) {
-               BlockEntity be;
-               try {
-                  be = EventItemUse.world.getBlockEntity(pos);
-               } catch (Exception e) {
-                  continue;
-               }
-               if (be == null) continue;
-               Color col = this.resolveColor(be, 255);
-               if (col == null) continue;
-               found.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), col.getRed(), col.getGreen(), col.getBlue()});
-            }
-         }
-      }
-      this.scannedView = found;
+   @Override
+   protected void onDisable() {
+      super.onDisable();
+      this.tracked.clear();
+   }
+
+   @EventTarget
+   public void onWorldSync(EventSync event) {
+      this.tracked.clear();
    }
 
    @EventTarget
    public void onRender3D(EventTrace event) {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
       if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
-      List<int[]> snap = this.scannedView;
-      if (snap.isEmpty()) return;
+      if (this.tracked.isEmpty()) return;
 
       int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
       boolean doTracers = this.tracers.getValue();
       Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
+      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
+      int viewDist = 8;
+      try {
+         viewDist = EventItemUse.options.getViewDistance().getValue();
+      } catch (Exception ignored) {
+      }
 
-      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
       Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
       double cx = cameraPos.x;
       double cy = cameraPos.y;
       double cz = cameraPos.z;
 
+      // Pass 1: filled boxes.
+      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       VertexConsumer boxConsumer = immediate.getBuffer(BOX_LAYER());
-      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
+      for (BlockPos pos : this.tracked.keySet()) {
+         if (Math.abs((pos.getX() >> 4) - playerChunk.x) > viewDist
+            || Math.abs((pos.getZ() >> 4) - playerChunk.z) > viewDist) continue;
+         if (frustum != null && !frustum.isVisible(new Box(pos))) continue;
+         Block block;
+         try {
+            block = EventItemUse.world.getBlockState(pos).getBlock();
+         } catch (Exception e) {
+            continue;
+         }
+         Color col = this.resolveColor(block, alphaVal);
+         if (col == null) continue;
+         float x0 = (float) ((double) pos.getX() + 0.1D - cx);
+         float y0 = (float) ((double) pos.getY() + 0.05D - cy);
+         float z0 = (float) ((double) pos.getZ() + 0.1D - cz);
+         float x1 = (float) ((double) pos.getX() + 0.9D - cx);
+         float y1 = (float) ((double) pos.getY() + 0.85D - cy);
+         float z1 = (float) ((double) pos.getZ() + 0.9D - cz);
+         drawBoxFaces(boxConsumer, matrix, x0, y0, z0, x1, y1, z1,
+            col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
+      }
+      immediate.draw();
 
-      for (int[] e : snap) {
-         if (frustum != null && !frustum.isVisible(new Box(e[0], e[1], e[2], e[0] + 1, e[1] + 1, e[2] + 1))) continue;
-         float x0 = (float) ((double) e[0] + 0.1D - cx);
-         float y0 = (float) ((double) e[1] + 0.05D - cy);
-         float z0 = (float) ((double) e[2] + 0.1D - cz);
-         float x1 = (float) ((double) e[0] + 0.9D - cx);
-         float y1 = (float) ((double) e[1] + 0.85D - cy);
-         float z1 = (float) ((double) e[2] + 0.9D - cz);
-         drawBoxFaces(boxConsumer, matrix, x0, y0, z0, x1, y1, z1, e[3], e[4], e[5], alphaVal);
-         drawBoxEdges(lineConsumer, matrix, x0, y0, z0, x1, y1, z1, e[3], e[4], e[5], alphaVal);
+      // Pass 2: outlines + tracers.
+      immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+      VertexConsumer lineConsumer = immediate.getBuffer(LINE_LAYER());
+      for (BlockPos pos : this.tracked.keySet()) {
+         if (Math.abs((pos.getX() >> 4) - playerChunk.x) > viewDist
+            || Math.abs((pos.getZ() >> 4) - playerChunk.z) > viewDist) continue;
+         if (frustum != null && !frustum.isVisible(new Box(pos))) continue;
+         Block block;
+         try {
+            block = EventItemUse.world.getBlockState(pos).getBlock();
+         } catch (Exception e) {
+            continue;
+         }
+         Color col = this.resolveColor(block, alphaVal);
+         if (col == null) continue;
+         float x0 = (float) ((double) pos.getX() + 0.1D - cx);
+         float y0 = (float) ((double) pos.getY() + 0.05D - cy);
+         float z0 = (float) ((double) pos.getZ() + 0.1D - cz);
+         float x1 = (float) ((double) pos.getX() + 0.9D - cx);
+         float y1 = (float) ((double) pos.getY() + 0.85D - cy);
+         float z1 = (float) ((double) pos.getZ() + 0.9D - cz);
+         drawBoxEdges(lineConsumer, matrix, x0, y0, z0, x1, y1, z1,
+            col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
 
          if (doTracers) {
-            float tx = (float) ((double) e[0] + 0.5D - cx);
-            float ty = (float) ((double) e[1] + 0.45D - cy);
-            float tz = (float) ((double) e[2] + 0.5D - cz);
-            lineConsumer.vertex(matrix, 0.0F, 0.0F, 0.0F).color(e[3], e[4], e[5], 255);
-            lineConsumer.vertex(matrix, tx, ty, tz).color(e[3], e[4], e[5], 255);
+            float tx = (float) ((double) pos.getX() + 0.5D - cx);
+            float ty = (float) ((double) pos.getY() + 0.45D - cy);
+            float tz = (float) ((double) pos.getZ() + 0.5D - cz);
+            lineConsumer.vertex(matrix, 0.0F, 0.0F, 0.0F).color(col.getRed(), col.getGreen(), col.getBlue(), 255);
+            lineConsumer.vertex(matrix, tx, ty, tz).color(col.getRed(), col.getGreen(), col.getBlue(), 255);
          }
       }
-
-      immediate.draw(BOX_LAYER());
-      immediate.draw(LINE_LAYER());
+      immediate.draw();
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {

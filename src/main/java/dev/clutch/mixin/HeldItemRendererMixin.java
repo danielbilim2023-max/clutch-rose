@@ -12,6 +12,8 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.HeldItemRenderer;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemStack;
@@ -30,6 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import dev.clutch.module.impl.render.GlassHands;
 import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.module.impl.render.Hands;
+import dev.clutch.module.impl.render.ItemInspect;
 import dev.clutch.module.impl.render.SwingAnimation;
 import dev.clutch.screen.GuiCheckBox;
 import dev.clutch.event.impl.EventMotion;
@@ -258,10 +261,73 @@ public abstract class HeldItemRendererMixin {
       event.hook();
       if (!item.isEmpty()) {
          Hands hands = Hands.get();
-         if (hands != null) {
-            hands.applyHandTranslation(matrices, arm);
+          if (hands != null) {
+             hands.applyHandTranslation(matrices, arm);
+          }
+       }
+    }
+
+   @Inject(
+      method = {"method_3228"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/class_4587;method_22903()V",
+         shift = Shift.AFTER,
+         ordinal = 0
+      )}
+   )
+   private void onInspectItem(
+      AbstractClientPlayerEntity player,
+      float tickProgress,
+      float pitch,
+      Hand hand,
+      float swingProgress,
+      ItemStack item,
+      float equipProgress,
+      MatrixStack matrices,
+      OrderedRenderCommandQueue orderedRenderCommandQueue,
+      int light,
+      CallbackInfo ci
+   ) {
+      try {
+         ItemInspect inspect = ItemInspect.get();
+         if (inspect != null && inspect.isEnabled() && player != null) {
+            inspect.tick(player);
+            if (!ItemInspect.meshWanted(hand, item)) {
+               ItemInspect.apply(matrices, hand, item);
+            }
          }
+      } catch (Throwable e) {
+         ItemInspect.logStatic("onInspectItem failed: " + e);
+         e.printStackTrace();
       }
+   }
+
+   @WrapOperation(
+      method = {"method_3228"},
+      at = {@At(
+         value = "INVOKE",
+         target = "Lnet/minecraft/class_759;method_3233(Lnet/minecraft/class_1309;Lnet/minecraft/class_1799;Lnet/minecraft/class_811;Lnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V"
+      )}
+   )
+   private void clutch$renderKnifeMesh(HeldItemRenderer instance, LivingEntity entity, ItemStack stack, ItemDisplayContext mode, MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, int light, Operation<Void> original) {
+      try {
+         dev.clutch.utils.HandLog.log("inspect-state", 3000L, "[Inspect] wrap: enabled=" + (ItemInspect.get() != null && ItemInspect.get().isEnabled())
+            + " mode=" + mode + " stack=" + net.minecraft.registry.Registries.ITEM.getId(stack.getItem())
+            + " meshWanted=" + ItemInspect.meshWantedMode(mode, stack));
+         if (ItemInspect.meshWantedMode(mode, stack)) {
+            ItemInspect inspect = ItemInspect.get();
+            if (inspect != null && inspect.isEnabled()) {
+               ItemInspect.apply(matrices, Hand.MAIN_HAND, stack);
+               inspect.drawMesh(matrices);
+               return;
+            }
+         }
+      } catch (Throwable e) {
+         ItemInspect.logStatic("knife wrap failed, falling back to vanilla: " + e);
+         e.printStackTrace();
+      }
+      original.call(instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light);
    }
 
    @WrapWithCondition(

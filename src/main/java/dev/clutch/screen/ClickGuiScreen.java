@@ -2900,21 +2900,21 @@ if (!this.m1425() && this.activeConfig != null) {
             vs.ys.rect(gx, gy + 4.0F * S, 2.0F * S, rowH - 8.0F * S, Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
          }
          float bx = gx + 8.0F * S, by = gy + 6.5F * S, bs = 7.0F * S;
-         int bc = Up.replAlpha(Up.client(), globalAnim * (selected ? 0.95F : hovered ? 0.7F : 0.45F));
+         int bc = Up.getColor(255, globalAnim * (selected ? 0.95F : hovered ? 0.7F : 0.45F));
          if (i == 0) {
-            vs.ys.rect(bx + bs * 0.43F, by, bs * 0.28F, bs * 0.42F, bc, bs * 0.1F);
-            vs.ys.rect(bx + bs * 0.14F, by + bs * 0.32F, bs * 0.57F, bs * 0.26F, bc, bs * 0.1F);
-            vs.ys.rect(bx + bs * 0.29F, by + bs * 0.50F, bs * 0.28F, bs * 0.50F, bc, bs * 0.1F);
+            vs.ys.rect(bx + bs * 0.30F, by, bs * 0.42F, bs * 0.26F, bc, 0.0F);
+            vs.ys.rect(bx + bs * 0.30F, by + bs * 0.22F, bs * 0.28F, bs * 0.22F, bc, 0.0F);
+            vs.ys.rect(bx + bs * 0.22F, by + bs * 0.40F, bs * 0.40F, bs * 0.18F, bc, 0.0F);
+            vs.ys.rect(bx + bs * 0.24F, by + bs * 0.54F, bs * 0.24F, bs * 0.24F, bc, 0.0F);
+            vs.ys.rect(bx + bs * 0.24F, by + bs * 0.74F, bs * 0.18F, bs * 0.26F, bc, 0.0F);
          } else if (i == 1) {
-            vs.ys.rect(bx, by + bs * 0.1F, bs, bs * 0.12F, bc, bs * 0.06F);
-            vs.ys.rect(bx, by + bs * 0.44F, bs, bs * 0.12F, bc, bs * 0.06F);
-            vs.ys.rect(bx, by + bs * 0.78F, bs, bs * 0.12F, bc, bs * 0.06F);
-            vs.ys.rect(bx + bs * 0.14F, by + bs * 0.02F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
-            vs.ys.rect(bx + bs * 0.58F, by + bs * 0.36F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
-            vs.ys.rect(bx + bs * 0.28F, by + bs * 0.70F, bs * 0.28F, bs * 0.28F, bc, bs * 0.1F);
+            Hu.nightix_2.draw("I", bx, by, bs, bc);
          } else {
-            vs.ys.outline(bx, by + bs * 0.28F, bs, bs * 0.55F, 0.6F * S, bc, 1.5F * S);
-            vs.ys.rect(bx + bs * 0.14F, by, bs * 0.42F, bs * 0.22F, bc, bs * 0.08F);
+            int fc = Up.getColor(255, globalAnim * (selected ? 0.95F : hovered ? 0.7F : 0.45F));
+            int fd = Up.getColor(255, globalAnim * (selected ? 0.70F : hovered ? 0.5F : 0.30F));
+            vs.ys.rect(bx + bs * 0.08F, by + bs * 0.22F, bs * 0.84F, bs * 0.70F, fd, bs * 0.12F);
+            vs.ys.rect(bx + bs * 0.08F, by + bs * 0.08F, bs * 0.36F, bs * 0.25F, fd, bs * 0.10F);
+            vs.ys.rect(bx + bs * 0.08F, by + bs * 0.40F, bs * 0.84F, bs * 0.52F, fc, bs * 0.12F);
          }
          draw.draw(tabs[i], gx + 22.0F * S, gy + 5.5F * S, 7.0F * S, Up.getColor(255, globalAnim * (selected ? 0.92F : 0.55F)));
          gy += rowH + 1.0F * S;
@@ -3056,26 +3056,8 @@ if (!this.m1425() && this.activeConfig != null) {
          float ix = gx + 14.0F * S;
          float iy = y + ch / 2.0F;
          float isz = 18.0F * S;
-         int ic = Up.replAlpha(Up.client(), globalAnim * (ss ? 0.95F : 0.55F));
-         if (q == 0) {
-            float bw = isz * 0.24F;
-            float bgp = (isz - bw * 3.0F) / 2.0F;
-            float yb = iy + isz / 2.0F;
-            vs.ys.rect(ix, yb - isz * 0.45F, bw, isz * 0.45F, ic, bw * 0.3F);
-            vs.ys.rect(ix + bw + bgp, yb - isz * 0.7F, bw, isz * 0.7F, ic, bw * 0.3F);
-            vs.ys.rect(ix + (bw + bgp) * 2.0F, yb - isz, bw, isz, ic, bw * 0.3F);
-         } else if (q == 1) {
-            vs.ys.outline(ix, iy - isz * 0.31F, isz, isz * 0.62F, 0.6F * S, ic, 2.0F * S);
-            float cdot = 2.5F * S;
-            vs.ys.rect(ix + isz / 2.0F - cdot / 2.0F, iy - cdot / 2.0F, cdot, cdot, ic, cdot * 0.5F);
-         } else {
-            float dr = isz * 0.2F;
-            vs.ys.rect(ix + isz * 0.425F, iy - isz / 2.0F, isz * 0.15F, dr, ic, 0.3F * S);
-            vs.ys.rect(ix + isz * 0.275F, iy - isz / 2.0F + dr, isz * 0.45F, dr, ic, 0.3F * S);
-            vs.ys.rect(ix + isz * 0.125F, iy - isz / 2.0F + dr * 2.0F, isz * 0.75F, dr, ic, 0.3F * S);
-            vs.ys.rect(ix + isz * 0.275F, iy - isz / 2.0F + dr * 3.0F, isz * 0.45F, dr, ic, 0.3F * S);
-            vs.ys.rect(ix + isz * 0.425F, iy - isz / 2.0F + dr * 4.0F, isz * 0.15F, dr, ic, 0.3F * S);
-         }
+         int ic = Up.getColor(255, globalAnim * (ss ? 0.95F : 0.55F));
+         Hu.nightix_2.draw(q == 0 ? "F" : q == 1 ? "V" : "D", ix, iy - isz / 2.0F, isz, ic);
          draw.draw(names[q], gx + 42.0F * S, y + 12.0F * S, 7.5F * S, Up.getColor(255, globalAnim * (ss ? 0.95F : 0.7F)));
          draw.draw(descs[q], gx + 42.0F * S, y + 30.0F * S, 5.5F * S, Up.getColor(255, globalAnim * 0.45F));
          String st = ss ? "ACTIVE" : "USE";
