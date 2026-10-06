@@ -1,0 +1,10 @@
+Made Aespirahfinder and activity inspector
+
+also will make suschunkfinder better by adding better detection
+
+also will prob make Aestheticfinder(chunkfinder) for the client and aestheticfinder will be peak with better packets and better detection and better rendering
+
+and prob make a better opengl renderer for the chunkfinders
+
+
+also make a txt where you descrie what you did
