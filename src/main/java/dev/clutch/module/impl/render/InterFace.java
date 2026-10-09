@@ -45,7 +45,6 @@ public class InterFace extends Module {
    public Vf arrayList;
    private final jh f417;
    private final mh f416;
-   public ModeSetting hudStyle;
    public BooleanSetting notifyEffects;
    public BooleanSetting notifyArmor;
    public Vf itemHud;
@@ -158,7 +157,6 @@ public class InterFace extends Module {
       this.element = new MultiSetting(this, "Elements", temp5);
       this.volume = new SliderSetting(this, "Notification volume", 0.5F, 0.1F, 1.0F, 0.1F);
       this.typeNotify = new ModeSetting(this, "Notification type", "First", "Second", "Third");
-      this.hudStyle = new ModeSetting(this, "HUD style", "Hud 1", "Hud 2");
       this.targetHudMode = new ModeSetting(this, "TargetHud variant", "First", "Second")
          .setVisible(() -> this.element.getValue("Target Hud"));
       this.sizeHud = new SliderSetting(this, "Interface size", 1.0F, 0.5F, 1.5F, 0.05F);
@@ -217,8 +215,8 @@ public class InterFace extends Module {
    }
 
    public boolean isHud2() {
-
-      return this.hudStyle.is("Hud 2");
+      // HUD 2 is the only supported interface layout.
+      return true;
    }
 
    public static InterFace getInstance() {

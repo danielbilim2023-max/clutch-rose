@@ -22,4 +22,10 @@ public interface MinecraftClientAccessor {
    @Accessor("chunkCullingEnabled")
    void clutch$setChunkCullingEnabled(boolean v1);
 
+   @Accessor("itemUseCooldown")
+   int clutch$getItemUseCooldown();
+
+   @Accessor("itemUseCooldown")
+   void clutch$setItemUseCooldown(int cooldown);
+
 }

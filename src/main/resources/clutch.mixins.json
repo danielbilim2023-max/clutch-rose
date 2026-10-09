@@ -25,6 +25,7 @@
                    "ChatScreenMixin",
                    "WorldRendererMixin",
                    "PlayerListEntryMixin",
+                   "SkinProtectPlayerListMixin",
                    "ClientPlayerInteractionManagerMixin",
                    "StatusEffectFogModifierMixin",
                    "LavaFogModifierMixin",

@@ -40,6 +40,7 @@ public class ClickGui extends Module {
    public BooleanSetting spatial;
    public Sf openThemeEditor;
    public SliderSetting size;
+   public SliderSetting spatialSize;
    public SliderSetting blurStrength;
    public MultiSetting effect;
    public BooleanSetting smoothAnimations;
@@ -92,6 +93,7 @@ public class ClickGui extends Module {
          }
       });
       this.size = new SliderSetting(this, "Size", 1.0F, 0.5F, 1.5F, 0.05F);
+      this.spatialSize = new SliderSetting(this, "Spatial size", 1.0F, 0.5F, 1.5F, 0.05F);
       this.sound = new BooleanSetting(this, "Interface sounds", true);
       this.blurStrength = new SliderSetting(this, "Blur strength", 15.0F, 5.0F, 30.0F, 1.0F);
       this.glowIntensity = new SliderSetting(this, "Glow brightness", 1.0F, 0.0F, 2.0F, 0.1F);

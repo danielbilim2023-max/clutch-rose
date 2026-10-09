@@ -27,6 +27,11 @@ public interface Ro {
 
    boolean mouseDragged(float deltaX, float deltaY);
 
+   /** Coordinate-aware drag used by the world-space GUI. */
+   default boolean mouseDragged(float mouseX, float mouseY, float deltaX, float deltaY) {
+      return this.mouseDragged(deltaX, deltaY);
+   }
+
    void rawMouseButton(float mouseX, float mouseY, int button, boolean pressed);
 
    void rawMouseMoved(float mouseX, float mouseY);

@@ -14,6 +14,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import dev.clutch.Client;
 import dev.clutch.module.impl.render.ClickGui;
+import dev.clutch.event.impl.EventPostMotion;
 import dev.clutch.utils.render.us;
 import dev.clutch.utils.render.wr;
 import dev.clutch.utils.render.dt;
@@ -34,6 +35,7 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
@@ -57,7 +59,9 @@ public final class SpatialGui {
    private static final MinecraftClient MC = MinecraftClient.getInstance();
    private static final double ANCHOR_DISTANCE = 2.5D;
    private static final double PANEL_CENTER_HEIGHT = 1.40D;
+   private static final double GROUND_CLEARANCE = 0.05D;
    private static final float PANEL_WORLD_WIDTH = 5.0F;
+   private static final float PANEL_THICKNESS = 0.07F;
    private static final int SPATIAL_TEXTURE_WIDTH = 2048;
    private static final int SPATIAL_TEXTURE_HEIGHT = 1152;
    private static final float SPATIAL_LOGICAL_WIDTH = SPATIAL_TEXTURE_WIDTH / 2.0F;
@@ -69,7 +73,11 @@ public final class SpatialGui {
    private static final Matrix4f TEXTURE_MATRIX = new Matrix4f();
    private static final int VERTEX_SIZE = 24;
    private static final int PANEL_VERTEX_COUNT = 6;
-   private static final int VERTEX_DATA_SIZE = VERTEX_SIZE * PANEL_VERTEX_COUNT;
+   private static final int EDGE_CORNER_SEGMENTS = 8;
+   private static final int EDGE_VERTEX_COUNT = 4 * EDGE_CORNER_SEGMENTS * 6;
+   private static final int PANEL_VERTEX_DATA_SIZE = VERTEX_SIZE * PANEL_VERTEX_COUNT;
+   private static final int EDGE_VERTEX_DATA_SIZE = VERTEX_SIZE * EDGE_VERTEX_COUNT;
+   private static final float PANEL_CORNER_RADIUS = 0.035F;
    private static final int WHITE = 0xFFFFFFFF;
    /** Both faces use the same lightly translucent gray panel surface. */
    private static final BlendFunction PANEL_BLEND = BlendFunction.TRANSLUCENT;
@@ -99,6 +107,18 @@ public final class SpatialGui {
          .withCull(false)
          .build()
    );
+   private static final RenderPipeline EDGE_PIPELINE = RenderPipelines.register(
+      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_TEX_COLOR_SNIPPET})
+         .withLocation(Identifier.of("client", "pipeline/spatial_panel_edges"))
+         .withVertexShader(Identifier.of("client", "core/spatial_panel"))
+         .withFragmentShader(Identifier.of("client", "core/spatial_panel_edge"))
+         .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.TRIANGLES)
+         .withBlend(PANEL_BLEND)
+         .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
+         .withDepthWrite(false)
+         .withCull(false)
+         .build()
+   );
 
    private static boolean active;
    private static boolean closing;
@@ -116,6 +136,8 @@ public final class SpatialGui {
    private static RawProjectionMatrix worldProjection;
    private static GpuBuffer panelVertices;
    private static ByteBuffer panelVertexData;
+   private static GpuBuffer edgeVertices;
+   private static ByteBuffer edgeVertexData;
 
    private SpatialGui() {
    }
@@ -144,6 +166,7 @@ public final class SpatialGui {
       facingYaw = player.getYaw();
       anchor = new Vec3d(player.getX(), player.getY() + PANEL_CENTER_HEIGHT, player.getZ())
          .add(facing.multiply(ANCHOR_DISTANCE));
+      anchor = placeAboveGround(player, anchor);
       ClickGuiScreen screen = getScreen();
       if (screen != null) {
          screen.init();
@@ -200,9 +223,17 @@ public final class SpatialGui {
          panelVertices.close();
          panelVertices = null;
       }
+      if (edgeVertices != null) {
+         edgeVertices.close();
+         edgeVertices = null;
+      }
       if (panelVertexData != null) {
          MemoryUtil.memFree(panelVertexData);
          panelVertexData = null;
+      }
+      if (edgeVertexData != null) {
+         MemoryUtil.memFree(edgeVertexData);
+         edgeVertexData = null;
       }
       if (spatialProjection != null) {
          spatialProjection.close();
@@ -244,7 +275,7 @@ public final class SpatialGui {
       }
 
       ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
-      ClickGuiScreen.S = clickGui == null ? 1.0F : clickGui.size.getValue();
+      ClickGuiScreen.S = clickGui == null ? 1.0F : clickGui.spatialSize.getValue();
       float logicalWidth = logicalWidth();
       float logicalHeight = logicalHeight();
       Pointer pointer = currentPointer(logicalWidth, logicalHeight, panelWorldScale(screen));
@@ -347,10 +378,10 @@ public final class SpatialGui {
       }
       ClickGuiScreen screen = getScreen();
       Framebuffer main = MC.getFramebuffer();
-      if (screen == null || main == null || main.getColorAttachmentView() == null || panelVertices == null) {
+      if (screen == null || main == null || main.getColorAttachmentView() == null
+         || panelVertices == null || edgeVertices == null) {
          return;
       }
-
       float logicalWidth = logicalWidth();
       float logicalHeight = logicalHeight();
       float panelX = screen.getSpatialPanelX();
@@ -363,7 +394,8 @@ public final class SpatialGui {
          panelX = (logicalWidth - panelWidth) * 0.5F;
          panelY = (logicalHeight - panelHeight) * 0.5F;
       }
-      float worldScale = PANEL_WORLD_WIDTH / panelWidth;
+      float panelWorldWidth = panelWorldWidth();
+      float worldScale = panelWorldWidth / panelWidth;
       float panelWorldHeight = panelHeight * worldScale;
       float centerOffsetX = (panelX + panelWidth * 0.5F - logicalWidth * 0.5F) * worldScale;
       float centerOffsetY = (panelY + panelHeight * 0.5F - logicalHeight * 0.5F) * worldScale;
@@ -382,10 +414,11 @@ public final class SpatialGui {
       float v1 = clamp(1.0F - panelY / logicalHeight, 0.0F, 1.0F);
       writePanelVertices(frontSide ? u0 : 0.0F, frontSide ? v0 : 0.0F,
          frontSide ? u1 : 1.0F, frontSide ? v1 : 1.0F);
+      writeEdgeVertices();
       worldFrames++;
       if (worldFrames == 1L || worldFrames % 120L == 0L) {
          LOGGER.info("[SpatialGui] WORLD_DRAW begin frame={} anchor={} distance={} size={}x{} uv={}..{} / {}..{}",
-            worldFrames, panelCenter, cameraPos.distanceTo(panelCenter), PANEL_WORLD_WIDTH, panelWorldHeight,
+            worldFrames, panelCenter, cameraPos.distanceTo(panelCenter), panelWorldWidth, panelWorldHeight,
             u0, v0, u1, v1);
       }
 
@@ -400,7 +433,8 @@ public final class SpatialGui {
          RenderSystem.setProjectionMatrix(worldProjection.set(worldProjectionMatrix), ProjectionType.PERSPECTIVE);
          CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
          float panelYaw = frontSide ? 180.0F - facingYaw : -facingYaw;
-         drawWorldPanel(encoder, main, worldView, panelCenter, cameraPos, panelWorldHeight, panelYaw, frontSide);
+         drawWorldPanel(encoder, main, worldView, panelCenter, cameraPos,
+             panelWorldWidth, panelWorldHeight, panelYaw, frontSide);
          if (worldFrames == 1L || worldFrames % 120L == 0L) {
             LOGGER.info("[SpatialGui] WORLD_DRAW flushed frame={} side={}", worldFrames,
                frontSide ? "front" : "back");
@@ -413,7 +447,8 @@ public final class SpatialGui {
    }
 
    private static void drawWorldPanel(CommandEncoder encoder, Framebuffer main, Matrix4f worldView,
-                                      Vec3d panelCenter, Vec3d cameraPos, float panelWorldHeight,
+                                      Vec3d panelCenter, Vec3d cameraPos, float panelWorldWidth,
+                                      float panelWorldHeight,
                                       float panelYaw, boolean frontSide) {
       RenderSystem.getModelViewStack().pushMatrix();
       try {
@@ -424,7 +459,7 @@ public final class SpatialGui {
             (float)(panelCenter.z - cameraPos.z)
          );
          RenderSystem.getModelViewStack().rotate(RotationAxis.POSITIVE_Y.rotationDegrees(panelYaw));
-         RenderSystem.getModelViewStack().scale(PANEL_WORLD_WIDTH, panelWorldHeight, 1.0F);
+         RenderSystem.getModelViewStack().scale(panelWorldWidth, panelWorldHeight, 1.0F);
 
          GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().write(
             RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
@@ -443,6 +478,18 @@ public final class SpatialGui {
          } finally {
             pass.close();
          }
+
+         RenderPass edgePass = encoder.createRenderPass(() -> "client:spatial_panel_edges",
+            main.getColorAttachmentView(), OptionalInt.empty(), main.getDepthAttachmentView(), OptionalDouble.empty());
+         try {
+            edgePass.setPipeline(EDGE_PIPELINE);
+            edgePass.setVertexBuffer(0, edgeVertices);
+            RenderSystem.bindDefaultUniforms(edgePass);
+            edgePass.setUniform("DynamicTransforms", transforms);
+            edgePass.draw(0, EDGE_VERTEX_COUNT);
+         } finally {
+            edgePass.close();
+         }
       } finally {
          RenderSystem.getModelViewStack().popMatrix();
       }
@@ -456,6 +503,7 @@ public final class SpatialGui {
          if (screen != null) {
             Pointer releasePointer = pointer != null ? pointer : lastPointer;
             if (releasePointer != null) {
+               screen.handleSpatialMouseButton(releasePointer.renderX, releasePointer.renderY, button, false);
                screen.mouseReleased(new Click(releasePointer.renderX, releasePointer.renderY,
                   new MouseInput(button, 0)));
             }
@@ -478,17 +526,27 @@ public final class SpatialGui {
             screen.getSpatialPanelWidth(), screen.getSpatialPanelHeight());
          draggingButton = button;
          lastPointer = pointer;
-         screen.mouseClicked(new Click(pointer.renderX, pointer.renderY, new MouseInput(button, 0)), false);
+         screen.handleSpatialMouseButton(pointer.renderX, pointer.renderY, button, true);
+         screen.mouseClicked(
+             new Click(pointer.renderX, pointer.renderY, new MouseInput(button, 0)), false);
       }
       return true;
    }
 
    public static void handleMouseMove() {
-      if (!isInputActive() || draggingButton < 0 || MC.currentScreen != null) return;
-      Pointer pointer = currentPointer();
+      if (!isInputActive() || MC.currentScreen != null) return;
+      ClickGuiScreen screen = getScreen();
+      Pointer pointer = draggingButton >= 0
+         ? currentPointerForDrag()
+         : currentPointer();
+      // Editors need hover coordinates even before a button is pressed. They
+      // are now fed the same ray-mapped pointer used by rendering and clicks.
+      if (pointer != null && screen != null) {
+         screen.handleSpatialMouseMove(pointer.renderX, pointer.renderY);
+      }
+      if (draggingButton < 0) return;
       if (pointer == null) return;
       if (lastPointer != null) {
-         ClickGuiScreen screen = getScreen();
          if (screen != null) {
             screen.mouseDragged(new Click(pointer.renderX, pointer.renderY, new MouseInput(draggingButton, 0)),
                pointer.renderX - lastPointer.renderX, pointer.renderY - lastPointer.renderY);
@@ -534,6 +592,16 @@ public final class SpatialGui {
       return false;
    }
 
+   /** Sends ordinary module keybinds through the same path as the normal GUI. */
+   public static void handleModuleKey(KeyInput input, int action) {
+      if (!isInputActive() || MC.currentScreen != null || action != 1 || input.key() <= 0) return;
+      ClickGuiScreen screen = getScreen();
+      if (screen != null && screen.isSpatialInputCapturing()) return;
+      ClickGui clickGui = Client.get() == null ? null : Client.get().moduleManager().get(ClickGui.class);
+      if (clickGui != null && input.key() == clickGui.getKey()) return;
+      new EventPostMotion(input.key()).hook();
+   }
+
    public static boolean handleChar(CharInput input) {
       if (!isInputActive() || MC.currentScreen != null) return false;
       ClickGuiScreen screen = getScreen();
@@ -565,14 +633,69 @@ public final class SpatialGui {
 
    private static float panelWorldScale(ClickGuiScreen screen) {
       float width = screen == null ? 0.0F : screen.getSpatialPanelWidth();
-      return PANEL_WORLD_WIDTH / Math.max(1.0F, width > 0.0F ? width : BASE_WIDTH * ClickGuiScreen.S);
+      return panelWorldWidth() / Math.max(1.0F, width > 0.0F ? width : BASE_WIDTH * ClickGuiScreen.S);
+   }
+
+   private static float panelWorldWidth() {
+      ClickGui clickGui = Client.get() == null ? null : Client.get().moduleManager().get(ClickGui.class);
+      float size = clickGui == null ? 1.0F : clickGui.spatialSize.getValue();
+      return PANEL_WORLD_WIDTH * Math.max(0.5F, size);
+   }
+
+   /** Places the full panel above the floor sampled under its width. */
+   private static Vec3d placeAboveGround(PlayerEntity player, Vec3d initial) {
+      ClickGui clickGui = Client.get() == null ? null : Client.get().moduleManager().get(ClickGui.class);
+      float size = clickGui == null ? 1.0F : Math.max(0.5F, clickGui.spatialSize.getValue());
+      double panelWidth = PANEL_WORLD_WIDTH * size;
+      double panelHeight = panelWidth * (BASE_HEIGHT / BASE_WIDTH);
+      double groundY = player.getY();
+      Vec3d right = rightVector();
+      int samples = Math.max(3, (int)Math.ceil(panelWidth) + 1);
+      for (int i = 0; i < samples; i++) {
+         double fraction = samples == 1 ? 0.0D : (double)i / (double)(samples - 1);
+         double offset = (fraction - 0.5D) * panelWidth;
+         Vec3d sample = initial.add(right.multiply(offset));
+         BlockPos column = BlockPos.ofFloored(sample.x, player.getY(), sample.z);
+         Vec3d probeStart = new Vec3d(sample.x, initial.y + 0.25D, sample.z);
+         Vec3d probeEnd = new Vec3d(sample.x, player.getY() - 8.0D, sample.z);
+         HitResult floor = MC.world.raycast(new RaycastContext(probeStart, probeEnd,
+            RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, player));
+         if (floor.getType() == HitResult.Type.BLOCK) {
+            groundY = Math.max(groundY, floor.getPos().y);
+         } else if (!MC.world.getBlockState(column).isAir()) {
+            // Keep a conservative player-height fallback if the probe starts
+            // inside a slope or an unloaded collision shape.
+            groundY = Math.max(groundY, player.getY());
+         }
+      }
+      double minimumCenterY = groundY + panelHeight * 0.5D + GROUND_CLEARANCE;
+      double resolvedY = Math.max(initial.y, minimumCenterY);
+      if (resolvedY != initial.y) {
+         LOGGER.info("[SpatialGui] OPEN_PLACEMENT raised panel by {} blocks for size={} groundY={}",
+            resolvedY - initial.y, size, groundY);
+      }
+      return new Vec3d(initial.x, resolvedY, initial.z);
    }
 
    private static Pointer currentPointer() {
       return currentPointer(logicalWidth(), logicalHeight(), panelWorldScale(getScreen()));
    }
 
+   /**
+    * Returns a ray-mapped editor coordinate without clipping it to the panel
+    * rectangle. This lets an active slider continue tracking outside its
+    * visible bounds, matching the normal screen's drag behavior.
+    */
+   private static Pointer currentPointerForDrag() {
+      return currentPointer(logicalWidth(), logicalHeight(), panelWorldScale(getScreen()), false);
+   }
+
    private static Pointer currentPointer(float logicalWidth, float logicalHeight, float worldScale) {
+      return currentPointer(logicalWidth, logicalHeight, worldScale, true);
+   }
+
+   private static Pointer currentPointer(float logicalWidth, float logicalHeight, float worldScale,
+                                         boolean clipToPanel) {
       ClickGuiScreen screen = getScreen();
       if (anchor == null || facing == null || screen == null || !hasLineOfSight()) return null;
       float panelWidth = screen.getSpatialPanelWidth();
@@ -605,7 +728,10 @@ public final class SpatialGui {
       Vec3d screenRight = rightVector();
       float renderX = panelX + panelWidth * 0.5F + (float)(relative.dotProduct(screenRight) / worldScale);
       float renderY = panelY + panelHeight * 0.5F - (float)(relative.y / worldScale);
-      if (renderX < panelX || renderX > panelX + panelWidth || renderY < panelY || renderY > panelY + panelHeight) return null;
+      if (clipToPanel && (renderX < panelX || renderX > panelX + panelWidth
+         || renderY < panelY || renderY > panelY + panelHeight)) {
+         return null;
+      }
       return new Pointer(renderX, renderY);
    }
 
@@ -626,10 +752,15 @@ public final class SpatialGui {
    private static void ensureFramebuffer(int width, int height) {
       if (panelFramebuffer == null) panelFramebuffer = new SimpleFramebuffer("client_spatial_gui", width, height, true);
       else if (panelFramebuffer.textureWidth != width || panelFramebuffer.textureHeight != height) panelFramebuffer.resize(width, height);
-      if (panelVertexData == null) panelVertexData = MemoryUtil.memAlloc(VERTEX_DATA_SIZE);
+      if (panelVertexData == null) panelVertexData = MemoryUtil.memAlloc(PANEL_VERTEX_DATA_SIZE);
       if (panelVertices == null || panelVertices.isClosed()) {
          panelVertices = RenderSystem.getDevice().createBuffer(() -> "client:spatial_panel_vertices",
-            GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, VERTEX_DATA_SIZE);
+            GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, PANEL_VERTEX_DATA_SIZE);
+      }
+      if (edgeVertexData == null) edgeVertexData = MemoryUtil.memAlloc(EDGE_VERTEX_DATA_SIZE);
+      if (edgeVertices == null || edgeVertices.isClosed()) {
+         edgeVertices = RenderSystem.getDevice().createBuffer(() -> "client:spatial_panel_edges",
+            GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, EDGE_VERTEX_DATA_SIZE);
       }
    }
 
@@ -639,19 +770,64 @@ public final class SpatialGui {
       // bottom-left UVs, so the visual top samples v1 and the bottom v0.
       // Winding is explicit: top-left, bottom-left, bottom-right and then
       // top-left, bottom-right, top-right.
-      putVertex(-0.5F, 0.5F, u0, v1);
-      putVertex(-0.5F, -0.5F, u0, v0);
-      putVertex(0.5F, -0.5F, u1, v0);
-      putVertex(-0.5F, 0.5F, u0, v1);
-      putVertex(0.5F, -0.5F, u1, v0);
-      putVertex(0.5F, 0.5F, u1, v1);
+      float faceZ = PANEL_THICKNESS * 0.5F;
+      putVertex(-0.5F, 0.5F, faceZ, u0, v1);
+      putVertex(-0.5F, -0.5F, faceZ, u0, v0);
+      putVertex(0.5F, -0.5F, faceZ, u1, v0);
+      putVertex(-0.5F, 0.5F, faceZ, u0, v1);
+      putVertex(0.5F, -0.5F, faceZ, u1, v0);
+      putVertex(0.5F, 0.5F, faceZ, u1, v1);
       panelVertexData.flip();
-      RenderSystem.getDevice().createCommandEncoder().writeToBuffer(panelVertices.slice(0L, VERTEX_DATA_SIZE), panelVertexData);
+      RenderSystem.getDevice().createCommandEncoder().writeToBuffer(
+         panelVertices.slice(0L, PANEL_VERTEX_DATA_SIZE), panelVertexData);
    }
 
-   private static void putVertex(float x, float y, float u, float v) {
-      panelVertexData.putFloat(x).putFloat(y).putFloat(0.0F);
+   private static void writeEdgeVertices() {
+      edgeVertexData.clear();
+      float z0 = -PANEL_THICKNESS * 0.5F;
+      float z1 = PANEL_THICKNESS * 0.5F;
+      float[] pointsX = new float[4 * EDGE_CORNER_SEGMENTS];
+      float[] pointsY = new float[4 * EDGE_CORNER_SEGMENTS];
+      int point = 0;
+      for (int corner = 0; corner < 4; corner++) {
+         float centerX = corner == 0 || corner == 3
+            ? 0.5F - PANEL_CORNER_RADIUS
+            : -0.5F + PANEL_CORNER_RADIUS;
+         float centerY = corner == 0 || corner == 1
+            ? 0.5F - PANEL_CORNER_RADIUS
+            : -0.5F + PANEL_CORNER_RADIUS;
+         float startAngle = (float)(corner * Math.PI * 0.5D);
+         for (int segment = 0; segment < EDGE_CORNER_SEGMENTS; segment++) {
+            float angle = startAngle + (float)(Math.PI * 0.5D)
+               * (float)segment / (float)(EDGE_CORNER_SEGMENTS - 1);
+            pointsX[point] = centerX + (float)Math.cos(angle) * PANEL_CORNER_RADIUS;
+            pointsY[point] = centerY + (float)Math.sin(angle) * PANEL_CORNER_RADIUS;
+            point++;
+         }
+      }
+
+      for (int i = 0; i < point; i++) {
+         int next = (i + 1) % point;
+         putEdgeVertex(pointsX[i], pointsY[i], z0);
+         putEdgeVertex(pointsX[next], pointsY[next], z0);
+         putEdgeVertex(pointsX[next], pointsY[next], z1);
+         putEdgeVertex(pointsX[i], pointsY[i], z0);
+         putEdgeVertex(pointsX[next], pointsY[next], z1);
+         putEdgeVertex(pointsX[i], pointsY[i], z1);
+      }
+      edgeVertexData.flip();
+      RenderSystem.getDevice().createCommandEncoder().writeToBuffer(
+         edgeVertices.slice(0L, EDGE_VERTEX_DATA_SIZE), edgeVertexData);
+   }
+
+   private static void putVertex(float x, float y, float z, float u, float v) {
+      panelVertexData.putFloat(x).putFloat(y).putFloat(z);
       panelVertexData.putFloat(u).putFloat(v).putInt(WHITE);
+   }
+
+   private static void putEdgeVertex(float x, float y, float z) {
+      edgeVertexData.putFloat(x).putFloat(y).putFloat(z);
+      edgeVertexData.putFloat(0.0F).putFloat(0.0F).putInt(WHITE);
    }
 
    private static float clamp(float value, float min, float max) {

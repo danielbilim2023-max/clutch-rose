@@ -1109,7 +1109,24 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    public boolean isSpatialInputCapturing() {
-      return this.f1154 != null || this.f1153 != null || this.f1155 != null || searchActive;
+      return NotificationTask.anyActive()
+         || this.f1154 != null || this.f1153 != null || this.f1155 != null || searchActive;
+   }
+
+   /** Forwards the world-space ray pointer to overlay editors that track motion. */
+   public void handleSpatialMouseMove(float mouseX, float mouseY) {
+      Ro editor = NotificationTask.active();
+      if (editor != null) {
+         editor.rawMouseMoved(mouseX, mouseY);
+      }
+   }
+
+   /** Sends a world-space pointer button event to the active overlay editor. */
+   public void handleSpatialMouseButton(float mouseX, float mouseY, int button, boolean pressed) {
+      Ro editor = NotificationTask.active();
+      if (editor != null) {
+         editor.rawMouseButton(mouseX, mouseY, button, pressed);
+      }
    }
 
    /** Keeps spatial pointer coordinates in the fixed 1024x576 canvas. */
@@ -1171,8 +1188,12 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
       Ro v8 = NotificationTask.active();
       if (v8 != null) {
-         float var112 = (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
-         float var113 = (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
+         float var112 = this.spatialRender
+            ? this.spatialMouseX
+            : (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
+         float var113 = this.spatialRender
+            ? this.spatialMouseY
+            : (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
          v8.render((float)v5, (float)v6, var112, var113, v7);
          if (!this.spatialRender) {
             us.endOverlay();
@@ -1260,7 +1281,10 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          if (!this.spatialRender) {
             et.capture();
          }
-         S = Client.get().moduleManager().get(ClickGui.class).size.getValue();
+         ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
+         S = this.spatialRender && clickGui != null
+            ? clickGui.spatialSize.getValue()
+            : clickGui == null ? 1.0F : clickGui.size.getValue();
          if (this.f1157 != null && this.f1157.pickerOpen && this.f1160 > 1.0F) {
             float var115 = PacketUtil.clamp(((float)this.lastMouseX - this.f1159) / this.f1160, 0.0F, 1.0F);
             this.f1157.updateHsbBar(this.f1158, var115);
@@ -2721,8 +2745,9 @@ if (!this.m1425() && this.activeConfig != null) {
       if (v6 != null) {
          double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
          double temp1 = deltaX / inputScale;
-
-         return v6.mouseDragged((float)temp1, (float)(deltaY / inputScale));
+         float mouseX = (float)(click.x() / inputScale);
+         float mouseY = (float)(click.y() / inputScale);
+         return v6.mouseDragged(mouseX, mouseY, (float)temp1, (float)(deltaY / inputScale));
       } else {
          return super.mouseDragged(click, deltaX, deltaY);
       }

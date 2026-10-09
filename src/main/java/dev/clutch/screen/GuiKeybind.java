@@ -57,13 +57,20 @@ public final class GuiKeybind implements Ro, IMinecraft {
 
    @Override
    public boolean mouseDragged(float deltaX, float deltaY) {
+      float mouseX = (float)(EventItemUse.mouse.getX() * (double)EventItemUse.getWindow().getScaledWidth()
+         / (double)EventItemUse.getWindow().getWidth());
+      float mouseY = (float)(EventItemUse.mouse.getY() * (double)EventItemUse.getWindow().getScaledHeight()
+         / (double)EventItemUse.getWindow().getHeight());
+      return this.mouseDragged(mouseX, mouseY, deltaX, deltaY);
+   }
+
+   @Override
+   public boolean mouseDragged(float mouseX, float mouseY, float deltaX, float deltaY) {
       if (!this.active) {
          return false;
       } else {
-         float v3 = (float)(EventItemUse.mouse.getX() * (double)EventItemUse.getWindow().getScaledWidth() / (double)EventItemUse.getWindow().getWidth());
-         double result = EventItemUse.mouse.getY() * (double)EventItemUse.getWindow().getScaledHeight();
-
-         float v4 = (float)(result / (double)EventItemUse.getWindow().getHeight());
+         float v3 = mouseX;
+         float v4 = mouseY;
          Theme v5 = xo.get().getCustomTheme();
          if (this.f1209 != -1) {
 

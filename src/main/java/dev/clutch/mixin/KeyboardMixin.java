@@ -34,6 +34,7 @@ public class KeyboardMixin {
       Screen screen = this.client.currentScreen;
       int key = input.key();
       if (SpatialGui.isActive() && screen == null) {
+         SpatialGui.handleModuleKey(input, action);
          return;
       }
       if (key != -1 && key != 0) {

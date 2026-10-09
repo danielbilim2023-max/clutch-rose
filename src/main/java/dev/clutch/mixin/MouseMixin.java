@@ -48,7 +48,11 @@ public class MouseMixin {
    )
    private void onMouseButton(long window, MouseInput input, int action, CallbackInfo ci) {
       Ro editor = NotificationTask.active();
-      if (editor != null && (action == 1 || action == 0)) {
+      // SpatialGui owns editor input while the in-world panel is active. The
+      // ordinary raw mouse coordinates are window-space and would otherwise
+      // duplicate the event with a different coordinate system.
+      if (editor != null && !(SpatialGui.isActive() && this.client.currentScreen == null)
+         && (action == 1 || action == 0)) {
          editor.rawMouseButton(
             this.editorMouseX(this.client.mouse.getX()),
             this.editorMouseY(this.client.mouse.getY()),
@@ -100,7 +104,7 @@ public class MouseMixin {
          SpatialGui.handleMouseMove();
       }
       Ro editor = NotificationTask.active();
-      if (editor != null) {
+      if (editor != null && !(SpatialGui.isActive() && this.client.currentScreen == null)) {
          editor.rawMouseMoved(this.editorMouseX(x), this.editorMouseY(y));
       }
    }
