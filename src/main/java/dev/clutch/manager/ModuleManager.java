@@ -24,6 +24,7 @@ import dev.clutch.module.impl.combat.TriggerBot;
 import dev.clutch.module.impl.combat.AimAssist;
 import dev.clutch.module.impl.combat.AntiBot;
 import dev.clutch.module.impl.combat.AttackAura;
+import dev.clutch.module.impl.combat.AutoTotemPlus;
 import dev.clutch.module.impl.combat.AutoSwap;
 import dev.clutch.module.impl.combat.AutoTotem;
 import dev.clutch.module.impl.combat.Criticals;
@@ -197,8 +198,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
    }
 
    public void init() {
-      // Registered modules: 68 (HEAD 65 + SusChunkFinder + Freecam + SeeHands).
-      Module[] temp1 = new Module[72];
+      // Registered modules are initialized below.
+      Module[] temp1 = new Module[74];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -271,6 +272,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[69] = new BlockEntityDebug();
       temp1[70] = new ItemInspect();
       temp1[71] = new SeeHands();
+      temp1[72] = new AutoTotem();
+      temp1[73] = new AutoTotemPlus();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

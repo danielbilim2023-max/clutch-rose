@@ -74,7 +74,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @WrapOperation(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_4587;method_22907(Lorg/joml/Quaternionfc;)V",
@@ -99,7 +99,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @WrapOperation(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_4587;method_22907(Lorg/joml/Quaternionfc;)V",
@@ -124,7 +124,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @ModifyExpressionValue(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At(
          value = "FIELD",
          target = "Lnet/minecraft/class_759$class_5773;field_28387:Z"
@@ -135,7 +135,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @ModifyExpressionValue(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At(
          value = "FIELD",
          target = "Lnet/minecraft/class_759$class_5773;field_28388:Z"
@@ -146,7 +146,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @ModifyArg(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
@@ -164,7 +164,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @ModifyArg(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
@@ -184,7 +184,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @ModifyArg(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = @At(
          value = "INVOKE",
          target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
@@ -202,7 +202,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @Inject(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At("HEAD")}
    )
    private void onRenderItemPre(
@@ -220,7 +220,7 @@ public abstract class HeldItemRendererMixin {
    }
 
    @Inject(
-      method = {"method_22976"},
+      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
       at = {@At("TAIL")}
    )
    private void onRenderItemPost(

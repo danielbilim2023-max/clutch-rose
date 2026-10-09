@@ -1442,11 +1442,17 @@ public class jh implements element {
             this.m465(v56, v57, v54, v41, v11, v13);
             float v58 = MathHelper.lerp(v12, v41 / 2.0F, 16.0F * S);
             float v59 = this.optFullAlpha ? 1.0F : 0.92F * v11;
-            if (this.optGlow) {
-               int v60 = v8
-                  ? Up.getColor(220, 30, 40, (int)(140.0F * v11))
-                  : Up.getColor(0, 0, 0, (int)(140.0F * v11));
-               vr.glow(v56 - 2.0F * S, v57 - 2.0F * S, v54 + 4.0F * S, v55 + 4.0F * S, v60, v58, 10.0F * S, 0.6F);
+            if (this.optGlow && v8) {
+               vr.glow(
+                  v56 - 2.0F * S,
+                  v57 - 2.0F * S,
+                  v54 + 4.0F * S,
+                  v55 + 4.0F * S,
+                  Up.getColor(220, 30, 40, (int)(140.0F * v11)),
+                  v58,
+                  10.0F * S,
+                  0.6F
+               );
             }
 
             vr.blur(v56, v57, v54, v55, v11, v58, Up.replAlpha(Up.background(), v59));

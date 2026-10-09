@@ -45,7 +45,10 @@ public abstract class FirstPersonArmsMixin {
    @Shadow
    protected abstract void applyEquipOffset(MatrixStack matrices, Arm arm, float equipProgress);
 
-   @Inject(method = "method_22976", at = @At("TAIL"))
+   @Inject(
+      method = "renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V",
+      at = @At("TAIL")
+   )
    private void clutch$renderEmptyOffArm(
       float tickProgress, MatrixStack matrices, OrderedRenderCommandQueue queue, ClientPlayerEntity player, int light, CallbackInfo ci
    ) {

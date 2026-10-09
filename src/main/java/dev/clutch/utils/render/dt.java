@@ -12,6 +12,7 @@ import dev.clutch.utils.IMinecraft;
 @Environment(EnvType.CLIENT)
 public class dt {
    private static final Deque<int[]> scissorStack = new ArrayDeque<>();
+   private static int targetFramebufferHeight = -1;
    private static MinecraftClient EventItemUse() {
       return MinecraftClient.getInstance();
    }
@@ -44,9 +45,24 @@ public class dt {
       GL11.glDisable(result);
    }
 
+   /** Uses the dimensions of an off-screen render target for GUI clipping. */
+   public static void beginTarget(int framebufferHeight) {
+      scissorStack.clear();
+      targetFramebufferHeight = framebufferHeight;
+      GL11.glDisable(3089);
+   }
+
+   /** Restores window-relative clipping after an off-screen GUI pass. */
+   public static void endTarget() {
+      wr.flushPending();
+      scissorStack.clear();
+      targetFramebufferHeight = -1;
+      GL11.glDisable(3089);
+   }
+
    public static void enable(float x, float y, float width, float height, float guiScale) {
       wr.flushPending();
-      int v5 = IMinecraft.EventItemUse.getWindow().getHeight();
+      int v5 = targetFramebufferHeight > 0 ? targetFramebufferHeight : IMinecraft.EventItemUse.getWindow().getHeight();
       int v6 = (int)(x * guiScale);
       int v7 = (int)(v5 - (y + height) * guiScale);
       int v8 = (int)(width * guiScale);

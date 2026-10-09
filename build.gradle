@@ -20,6 +20,26 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
+    // Minecraft already ships the matching LWJGL 3.3.3 core modules. NanoVG
+    // is added as a small optional drawing layer for the spatial framebuffer.
+    implementation "org.lwjgl:lwjgl-nanovg:3.3.3"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-windows"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-windows-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-linux"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-linux-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-macos"
+    runtimeOnly "org.lwjgl:lwjgl-nanovg:3.3.3:natives-macos-arm64"
+
+    // Bundle the Java binding and platform natives in the distributable mod.
+    // Fabric Loom places these under META-INF/jars for Prism/Fabric Loader.
+    include "org.lwjgl:lwjgl-nanovg:3.3.3"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-windows"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-windows-arm64"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-linux"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-linux-arm64"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-macos"
+    include "org.lwjgl:lwjgl-nanovg:3.3.3:natives-macos-arm64"
+
     compileOnly 'org.projectlombok:lombok:1.18.36'
     annotationProcessor 'org.projectlombok:lombok:1.18.36'
 
@@ -31,6 +51,10 @@ dependencies {
 
 loom {
     accessWidenerPath = file("src/main/resources/client.accesswidener")
+    mixin {
+        useLegacyMixinAp = true
+        defaultRefmapName = "clutch.refmap.json"
+    }
 }
 
 processResources {

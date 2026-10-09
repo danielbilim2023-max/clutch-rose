@@ -144,11 +144,20 @@ public class qr implements wr.xr {
          MinecraftClient v12 = MinecraftClient.getInstance();
          if (v12.getFramebuffer() != null) {
             this.m1709();
-            int v13 = et.getCachedWidth();
-            int v14 = et.getCachedHeight();
-            int v15 = this.m1707();
-            int v16 = this.m1708();
-            this.m1712(x, y, width, height, (float)v15, (float)v16, v13, v14, 2.0F, radius, radii, color, distortion, waveSize, edgeLight, shine);
+            // Use the active render target's logical canvas. During spatial
+            // rendering it is fixed at 1024x576, while normal GUI rendering
+            // still resolves to the window framebuffer dimensions.
+            float targetWidth = wr.targetLogicalWidth();
+            float targetHeight = wr.targetLogicalHeight();
+            if (targetWidth <= 0.0F || targetHeight <= 0.0F) {
+               targetWidth = this.m1707();
+               targetHeight = this.m1708();
+            }
+            int targetFramebufferWidth = Math.max(1, Math.round(targetWidth * 2.0F));
+            int targetFramebufferHeight = Math.max(1, Math.round(targetHeight * 2.0F));
+            this.m1712(x, y, width, height, targetWidth, targetHeight,
+               targetFramebufferWidth, targetFramebufferHeight, 2.0F, radius, radii,
+               color, distortion, waveSize, edgeLight, shine);
             GpuBuffer v17 = this.m1710();
             GpuDevice result = RenderSystem.getDevice();
 

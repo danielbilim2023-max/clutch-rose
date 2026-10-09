@@ -61,7 +61,7 @@ public class AutoTotem extends Module {
       this.f283 = new BooleanSetting(this, "Dynamite", true);
       this.f284 = new BooleanSetting(this, "Fall", false);
       this.f285 = new BooleanSetting(this, "End Crystal", false);
-      this.f286 = new BooleanSetting("No swap while eating", true);
+      this.f286 = new BooleanSetting(this, "No swap while eating", true);
       this.f287 = new SliderSetting(this, "Health", 4.0F, 1.0F, 20.0F, 0.5F);
       this.f288 = new SliderSetting(this, "Health while using elytra", 9.0F, 0.0F, 20.0F, 0.5F)
          .setVisible(() -> {

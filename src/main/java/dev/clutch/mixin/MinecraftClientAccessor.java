@@ -13,12 +13,13 @@ import dev.clutch.module.impl.render.InterFace;
 @Mixin({MinecraftClient.class})
 public interface MinecraftClientAccessor {
    @Mutable
-   @Accessor("field_1726")
+   @Accessor("session")
    void setSession(Session v1);
 
-   @Accessor("field_1730")
+   @Accessor("chunkCullingEnabled")
    boolean clutch$getChunkCullingEnabled();
 
-   @Accessor("field_1730")
+   @Accessor("chunkCullingEnabled")
    void clutch$setChunkCullingEnabled(boolean v1);
+
 }

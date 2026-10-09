@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Environment(EnvType.CLIENT)
 @Mixin({Entity.class})
 public interface EntityFlagAccessor {
-   @Invoker("method_5729")
+   @Invoker("setFlag")
    void clutch$setFlag(int index, boolean value);
 
-   @Invoker("method_5795")
+   @Invoker("getFlag")
    boolean clutch$getFlag(int index);
 }

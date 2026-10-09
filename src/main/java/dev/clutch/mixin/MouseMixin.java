@@ -29,6 +29,7 @@ import dev.clutch.event.impl.EventRender3D;
 import dev.clutch.utils.IMinecraft;
 
 import dev.clutch.screen.Ro;
+import dev.clutch.screen.SpatialGui;
 import dev.clutch.notification.Notification;
 @Environment(EnvType.CLIENT)
 @Mixin({Mouse.class})
@@ -95,6 +96,9 @@ public class MouseMixin {
       at = {@At("TAIL")}
    )
    private void onEditorCursorPos(long window, double x, double y, CallbackInfo ci) {
+      if (SpatialGui.isActive() && this.client.currentScreen == null) {
+         SpatialGui.handleMouseMove();
+      }
       Ro editor = NotificationTask.active();
       if (editor != null) {
          editor.rawMouseMoved(this.editorMouseX(x), this.editorMouseY(y));

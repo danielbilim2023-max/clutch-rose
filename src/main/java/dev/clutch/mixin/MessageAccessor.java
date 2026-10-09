@@ -11,6 +11,6 @@ import dev.clutch.module.impl.render.InterFace;
 @Environment(EnvType.CLIENT)
 @Mixin({Builder.class})
 public interface MessageAccessor {
-   @Accessor("field_40756")
+   @Accessor("message")
    Text getMessage();
 }

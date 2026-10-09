@@ -17,7 +17,7 @@ public class TextVisitFactoryMixin {
          target = "Lnet/minecraft/class_5223;method_27473(Ljava/lang/String;ILnet/minecraft/class_2583;Lnet/minecraft/class_2583;Lnet/minecraft/class_5224;)Z",
          ordinal = 0
       ),
-      method = {"method_27472"},
+      method = {"visitFormatted(Ljava/lang/String;ILnet/minecraft/text/Style;Lnet/minecraft/text/CharacterVisitor;)Z"},
       index = 0
    )
    private static String adjustText(String text) {

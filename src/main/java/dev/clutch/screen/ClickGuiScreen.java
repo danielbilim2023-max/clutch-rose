@@ -66,6 +66,7 @@ import dev.clutch.utils.render.ur;
 import dev.clutch.utils.render.us;
 import dev.clutch.utils.render.vr;
 import dev.clutch.utils.render.vs;
+import dev.clutch.utils.render.wr;
 import dev.clutch.utils.render.zr;
 import dev.clutch.module.setting.Setting;
 import dev.clutch.utils.IMinecraft;
@@ -73,6 +74,8 @@ import dev.clutch.utils.SoundUtil;
 import dev.clutch.utils.PacketUtil;
 import dev.clutch.utils.system.Hu;
 import dev.clutch.utils.system.Yt;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import dev.clutch.module.impl.render.Particles;
 import dev.clutch.module.setting.SettingVisibility;
@@ -80,12 +83,23 @@ import dev.clutch.module.impl.movement.AirStuck;
 import dev.clutch.notification.Notification;
 @Environment(EnvType.CLIENT)
 public class ClickGuiScreen extends Screen implements IMinecraft {
+   private static final Logger LOGGER = LoggerFactory.getLogger("client/ClickGuiScreen");
    private final GuiCheckBox f1139;
    public static Animation animation14 = new ep(300, 1.0);
    private final fs f1168;
    private int f1145;
    private final HashMap<String, Animation> f1167;
    double lastMouseY;
+   private boolean spatialRender;
+   private boolean spatialInput;
+   private float spatialMouseX;
+   private float spatialMouseY;
+   private float spatialCanvasWidth;
+   private float spatialCanvasHeight;
+   private float spatialPanelX;
+   private float spatialPanelY;
+   private float spatialPanelWidth;
+   private float spatialPanelHeight;
    private float f1149;
    private float f1140;
    private final Animation f1166;
@@ -230,7 +244,9 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       float v17 = v15 + (v16 - v15) * v11;
       float v18 = v14 - v17;
       vs.ys.glow(v18, v13, v17, v12, Up.getColor(0, 0.18F * globalAnim), 5.0F * S, 8.0F, 1.0F);
-      vs.ws.blur(v18, v13, v17, v12, globalAnim, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), globalAnim));
+      if (!this.spatialRender) {
+         vs.ws.blur(v18, v13, v17, v12, globalAnim, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), globalAnim));
+      }
       vs.ys.rect(
          v18,
          v13,
@@ -1077,13 +1093,78 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       }
    }
 
+   /** Renders the existing menu as a panel for the world-space presentation. */
+   public void renderSpatialOverlay(float mouseX, float mouseY, float canvasWidth, float canvasHeight) {
+      this.spatialRender = true;
+      this.spatialMouseX = mouseX;
+      this.spatialMouseY = mouseY;
+      this.spatialCanvasWidth = canvasWidth;
+      this.spatialCanvasHeight = canvasHeight;
+      try {
+         this.glomalAnim.update();
+         this.renderOverlay(null, EventItemUse.getRenderTickCounter());
+      } finally {
+         this.spatialRender = false;
+      }
+   }
+
+   public boolean isSpatialInputCapturing() {
+      return this.f1154 != null || this.f1153 != null || this.f1155 != null || searchActive;
+   }
+
+   /** Keeps spatial pointer coordinates in the fixed 1024x576 canvas. */
+   public void setSpatialInputMode(boolean enabled) {
+      this.spatialInput = enabled;
+   }
+
+   /** Commits text controls when a spatial ray leaves the world panel. */
+   public boolean finishSpatialOutsideClick() {
+      boolean handled = false;
+      if (searchActive) {
+         searchActive = false;
+         Tq.editCommit();
+         handled = true;
+      }
+      if (this.f1155 != null) {
+         this.f1155.set(this.f1156);
+         this.f1155 = null;
+         Tq.editCommit();
+         handled = true;
+      }
+      return handled;
+   }
+
+   public float getSpatialPanelX() {
+      return this.spatialPanelX;
+   }
+
+   public float getSpatialPanelY() {
+      return this.spatialPanelY;
+   }
+
+   public float getSpatialPanelWidth() {
+      return this.spatialPanelWidth;
+   }
+
+   public float getSpatialPanelHeight() {
+      return this.spatialPanelHeight;
+   }
+
    public void renderOverlay(DrawContext context, RenderTickCounter tickCounter) {
       float v3 = 2.0F;
       float v4 = (float)EventItemUse.getWindow().getScaleFactor();
       this.f1140 = v3 / v4;
-      int v5 = (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
-      int v6 = (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
+      int v5 = this.spatialRender && this.spatialCanvasWidth > 0.0F
+         ? Math.max(1, Math.round(this.spatialCanvasWidth))
+         : (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
+      int v6 = this.spatialRender && this.spatialCanvasHeight > 0.0F
+         ? Math.max(1, Math.round(this.spatialCanvasHeight))
+         : (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
       float v7 = this.glomalAnim.get();
+      if (this.spatialRender) {
+         this.lastMouseX = this.spatialMouseX;
+         this.lastMouseY = this.spatialMouseY;
+      }
       if (context != null) {
          context.getMatrices().pushMatrix();
       }
@@ -1093,47 +1174,55 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float var112 = (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
          float var113 = (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
          v8.render((float)v5, (float)v6, var112, var113, v7);
-         us.endOverlay();
+         if (!this.spatialRender) {
+            us.endOverlay();
+         }
          if (context != null) {
             context.getMatrices().popMatrix();
          }
       } else {
-         if (this.m1393("Gray background")) {
-            this.f1168.draw(v7);
+         if (!this.spatialRender) {
+            if (this.m1393("Gray background")) {
+               this.f1168.draw(v7);
+            }
+
+            et.capture(1);
+            if (this.m1393("Blur background")) {
+               vs.ws.blur(0.0F, 0.0F, (float)v5, (float)v6, v7, 0.0F, Up.getColor(0, 0));
+            }
+
+            if (this.m1393("Dim the background")) {
+               vs.xs.texture(
+                  Identifier.of("client", "textures/frame/background.png"),
+                  0.0F,
+                  0.0F,
+                  (float)v5,
+                  (float)v6,
+                  Up.multAlpha(Up.client(), v7)
+               );
+            }
          }
 
-         et.capture(1);
-         if (this.m1393("Blur background")) {
-            vs.ws.blur(0.0F, 0.0F, (float)v5, (float)v6, v7, 0.0F, Up.getColor(0, 0));
-         }
-
-         if (this.m1393("Dim the background")) {
-            vs.xs.texture(
-               Identifier.of("client", "textures/frame/background.png"),
-               0.0F,
-               0.0F,
-               (float)v5,
-               (float)v6,
-               Up.multAlpha(Up.client(), v7)
-            );
-         }
-
-         float v9 = (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
-         float v10 = (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
-         if (this.m1393("Shader")) {
+         float v9 = this.spatialRender
+            ? this.spatialMouseX
+            : (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
+         float v10 = this.spatialRender
+            ? this.spatialMouseY
+            : (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
+         if (!this.spatialRender && this.m1393("Shader")) {
             int v11 = Up.client();
             this.f1171.draw(v7, Up.replAlpha(Up.multDark(v11, 0.5F), 0.9F * v7), Up.replAlpha(v11, 0.9F * v7), 0.1F, 0.08F, 0.26F);
          }
 
-         if (this.m1393("Dots")) {
+         if (!this.spatialRender && this.m1393("Dots")) {
             this.f1172.draw((float)v5, (float)v6, v9, v10, v7 * 0.1F, Up.getColor(255), 6.0F, 0.7F, 3.0F, 100.0F);
          }
 
-         if (this.m1393("Scan lines")) {
+         if (!this.spatialRender && this.m1393("Scan lines")) {
             this.m1397(v5, v6, v7);
          }
 
-         if (this.m1393("Glow")) {
+         if (!this.spatialRender && this.m1393("Glow")) {
             int var114 = Up.replAlpha(Up.client(), v7 * 0.5F);
             vs.xs.texture(
                Identifier.of("client", "textures/effects/circles_effect.png"),
@@ -1161,14 +1250,16 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             }
          }
 
-         if (this.m1393("Particles")) {
+         if (!this.spatialRender && this.m1393("Particles")) {
             this.m1394(v5, v6);
             this.m1396(v7);
          } else if (!this.f1173.isEmpty()) {
             this.f1173.clear();
          }
 
-         et.capture();
+         if (!this.spatialRender) {
+            et.capture();
+         }
          S = Client.get().moduleManager().get(ClickGui.class).size.getValue();
          if (this.f1157 != null && this.f1157.pickerOpen && this.f1160 > 1.0F) {
             float var115 = PacketUtil.clamp(((float)this.lastMouseX - this.f1159) / this.f1160, 0.0F, 1.0F);
@@ -1183,35 +1274,53 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float var120 = 296.0F * S;
          float v16 = (float)v5 / 2.0F - var119 / 2.0F;
          float v17 = (float)v6 / 2.0F - var120 / 2.0F + (this.exit ? 60.0F * S - 60.0F * S * v7 : -60.0F * S + 60.0F * S * v7);
+         if (this.spatialRender) {
+            this.spatialPanelX = v16;
+            this.spatialPanelY = v17;
+            this.spatialPanelWidth = var119;
+            this.spatialPanelHeight = var120;
+         }
          float v20 = v16 + var116 + var118;
          Yt v22 = Hu.sf_regular;
          Yt v23 = Hu.sf_regular;
          Yt v24 = Hu.icon;
          Yt v25 = Hu.gui;
-         et.capture();
-         vs.ys.glow(v16, v17, var116, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
-         vs.ws.blur(v16, v17, var116, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
-         vs.ys.rect(v16, v17, var116, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
-         vs.xs.texture(
-            Identifier.of("client", "textures/frame/rectgui.png"),
-            v16,
-            v17,
-            var116,
-            var120,
-            Up.multAlpha(Up.client(), v7 * 0.5F)
-         );
-         vs.ys.glow(v20, v17, var117, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
-         vs.ws.blur(v20, v17, var117, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
-         vs.ys.rect(v20, v17, var117, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
-         vs.xs.texture(
-            Identifier.of("client", "textures/frame/rectgui.png"),
-            v20,
-            v17,
-            var117,
-            var120,
-            Up.multAlpha(Up.client(), v7 * 0.5F)
-         );
-         if (this.m1393("Glow")) {
+         if (!this.spatialRender) {
+            et.capture();
+         }
+         if (!this.spatialRender) {
+            vs.ys.glow(v16, v17, var116, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
+         }
+         if (!this.spatialRender) {
+            vs.ws.blur(v16, v17, var116, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
+         }
+         if (!this.spatialRender) {
+            vs.ys.rect(v16, v17, var116, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
+            vs.xs.texture(
+               Identifier.of("client", "textures/frame/rectgui.png"),
+               v16,
+               v17,
+               var116,
+               var120,
+               Up.multAlpha(Up.client(), v7 * 0.5F)
+            );
+            vs.ys.glow(v20, v17, var117, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
+         }
+         if (!this.spatialRender) {
+            vs.ws.blur(v20, v17, var117, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
+         }
+         if (!this.spatialRender) {
+            vs.ys.rect(v20, v17, var117, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
+            vs.xs.texture(
+               Identifier.of("client", "textures/frame/rectgui.png"),
+               v20,
+               v17,
+               var117,
+               var120,
+               Up.multAlpha(Up.client(), v7 * 0.5F)
+            );
+         }
+         if (!this.spatialRender && this.m1393("Glow")) {
             ss.render(v16, v17, var116, var120, 10.0F * S, S, v7);
             ss.render(v20, v17, var117, var120, 10.0F * S, S, v7);
          }
@@ -1499,7 +1608,9 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             }
 
             vs.ys.glow(var103, var104, var101, var102, Up.getColor(0, 0.25F * v7), 5.0F * S, 8.0F, 1.0F);
-            vs.ws.blur(var103, var104, var101, var102, v7, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), v7));
+            if (!this.spatialRender) {
+               vs.ws.blur(var103, var104, var101, var102, v7, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), v7));
+            }
             vs.ys.rect(var103, var104, var101, var102, Up.getColor(0, 0.35F * v7), 5.0F * S);
             vs.ys.outline(var103, var104, var101, var102, 0.5F * S, Up.replAlpha(Up.client(), 0.45F * v7), 5.0F * S);
             v22.drawFadingText(
@@ -1509,7 +1620,9 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
          this.m1434(v20, v17, var117, v7);
          this.m1433(v16, v17, var119, var120, v7);
-         us.endOverlay();
+         if (!this.spatialRender) {
+            us.endOverlay();
+         }
          if (context != null) {
             context.getMatrices().popMatrix();
          }
@@ -2138,8 +2251,9 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    public boolean mouseClicked(Click click, boolean doubled) {
-      float v3 = (float)((int)(click.x() / (double)this.f1140));
-      float v4 = (float)((int)(click.y() / (double)this.f1140));
+      double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
+      float v3 = (float)((int)(click.x() / inputScale));
+      float v4 = (float)((int)(click.y() / inputScale));
       Ro v5 = NotificationTask.active();
       if (v5 != null) {
          return v5.mouseClicked(v3, v4, click.button());
@@ -2164,8 +2278,15 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             Tq.editCommit();
          }
 
-         int v6 = (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
-         int v7 = (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
+         // SpatialGui renders into its own fixed logical canvas. Using the
+         // live window dimensions here makes hit regions drift away from the
+         // pixels whenever the window's scaled size differs from that canvas.
+         int v6 = this.spatialInput && this.spatialCanvasWidth > 0.0F
+            ? Math.max(1, Math.round(this.spatialCanvasWidth))
+            : (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
+         int v7 = this.spatialInput && this.spatialCanvasHeight > 0.0F
+            ? Math.max(1, Math.round(this.spatialCanvasHeight))
+            : (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
          float v8 = 132.0F * S;
          float v9 = 392.0F * S;
          float v10 = 8.0F * S;
@@ -2261,7 +2382,10 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
                   return true;
                } else {
-                  searchActive = false;
+                  if (searchActive) {
+                     searchActive = false;
+                     Tq.editCommit();
+                  }
                   float v63 = v14 + 26.0F * S;
                   float v64 = v17 + 12.0F * S;
                   float v65 = v63 + 8.0F * S;
@@ -2426,6 +2550,10 @@ if (!this.m1425() && this.activeConfig != null) {
 
                               if (click.button() == 0) {
                                  v51.setEnabled(!v51.isEnabled());
+                                 if (this.spatialInput) {
+                                    LOGGER.info("[SpatialGui] MODULE_CLICK name={} enabled={}",
+                                       v51.getName(), v51.isEnabled());
+                                 }
                                  if (v51.isEnabled()) {
                                     if (this.m1401(v51)) {
                                        this.f1180.remove(v51);
@@ -2591,24 +2719,30 @@ if (!this.m1425() && this.activeConfig != null) {
    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
       Ro v6 = NotificationTask.active();
       if (v6 != null) {
-         double temp1 = deltaX / (double)this.f1140;
+         double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
+         double temp1 = deltaX / inputScale;
 
-         return v6.mouseDragged((float)temp1, (float)(deltaY / (double)this.f1140));
+         return v6.mouseDragged((float)temp1, (float)(deltaY / inputScale));
       } else {
          return super.mouseDragged(click, deltaX, deltaY);
       }
    }
 
    public boolean mouseScrolled(double mouseXRaw, double mouseYRaw, double horizontalAmount, double verticalAmount) {
-      float v9 = (float)(mouseXRaw / (double)this.f1140);
+      double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
+      float v9 = (float)(mouseXRaw / inputScale);
 
-      float v10 = (float)(mouseYRaw / (double)this.f1140);
+      float v10 = (float)(mouseYRaw / inputScale);
       Ro v11 = NotificationTask.active();
       if (v11 != null) {
          return v11.mouseScrolled(v9, v10, verticalAmount);
       } else {
-         int v12 = (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
-         int v13 = (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
+         int v12 = this.spatialInput && this.spatialCanvasWidth > 0.0F
+            ? Math.max(1, Math.round(this.spatialCanvasWidth))
+            : (int)((float)EventItemUse.getWindow().getScaledWidth() / this.f1140);
+         int v13 = this.spatialInput && this.spatialCanvasHeight > 0.0F
+            ? Math.max(1, Math.round(this.spatialCanvasHeight))
+            : (int)((float)EventItemUse.getWindow().getScaledHeight() / this.f1140);
          float v14 = 132.0F * S;
          float v15 = 392.0F * S;
          float v16 = 8.0F * S;

@@ -52,8 +52,12 @@ public abstract class rt implements wr.xr {
    private void m1936() {
       if (this.f1614 != 0) {
          MinecraftClient v1 = MinecraftClient.getInstance();
-         float v2 = (float)v1.getWindow().getFramebufferWidth() / 2.0F;
-         float v3 = (float)v1.getWindow().getFramebufferHeight() / 2.0F;
+         float v2 = wr.targetLogicalWidth();
+         float v3 = wr.targetLogicalHeight();
+         if (v2 <= 0.0F || v3 <= 0.0F) {
+            v2 = (float)v1.getWindow().getFramebufferWidth() / 2.0F;
+            v3 = (float)v1.getWindow().getFramebufferHeight() / 2.0F;
+         }
          int v4 = this.f1612.position();
          this.f1612.position(0);
          this.f1612.putFloat(v2);

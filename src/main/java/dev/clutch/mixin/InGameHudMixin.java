@@ -21,6 +21,7 @@ import dev.clutch.utils.render.et;
 import dev.clutch.utils.render.us;
 import dev.clutch.event.impl.EventReceivePacket;
 import dev.clutch.utils.IMinecraft;
+import dev.clutch.screen.SpatialGui;
 
 @Environment(EnvType.CLIENT)
 @Mixin({InGameHud.class})
@@ -35,6 +36,9 @@ public abstract class InGameHudMixin {
          et.frame();
          Screen screen = IMinecraft.EventItemUse.currentScreen;
          if (!this.isLoadingScreen(screen)) {
+            if (SpatialGui.isActive() && screen == null) {
+               SpatialGui.renderOffscreen(tickCounter);
+            }
             context.createNewRootLayer();
             us.beginOverlay();
             context.getMatrices().pushMatrix();

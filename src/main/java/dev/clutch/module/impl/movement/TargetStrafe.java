@@ -16,6 +16,8 @@ import dev.clutch.event.impl.EventTick;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
+import dev.clutch.manager.rotation.Rotation;
+import dev.clutch.manager.rotation.RotationMode;
 import dev.clutch.module.impl.combat.AntiBot;
 import dev.clutch.module.impl.combat.AttackAura;
 import dev.clutch.module.setting.BooleanSetting;
@@ -43,6 +45,8 @@ public class TargetStrafe extends Module {
    public BooleanSetting behindSway = new BooleanSetting(this, "Behind Sway", true);
    public BooleanSetting sprint = new BooleanSetting(this, "Sprint", true);
    public BooleanSetting faceTarget = new BooleanSetting(this, "Face Target", false);
+   public SliderSetting turnSpeed = new SliderSetting(this, "Turn speed", 0.4F, 0.1F, 1.0F, 0.05F)
+      .setVisible(() -> this.faceTarget.getValue());
 
    public static LivingEntity currentTarget = null;
    private int cornerIndex;
@@ -274,16 +278,20 @@ public class TargetStrafe extends Module {
          EventItemUse.player.setVelocity(vx, EventItemUse.player.getVelocity().y, vz);
       }
 
-      // Rate-limited turn instead of an instant snap (instant snaps trip
-      // rotation checks such as DmModulo360).
+      // Face the target through the shared rotation engine (the same path
+      // KillAura-style rotations use): capped per-tick turns quantized to
+      // real sensitivity steps, arbitrated by priority. Priority 1 sits below
+      // combat aim, so the aura takes over while attacking and the strafe
+      // resumes after - no fighting, no snaps, no pixel steps.
       if (this.faceTarget.getValue()) {
          double dx = target.getX() - EventItemUse.player.getX();
          double dz = target.getZ() - EventItemUse.player.getZ();
          if (dx * dx + dz * dz > 1.0E-6D) {
             float targetYaw = (float)Math.toDegrees(Math.atan2(-dx, dz));
-            float cur = EventItemUse.player.getYaw();
-            float diff = MathHelper.wrapDegrees(targetYaw - cur);
-            EventItemUse.player.setYaw(cur + MathHelper.clamp(diff, -25.0F, 25.0F));
+            float speed = 10.0F + this.turnSpeed.getValue() * 50.0F;
+            RotationMode.update(
+               new Rotation(targetYaw, EventItemUse.player.getPitch()),
+               speed, speed, speed, speed, 2, 1, false);
          }
       }
 

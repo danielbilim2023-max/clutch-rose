@@ -849,6 +849,10 @@ public class Cu implements wr.xr {
    private int m1962() {
       MinecraftClient v1 = MinecraftClient.getInstance();
       if (v1 != null && v1.getWindow() != null) {
+         float targetWidth = wr.targetLogicalWidth();
+         if (targetWidth > 0.0F) {
+            return (int)Math.ceil(targetWidth);
+         }
          Window result = v1.getWindow();
 
          return (int)Math.ceil((double)result.getFramebufferWidth() / 2.0);
@@ -1105,6 +1109,10 @@ public class Cu implements wr.xr {
    private int m1963() {
       MinecraftClient v1 = MinecraftClient.getInstance();
       if (v1 != null && v1.getWindow() != null) {
+         float targetHeight = wr.targetLogicalHeight();
+         if (targetHeight > 0.0F) {
+            return (int)Math.ceil(targetHeight);
+         }
          double result = (double)v1.getWindow().getFramebufferHeight();
 
          return (int)Math.ceil(result / 2.0);

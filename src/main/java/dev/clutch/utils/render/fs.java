@@ -70,62 +70,65 @@ public class fs {
    private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
 
    public void draw(float state) {
-      if (!(state <= 0.01F)) {
-         MinecraftClient v2 = MinecraftClient.getInstance();
-         if (v2 != null && v2.getFramebuffer() != null) {
-            if (v2.getFramebuffer().getColorAttachment() != null) {
-               this.m1789();
-               int v3 = v2.getFramebuffer().textureWidth;
-               Framebuffer result = v2.getFramebuffer();
+      MinecraftClient client = MinecraftClient.getInstance();
+      if (client != null) {
+         this.drawTo(client.getFramebuffer(), state);
+      }
+   }
 
-               int v4 = result.textureHeight;
+   /**
+    * Applies grayscale from the live scene into an explicit framebuffer.
+    * SpatialGui uses this so the normal background effect is composited into
+    * the world-space panel instead of being written over Minecraft's screen.
+    */
+   public void drawTo(Framebuffer target, float state) {
+      if (state <= 0.01F || target == null) {
+         return;
+      }
 
-               if (v3 > 0 && v4 > 0) {
-                  this.m1790(v3, v4);
-                  wr.flushPending();
-                  this.f1470.clear();
-                  this.f1470.putFloat((float)v2.getWindow().getFramebufferWidth() / 2.0F);
-                  this.f1470.putFloat((float)v2.getWindow().getFramebufferHeight() / 2.0F);
-                  this.f1470.putFloat(2.0F);
-                  this.f1470.putFloat(Math.max(0.0F, Math.min(1.0F, state)));
-                  this.f1470.flip();
-                  CommandEncoder v5 = RenderSystem.getDevice().createCommandEncoder();
-                  v5.copyTextureToTexture(v2.getFramebuffer().getColorAttachment(), this.sceneTexture, 0, 0, 0, 0, 0, v3, v4);
-                  v5.writeToBuffer(this.f1467.slice(), this.f1470);
-                  GpuBufferSlice v6 = RenderSystem.getDynamicUniforms()
-                     .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
-                  GpuSampler v7 = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
-                  RenderPass v8 = v5.createRenderPass(() -> {
+      MinecraftClient client = MinecraftClient.getInstance();
+      Framebuffer source = client == null ? null : client.getFramebuffer();
+      if (source == null || source.getColorAttachment() == null
+         || target.getColorAttachmentView() == null || target.getDepthAttachmentView() == null) {
+         return;
+      }
 
-                     return "client:grayscale_pass";
-                  }, v2.getFramebuffer().getColorAttachmentView(), OptionalInt.empty(), v2.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty());
+      this.m1789();
+      int sourceWidth = source.textureWidth;
+      int sourceHeight = source.textureHeight;
+      if (sourceWidth <= 0 || sourceHeight <= 0
+         || target.textureWidth <= 0 || target.textureHeight <= 0) {
+         return;
+      }
 
-                  try {
-                     v8.setPipeline(PIPELINE());
-                     v8.setVertexBuffer(0, this.f1468);
-                     v8.bindTexture("Sampler0", this.f1469, v7);
-                     RenderSystem.bindDefaultUniforms(v8);
-                     v8.setUniform("DynamicTransforms", v6);
-                     v8.setUniform("GrayscaleData", this.f1467);
-                     v8.draw(0, 6);
-                  } catch (Throwable v14) {
-                     if (v8 != null) {
-                        try {
-                           v8.close();
-                        } catch (Throwable v13) {
-                           v14.addSuppressed(v13);
-                        }
-                     }
+      this.m1790(sourceWidth, sourceHeight);
+      wr.flushPending();
+      this.f1470.clear();
+      this.f1470.putFloat((float)target.textureWidth / 2.0F);
+      this.f1470.putFloat((float)target.textureHeight / 2.0F);
+      this.f1470.putFloat(2.0F);
+      this.f1470.putFloat(Math.max(0.0F, Math.min(1.0F, state)));
+      this.f1470.flip();
 
-                     throw v14;
-                  }
-
-                  if (v8 != null) {
-                     v8.close();
-                  }
-               }
-            }
-         }
+      CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+      encoder.copyTextureToTexture(source.getColorAttachment(), this.sceneTexture,
+         0, 0, 0, 0, 0, sourceWidth, sourceHeight);
+      encoder.writeToBuffer(this.f1467.slice(), this.f1470);
+      GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+         .write(RenderSystem.getModelViewMatrix(), COLOR_MODULATOR, MODEL_OFFSET, TEXTURE_MATRIX);
+      GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+      RenderPass pass = encoder.createRenderPass(() -> "client:grayscale_pass",
+         target.getColorAttachmentView(), OptionalInt.empty(), target.getDepthAttachmentView(), OptionalDouble.empty());
+      try {
+         pass.setPipeline(PIPELINE());
+         pass.setVertexBuffer(0, this.f1468);
+         pass.bindTexture("Sampler0", this.f1469, sampler);
+         RenderSystem.bindDefaultUniforms(pass);
+         pass.setUniform("DynamicTransforms", transforms);
+         pass.setUniform("GrayscaleData", this.f1467);
+         pass.draw(0, 6);
+      } finally {
+         pass.close();
       }
    }
 

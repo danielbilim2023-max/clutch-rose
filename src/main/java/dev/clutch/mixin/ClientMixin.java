@@ -18,7 +18,7 @@ import dev.clutch.event.impl.EventRenderModel;
 @Mixin({MinecraftClient.class})
 public class ClientMixin {
    @Inject(
-      method = {"method_15993"},
+      method = {"method_1574"},
       at = {@At("TAIL")}
    )
    private void applyDarkMode(CallbackInfo ci) {

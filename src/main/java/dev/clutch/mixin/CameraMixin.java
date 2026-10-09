@@ -95,7 +95,7 @@ public abstract class CameraMixin {
    }
 
    @Inject(
-      method = {"method_19322"},
+      method = {"setPos(Lnet/minecraft/util/math/Vec3d;)V"},
       at = {@At("HEAD")},
       cancellable = true
    )

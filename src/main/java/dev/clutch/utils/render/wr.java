@@ -33,6 +33,36 @@ public final class wr {
    private static final Vector3f MODEL_OFFSET = new Vector3f(0.0F, 0.0F, 0.0F);
    private static final ArrayList<wr.xr> active = new ArrayList<>(8);
    private static boolean enabled = false;
+   private static Framebuffer targetOverride;
+
+   /** Routes the custom 2D batches to an off-screen target for spatial rendering. */
+   public static void beginTarget(Framebuffer framebuffer) {
+      targetOverride = framebuffer;
+   }
+
+   public static void endTarget() {
+      targetOverride = null;
+   }
+
+   /** Returns the framebuffer currently receiving custom 2D batches. */
+   public static Framebuffer currentTarget() {
+      return target();
+   }
+
+   private static Framebuffer target() {
+      MinecraftClient client = MinecraftClient.getInstance();
+      return targetOverride != null ? targetOverride : client == null ? null : client.getFramebuffer();
+   }
+
+   public static float targetLogicalWidth() {
+      Framebuffer framebuffer = target();
+      return framebuffer == null ? 0.0F : framebuffer.textureWidth / 2.0F;
+   }
+
+   public static float targetLogicalHeight() {
+      Framebuffer framebuffer = target();
+      return framebuffer == null ? 0.0F : framebuffer.textureHeight / 2.0F;
+   }
 
    // $VF: Could not verify finally blocks. A semaphore variable has been added to preserve control flow.
    // Please report this to the Vineflower issue tracker, at https://github.com/Vineflower/vineflower/issues with a copy SettingVisibility the class file (if you have the rights to distribute it!)
@@ -41,8 +71,8 @@ public final class wr {
          wr.xr[] v0 = active.toArray(new wr.xr[0]);
          active.clear();
          Arrays.sort(v0, Comparator.comparingInt(wr.xr::batchLayer));
-         MinecraftClient v1 = MinecraftClient.getInstance();
-         if (v1 != null && v1.getFramebuffer() != null) {
+         Framebuffer target = target();
+         if (target != null) {
             CommandEncoder v23 = RenderSystem.getDevice().createCommandEncoder();
 
             for (wr.xr v6 : v0) {
@@ -59,9 +89,9 @@ public final class wr {
 
                   return result;
                };
-               GpuTextureView temp2 = v1.getFramebuffer().getColorAttachmentView();
+               GpuTextureView temp2 = target.getColorAttachmentView();
                OptionalInt temp3 = OptionalInt.empty();
-               Framebuffer temp4 = v1.getFramebuffer();
+               Framebuffer temp4 = target;
 
                RenderPass v27 = v23.createRenderPass(temp1, temp2, temp3, temp4.getDepthAttachmentView(), OptionalDouble.empty());
 
@@ -126,8 +156,8 @@ public final class wr {
    }
 
    public static void drawImmediate(wr.xr owner, boolean upload) {
-      MinecraftClient v2 = MinecraftClient.getInstance();
-      if (v2 != null && v2.getFramebuffer() != null) {
+      Framebuffer target = target();
+      if (target != null) {
          CommandEncoder v3 = RenderSystem.getDevice().createCommandEncoder();
          if (upload) {
             owner.uploadBatch(v3);
@@ -141,9 +171,9 @@ public final class wr {
 
                return StrDec.d("tROTaA1+TaqYyol65EV5y2Pf6w==", var10001x);
             };
-            GpuTextureView temp2 = v2.getFramebuffer().getColorAttachmentView();
+            GpuTextureView temp2 = target.getColorAttachmentView();
 
-            RenderPass v5 = v3.createRenderPass(temp1, temp2, OptionalInt.empty(), v2.getFramebuffer().getDepthAttachmentView(), OptionalDouble.empty());
+            RenderPass v5 = v3.createRenderPass(temp1, temp2, OptionalInt.empty(), target.getDepthAttachmentView(), OptionalDouble.empty());
 
             try {
                RenderSystem.bindDefaultUniforms(v5);

@@ -17,21 +17,21 @@ import dev.clutch.command.Command;
 @Environment(EnvType.CLIENT)
 @Mixin({HeldItemRenderer.class})
 public interface HeldItemRendererAccessor {
-   @Invoker("method_3216")
+   @Invoker("renderArm")
    void invokeRenderArm(MatrixStack v1, OrderedRenderCommandQueue v2, int v3, Arm v4);
 
-   @Invoker("method_3231")
+   @Invoker("renderMapInBothHands")
    void invokeRenderMapInBothHands(MatrixStack v1, OrderedRenderCommandQueue v2, int v3, float v4, float v5, float v6);
 
-   @Invoker("method_3222")
+   @Invoker("renderMapInOneHand")
    void invokeRenderMapInOneHand(MatrixStack v1, OrderedRenderCommandQueue v2, int v3, float v4, Arm v5, float v6, ItemStack v7);
 
-   @Invoker("method_3224")
+   @Invoker("applyEquipOffset")
    void invokeApplyEquipOffset(MatrixStack v1, Arm v2, float v3);
 
-   @Invoker("method_65816")
+   @Invoker("swingArm")
    void invokeSwingArm(float v1, MatrixStack v2, int v3, Arm v4);
 
-   @Invoker("method_3233")
+   @Invoker("renderItem")
    void invokeRenderItem(LivingEntity v1, ItemStack v2, ItemDisplayContext v3, MatrixStack v4, OrderedRenderCommandQueue v5, int v6);
 }

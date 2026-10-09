@@ -345,8 +345,12 @@ public class pt implements wr.xr {
                this.m1926();
                Window result = v16.getWindow();
 
-               float v19 = (float)result.getFramebufferWidth() / 2.0F;
-               float v20 = (float)v16.getWindow().getFramebufferHeight() / 2.0F;
+               float v19 = wr.targetLogicalWidth();
+               float v20 = wr.targetLogicalHeight();
+               if (v19 <= 0.0F || v20 <= 0.0F) {
+                  v19 = (float)result.getFramebufferWidth() / 2.0F;
+                  v20 = (float)v16.getWindow().getFramebufferHeight() / 2.0F;
+               }
                this.m1929(x, y, width, height, u0, v0, u1, v1, v19, v20, 2.0F, colors, radii, smoothness, rotation, shearX);
                GpuBuffer v21 = this.m1927();
                RenderSystem.getDevice().createCommandEncoder().writeToBuffer(v21.slice(0L, (long)this.f1598.remaining()), this.f1598);

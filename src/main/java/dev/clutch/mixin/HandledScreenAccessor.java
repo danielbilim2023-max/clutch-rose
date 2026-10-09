@@ -10,9 +10,9 @@ import dev.clutch.module.impl.render.InterFace;
 @Environment(EnvType.CLIENT)
 @Mixin({HandledScreen.class})
 public interface HandledScreenAccessor {
-   @Accessor("field_2776")
+   @Accessor("x")
    int getScreenX();
 
-   @Accessor("field_2800")
+   @Accessor("y")
    int getScreenY();
 }

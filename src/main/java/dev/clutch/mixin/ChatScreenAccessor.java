@@ -11,6 +11,6 @@ import dev.clutch.module.impl.render.InterFace;
 @Environment(EnvType.CLIENT)
 @Mixin({ChatScreen.class})
 public interface ChatScreenAccessor {
-   @Accessor("field_2382")
+   @Accessor("chatField")
    TextFieldWidget getChatField();
 }

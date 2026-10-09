@@ -34,6 +34,7 @@ import dev.clutch.Client;
 import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.screen.GuiCheckBox;
 import dev.clutch.screen.ClickGuiScreen;
+import dev.clutch.screen.SpatialGui;
 import dev.clutch.utils.render.vs;
 import dev.clutch.utils.misc.Ab;
 import dev.clutch.utils.media.Nr;
@@ -65,6 +66,7 @@ public abstract class GameRenderMixin {
       at = {@At("RETURN")}
    )
    private void onClose(CallbackInfo ci) {
+      SpatialGui.shutdown();
       if (Client.get() != null && Client.get().render2D() != null) {
          Client.get().render2D().close();
       }
@@ -263,6 +265,9 @@ public abstract class GameRenderMixin {
          vs.zs.lastProjMat.set(this.client.gameRenderer.getBasicProjectionMatrix(this.getFov(this.camera, tickDelta, true)));
          vs.zs.lastModMat.set(RenderSystem.getModelViewMatrix());
          vs.zs.lastWorldSpaceMatrix.set(worldSpaceStack.peek().getPositionMatrix());
+         if (SpatialGui.isActive() && this.client.currentScreen == null) {
+            SpatialGui.renderWorld(tickCounter, projection, view);
+         }
       }
    }
 }
