@@ -17,6 +17,8 @@ import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.utils.misc.Tf;
+import java.awt.Color;
 import dev.clutch.module.impl.render.Optimization;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.util.math.Box;
@@ -64,9 +66,11 @@ public class SusChunkFinder extends Module {
 
    public final SliderSetting simulationDistance = new SliderSetting(this, "Simulation Distance", 4.0F, 2.0F, 16.0F, 1.0F);
    public final SliderSetting sensitivity = new SliderSetting(this, "Sensitivity", 3.0F, 1.0F, 20.0F, 1.0F);
+   public final SliderSetting reverifyInterval = new SliderSetting(this, "Reverify Interval", 30.0F, 0.0F, 300.0F, 5.0F);
    public final SliderSetting alpha = new SliderSetting(this, "Alpha", 80.0F, 10.0F, 255.0F, 1.0F);
    public final SliderSetting renderY = new SliderSetting(this, "Render Y", 63.0F, -64.0F, 320.0F, 1.0F);
    public final BooleanSetting strictFilter = new BooleanSetting(this, "Strict Filter", true);
+   public final Tf chunkColor = new Tf(this, "Chunk Color", new Color(255, 0, 0).getRGB());
 
    public final BooleanSetting kelp = new BooleanSetting(this, "Kelp", true);
    public final BooleanSetting caveVines = new BooleanSetting(this, "Cave Vines", true);
@@ -88,6 +92,9 @@ public class SusChunkFinder extends Module {
    private ExecutorService executor;
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
    private int tickCounter = 0;
+   private long lastSweepMs = 0L;
+   private final ConcurrentHashMap<ChunkPos, Long> lastVerified = new ConcurrentHashMap<>();
+   private static SusChunkFinder instance;
    private final List<ChunkPos> flaggedChunks = new CopyOnWriteArrayList<>();
 
    private static RenderLayer boxLayerCache;
@@ -132,6 +139,16 @@ public class SusChunkFinder extends Module {
 
    public SusChunkFinder() {
       super();
+      instance = this;
+   }
+
+   public static SusChunkFinder getInstance() {
+      return instance;
+   }
+
+   public boolean isFlagged(int cx, int cz) {
+      int heat = this.chunkHeatmap.getOrDefault(new ChunkPos(cx, cz), 0);
+      return heat >= Math.round(this.sensitivity.getValue());
    }
 
    @Override
@@ -161,6 +178,8 @@ public class SusChunkFinder extends Module {
       this.chunkDeepslateMap.clear();
       this.chunkGrowthCounts.clear();
       this.chunkHasFullyGrown.clear();
+      this.lastVerified.clear();
+      this.lastSweepMs = 0L;
    }
 
    public void scanLoadedChunks() {
@@ -188,12 +207,46 @@ public class SusChunkFinder extends Module {
       }
    }
 
+   public void reverifySweep() {
+      if (EventItemUse.player == null || EventItemUse.world == null) return;
+      ChunkPos playerPos = EventItemUse.player.getChunkPos();
+      int viewDist = EventItemUse.options.getViewDistance().getValue();
+      int simDist = Math.round(this.simulationDistance.getValue());
+      int radius = Math.max(viewDist, simDist) + 2;
+
+      List<ChunkPos> candidates = new ArrayList<>();
+      for (ChunkPos pos : this.scannedChunkPositions) {
+         if (Math.max(Math.abs(pos.x - playerPos.x), Math.abs(pos.z - playerPos.z)) > radius) continue;
+         if (!EventItemUse.world.getChunkManager().isChunkLoaded(pos.x, pos.z)) continue;
+         candidates.add(pos);
+      }
+      candidates.sort((a, b) -> Long.compare(
+         this.lastVerified.getOrDefault(a, 0L),
+         this.lastVerified.getOrDefault(b, 0L)));
+      int budget = Math.min(16, candidates.size());
+      for (int i = 0; i < budget; i++) {
+         ChunkPos pos = candidates.get(i);
+         WorldChunk chunk = EventItemUse.world.getChunk(pos.x, pos.z);
+         if (chunk != null && !chunk.isEmpty()) {
+            this.processChunkAsync(chunk);
+         }
+      }
+   }
+
    @EventTarget
    public void onTick(EventTick event) {
       if (EventItemUse.player == null || EventItemUse.world == null) return;
       if (++this.tickCounter % 10 == 0) {
          this.scanLoadedChunks();
          this.refreshFlagged();
+         int intervalSec = Math.round(this.reverifyInterval.getValue());
+         if (intervalSec > 0) {
+            long now = System.currentTimeMillis();
+            if (now - this.lastSweepMs >= (long) intervalSec * 1000L) {
+               this.lastSweepMs = now;
+               this.reverifySweep();
+            }
+         }
       }
    }
 
@@ -211,6 +264,28 @@ public class SusChunkFinder extends Module {
       if (pos != null) {
          this.scannedChunkPositions.remove(pos);
          this.loadedChunkPositions.remove(pos);
+         this.lastVerified.remove(pos);
+         this.flaggedChunks.remove(pos);
+         int simDist = Math.round(this.simulationDistance.getValue());
+         int previousGrowth = this.chunkGrowthCounts.getOrDefault(pos, 0);
+         boolean previousGrown = Boolean.TRUE.equals(this.chunkHasFullyGrown.get(pos));
+         this.chunkGrowthCounts.remove(pos);
+         this.chunkHasFullyGrown.remove(pos);
+         if (previousGrowth > 0) {
+            for (int dx = -simDist; dx <= simDist; dx++) {
+               for (int dz = -simDist; dz <= simDist; dz++) {
+                  ChunkPos neighbor = new ChunkPos(pos.x + dx, pos.z + dz);
+                  this.chunkHeatmap.compute(neighbor, (key, val) -> decrementValue(previousGrowth, key, val));
+               }
+            }
+         }
+         if (previousGrown) {
+            for (int dx = -simDist; dx <= simDist; dx++) {
+               for (int dz = -simDist; dz <= simDist; dz++) {
+                  this.removeTrackedChunk(new ChunkPos(pos.x + dx, pos.z + dz));
+               }
+            }
+         }
          Set<BlockPos> removedDeepslate = this.chunkDeepslateMap.remove(pos);
          if (removedDeepslate != null && !removedDeepslate.isEmpty()) {
             this.suspiciousDeepslateBlocks.removeAll(removedDeepslate);
@@ -259,6 +334,7 @@ public class SusChunkFinder extends Module {
       ChunkPos chunkPos = chunk.getPos();
       this.loadedChunkPositions.add(chunkPos);
       this.updateChunkData(chunkPos, chunk);
+      this.lastVerified.put(chunkPos, System.currentTimeMillis());
    }
 
    public void updateChunkData(ChunkPos chunkPos, WorldChunk chunk) {
@@ -552,6 +628,10 @@ public class SusChunkFinder extends Module {
 
       // One filled shape per sus chunk, no outline.
       VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
+      int packed = this.chunkColor.getValue();
+      int cr = packed >> 16 & 255;
+      int cg = packed >> 8 & 255;
+      int cb = packed & 255;
 
       for (ChunkPos pos : this.flaggedChunks) {
          if (frustum != null && !frustum.isVisible(new Box(pos.getStartX(), ryWorld, pos.getStartZ(), pos.getStartX() + 16, ryWorld + 0.15D, pos.getStartZ() + 16))) continue;
@@ -559,7 +639,7 @@ public class SusChunkFinder extends Module {
          float z0 = (float) ((double) pos.getStartZ() - cameraPos.z);
          float x1 = x0 + 16.0F;
          float z1 = z0 + 16.0F;
-         drawBoxFaces(quadConsumer, matrix, x0, baseY, z0, x1, topYBase, z1, 255, 0, 0, alphaVal);
+         drawBoxFaces(quadConsumer, matrix, x0, baseY, z0, x1, topYBase, z1, cr, cg, cb, alphaVal);
       }
 
       if (!this.suspiciousDeepslateBlocks.isEmpty()) {
@@ -569,7 +649,7 @@ public class SusChunkFinder extends Module {
             float x0 = (float) ((double) pos.getX() - cameraPos.x);
             float y0 = (float) ((double) pos.getY() - cameraPos.y);
             float z0 = (float) ((double) pos.getZ() - cameraPos.z);
-            drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, 0, 255, 255, alphaVal);
+            drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, cr, cg, cb, alphaVal);
          }
       }
 
