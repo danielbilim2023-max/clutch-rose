@@ -103,7 +103,6 @@ public class Client implements ClientModInitializer {
       WindowTitle.register();
       this.start();
       this.discordManager = new DiscordManager();
-      this.discordManager.init();
       this.configManager = new ConfigManager();
       this.configManager.setup();
       this.friendManager = new FriendManager();
@@ -119,6 +118,9 @@ public class Client implements ClientModInitializer {
       this.commandManager = new CommandManager();
       this.commandManager.init();
       this.configManager.init();
+      // Start RPC after saved module states have been restored. Loading an old
+      // disabled DiscordRPC setting must not leave the profile identity offline.
+      this.discordManager.init();
       this.guiManager = new GuiManager();
       this.guiManager.init();
       this.render2D = new us();
@@ -127,7 +129,6 @@ public class Client implements ClientModInitializer {
 
       ClickGuiScreen.selectedTheme = v5;
       ClickGuiScreen.preSelectedTheme = this.guiManager.getCurrentTheme();
-      ClientUtil.playWelcomeSound();
       Runtime.getRuntime().addShutdownHook(new Thread(this::unload));
    }
 

@@ -86,7 +86,7 @@ public class ih implements element {
    @Override
    public void onRender(Vf dragSetting, InterFace interFace) {
       if (EventItemUse.player != null && EventItemUse.world != null) {
-         S = InterFace.getInstance().sizeHud.getValue();
+         S = InterFace.getInstance().getElementScale(dragSetting);
          float v3 = 7.0F * S;
          float v4 = 12.0F * S;
          float v5 = Math.max(1.0F, 1.0F * S);

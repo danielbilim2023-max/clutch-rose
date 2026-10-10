@@ -362,7 +362,7 @@ public class mh implements element {
          dragSetting.active = false;
       } else {
          dragSetting.active = true;
-         S = InterFace.getInstance().sizeHud.getValue();
+         S = interFace.getElementScale(dragSetting);
          MediaInfo v7 = this.f490;
          if (interFace.isHud2()) {
             this.m486(dragSetting, interFace, v6, v7);

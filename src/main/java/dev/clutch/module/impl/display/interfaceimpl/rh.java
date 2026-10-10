@@ -90,7 +90,7 @@ public class rh implements element {
    @Override
    public void onRender(Vf dragSetting, InterFace interFace) {
       UseTracker v3 = UseTracker.getInstance();
-      S = InterFace.getInstance().sizeHud.getValue();
+      S = interFace.getElementScale(dragSetting);
       H = 16.0F * S;
       f530 = 60.0F * S;
       f531 = 5.0F * S;

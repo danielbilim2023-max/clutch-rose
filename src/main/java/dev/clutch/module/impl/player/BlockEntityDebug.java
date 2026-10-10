@@ -37,6 +37,8 @@ import dev.clutch.event.impl.EventStep;
 import dev.clutch.event.impl.EventSync;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
+import dev.clutch.event.impl.EventReceivePacket;
+import dev.clutch.utils.render.EspTracerRenderer;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -246,7 +248,6 @@ public class BlockEntityDebug extends Module {
       if (this.tracked.isEmpty()) return;
 
       int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
-      boolean doTracers = this.tracers.getValue();
       Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
       ChunkPos playerChunk = EventItemUse.player.getChunkPos();
       int viewDist = 8;
@@ -306,15 +307,24 @@ public class BlockEntityDebug extends Module {
          drawBoxEdges(lineConsumer, matrix, x0, y0, z0, x1, y1, z1,
             col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
 
-         if (doTracers) {
-            float tx = (float) ((double) pos.getX() + 0.5D - cx);
-            float ty = (float) ((double) pos.getY() + 0.5D - cy);
-            float tz = (float) ((double) pos.getZ() + 0.5D - cz);
-            lineConsumer.vertex(matrix, 0.0F, 0.0F, 0.0F).color(col.getRed(), col.getGreen(), col.getBlue(), 255);
-            lineConsumer.vertex(matrix, tx, ty, tz).color(col.getRed(), col.getGreen(), col.getBlue(), 255);
-         }
       }
       immediate.draw();
+   }
+
+   @EventTarget
+   public void onRenderTracers(EventReceivePacket event) {
+      if (!this.tracers.getValue() || EventItemUse.world == null || EventItemUse.player == null) return;
+      int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
+      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
+      int viewDist = Math.max(1, EventItemUse.options.getViewDistance().getValue());
+      for (Map.Entry<BlockPos, String> entry : this.tracked.entrySet()) {
+         BlockPos pos = entry.getKey();
+         if (Math.abs((pos.getX() >> 4) - playerChunk.x) > viewDist
+            || Math.abs((pos.getZ() >> 4) - playerChunk.z) > viewDist) continue;
+         Color color = colorForType(entry.getValue(), alphaVal);
+         EspTracerRenderer.draw(event.getDrawContext(),
+            new Vec3d(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D), color.getRGB(), color.getAlpha());
+      }
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {

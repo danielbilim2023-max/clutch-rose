@@ -54,17 +54,25 @@ public class tt {
    public void loadAsync() {
       if (!this.f1616 && !this.loading && !this.f1617) {
          this.loading = true;
-         Thread result = new Thread();
          Runnable temp2 = () -> {
             try {
+               System.out.println("[Clutch Avatar] Downloading " + this.url);
                if (m1940(this.url)) {
                   URL v1x = URI.create(this.url).toURL();
                   HttpURLConnection v2x = (HttpURLConnection)v1x.openConnection();
                   v2x.setConnectTimeout(5000);
                   v2x.setReadTimeout(8000);
                   v2x.setRequestProperty("User-Agent", "WhiteClient/1.0");
+                  v2x.setRequestProperty("Accept", "image/png,image/jpeg,image/*;q=0.8");
 
                   try {
+                     int status = v2x.getResponseCode();
+                     String contentType = v2x.getContentType();
+                     System.out.println("[Clutch Avatar] HTTP " + status + " (" + contentType + ") for " + this.url);
+                     if (status < 200 || status >= 300) {
+                        this.f1617 = true;
+                        return;
+                     }
                      InputStream v3x = v2x.getInputStream();
 
                      label189: {
@@ -78,9 +86,11 @@ public class tt {
 
                                  this.m1939(v5, v6, v7);
                               });
+                              System.out.println("[Clutch Avatar] Decoded " + v5 + "x" + v6 + " for " + this.url);
                               break label189;
                            }
 
+                           System.err.println("[Clutch Avatar] Image decoder returned null for " + this.url);
                            this.f1617 = true;
                         } catch (Throwable v22) {
                            if (v3x != null) {
@@ -114,15 +124,16 @@ public class tt {
                this.f1617 = true;
             } catch (Exception v24) {
                this.f1617 = true;
+               System.err.println("[Clutch Avatar] Failed to load " + this.url + ": " + v24);
                return;
             } finally {
                this.loading = false;
             }
          };
 
-         String temp3 = "url-image-loader";
-
-         Thread v1 = result;
+         // Run the download task itself. The previous code started an empty
+         // Thread and therefore never executed the Runnable above.
+         Thread v1 = new Thread(temp2, "url-image-loader");
          v1.setDaemon(true);
          v1.start();
       }
@@ -190,6 +201,7 @@ public class tt {
 
          this.f1616 = true;
          this.f1617 = false;
+         System.out.println("[Clutch Avatar] Registered texture " + this.id + " (" + uploadWidth + "x" + uploadHeight + ")");
       }
    }
 

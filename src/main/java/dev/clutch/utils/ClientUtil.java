@@ -1,14 +1,7 @@
 package dev.clutch.utils;
 
-import com.sun.jna.Native;
-import com.sun.jna.Platform;
-import com.sun.jna.win32.StdCallLibrary;
 import java.io.BufferedInputStream;
-import java.io.File;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.sound.sampled.AudioFormat;
@@ -26,75 +19,12 @@ import dev.clutch.module.impl.render.InterFace;
 import dev.clutch.utils.misc.To;
 @Environment(EnvType.CLIENT)
 public class ClientUtil {
-   private static boolean f1300 = false;
    private static final CopyOnWriteArrayList<Clip> CLIPS_LIST = new CopyOnWriteArrayList<>();
 
    public static void playSound_wav(String location, float volume) {
       int v2 = 1610276621;
 
       playSound_wav(location, volume, 1.0F);
-   }
-
-   public static synchronized void playWelcomeSound() {
-      if (!f1300) {
-         f1300 = true;
-
-         playMp3("welcome", 0.2F);
-      }
-   }
-
-   public static void playMp3(String soundName, float volume) {
-      int v2 = -662864318;
-      CompletableFuture.runAsync(
-         () -> {
-            try {
-               File v2x = null;
-               File v3x = new File("\u0414\u0430\u0431\u0440\u043e \u043f\u043e\u0436\u0430\u043b\u043e\u0432\u0435\u0435\u0435\u0442.mp3");
-               if (v3x.exists()) {
-                  v2x = v3x;
-               } else {
-                  File v4x = new File(soundName.endsWith(".mp3") ? soundName : soundName + ".mp3");
-                  if (v4x.exists()) {
-                     v2x = v4x;
-                  }
-               }
-
-               if (v2x == null || !v2x.exists()) {
-                  String v9 = soundName.endsWith(".mp3") ? soundName : soundName + ".mp3";
-                  String v17 = "/assets/client/sound/" + v9;
-                  InputStream v5 = ClientUtil.class.getResourceAsStream(v17);
-                  if (v5 != null) {
-                     Path v6 = Path.of("clutch/client1_21_11/cache_" + soundName + ".mp3");
-                     if (v6.getParent() != null && !Files.exists(v6.getParent())) {
-                        Files.createDirectories(v6.getParent());
-                     }
-
-                     Files.copy(v5, v6, StandardCopyOption.REPLACE_EXISTING);
-                     v2x = v6.toFile();
-                  }
-               }
-
-               if (v2x != null && v2x.exists()) {
-                  if (Platform.isWindows() && ClientUtil.cr.INSTANCE != null) {
-                     String v18 = v2x.getAbsolutePath().replace((char)(92), (char)(47));
-                     int v19 = Math.max(0, Math.min(1000, Math.round(volume * 1000.0F)));
-                     int v13 = 948433639;
-
-                     ClientUtil.cr.INSTANCE.mciSendStringA("close welcome_alias", null, 0, 0);
-                     ClientUtil.cr.INSTANCE
-                        .mciSendStringA("open \"" + v18 + "\" type mpegvideo alias welcome_alias", null, 0, 0);
-                     ClientUtil.cr.INSTANCE.mciSendStringA("setaudio welcome_alias volume to " + v19, null, 0, 0);
-                     ClientUtil.cr.INSTANCE.mciSendStringA("play welcome_alias", null, 0, 0);
-                  } else if (Platform.isMac()) {
-                     new ProcessBuilder("afplay", "-v", String.valueOf(volume), v2x.getAbsolutePath()).start();
-                  }
-               }
-            } catch (Throwable v16) {
-               v16.printStackTrace();
-               
-            }
-         }
-      );
    }
 
    private static void m1650() {
@@ -219,10 +149,4 @@ public class ClientUtil {
       }
    }
 
-   @Environment(EnvType.CLIENT)
-   public interface cr extends StdCallLibrary {
-      ClientUtil.cr INSTANCE = Platform.isWindows() ? (ClientUtil.cr)Native.load("winmm", ClientUtil.cr.class) : null;
-
-      int mciSendStringA(String v1, byte[] v2, int v3, int v4);
-   }
 }

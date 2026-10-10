@@ -2,10 +2,12 @@ package dev.clutch.utils.render;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
 import dev.clutch.utils.misc.Up;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
+import dev.clutch.screen.InterfaceEditorScreen;
 import dev.clutch.theme.wo;
 
 @Environment(EnvType.CLIENT)
@@ -155,6 +157,10 @@ public final class vr {
    public static void blur(
       float x, float y, float width, float height, float alpha, float topLeft, float topRight, float bottomRight, float bottomLeft, int tintColor
    ) {
+      if (MinecraftClient.getInstance().currentScreen instanceof InterfaceEditorScreen) {
+         rect(x, y, width, height, tintColor, topLeft, topRight, bottomRight, bottomLeft);
+         return;
+      }
       float[] v10 = new float[]{topLeft, topRight, bottomRight, bottomLeft};
       qr v11 = m1732().getBlurPipeline();
 

@@ -53,7 +53,7 @@ public class qh implements element {
    }
 
    public void onRender(Vf drag, InterFace interFace, EventReceivePacket eventDisplay) {
-      S = InterFace.getInstance().sizeHud.getValue();
+      S = interFace.getElementScale(drag);
       if (EventItemUse.player != null && EventItemUse.world != null) {
          LivingEntity v4 = AttackAura.target;
          if (Client.get().moduleManager().get(AttackAura.class).isEnabled() && v4 != null) {

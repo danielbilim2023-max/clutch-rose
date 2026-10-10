@@ -148,7 +148,7 @@ public class oh implements element {
       if (v5 && !v4) {
          drag.active = false;
       } else {
-         S = InterFace.getInstance().sizeHud.getValue();
+         S = InterFace.getInstance().getElementScale(drag);
          f513 = 5.5F * S;
          f514 = 6.5F * S;
          f515 = 5.0F * S;

@@ -24,7 +24,7 @@ public class Information implements element {
       if (interFace.isHud2()) {
          this.renderHud2(dragSetting);
       } else {
-         float v3 = InterFace.getInstance().sizeHud.getValue();
+         float v3 = InterFace.getInstance().getElementScale(dragSetting);
          float v4 = dragSetting.position.x;
          float v5 = dragSetting.position.y;
          Yt v6 = Hu.aeonik;
@@ -94,7 +94,7 @@ public class Information implements element {
    }
 
    private void renderHud2(Vf dragSetting) {
-      float v2 = InterFace.getInstance().sizeHud.getValue();
+      float v2 = InterFace.getInstance().getElementScale(dragSetting);
       float v3 = dragSetting.position.x;
       float v4 = dragSetting.position.y;
       float v5 = InterFace.getInstance().alphaHUD.getValue();

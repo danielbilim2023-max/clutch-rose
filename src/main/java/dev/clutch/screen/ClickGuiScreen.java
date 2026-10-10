@@ -1,7 +1,6 @@
 package dev.clutch.screen;
 
 import java.awt.Color;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -9,8 +8,8 @@ import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Function;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -20,7 +19,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.resource.Resource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -67,7 +65,6 @@ import dev.clutch.utils.render.us;
 import dev.clutch.utils.render.vr;
 import dev.clutch.utils.render.vs;
 import dev.clutch.utils.render.wr;
-import dev.clutch.utils.render.zr;
 import dev.clutch.module.setting.Setting;
 import dev.clutch.utils.IMinecraft;
 import dev.clutch.utils.SoundUtil;
@@ -81,6 +78,7 @@ import dev.clutch.module.impl.render.Particles;
 import dev.clutch.module.setting.SettingVisibility;
 import dev.clutch.module.impl.movement.AirStuck;
 import dev.clutch.notification.Notification;
+import dev.clutch.manager.DiscordManager;
 @Environment(EnvType.CLIENT)
 public class ClickGuiScreen extends Screen implements IMinecraft {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/ClickGuiScreen");
@@ -120,7 +118,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    public static Animation animUserInfo = new ep(300, 1.0);
    private final HashMap<String, float[]> f1177;
    private Module f1154;
-   private static final Identifier ANIME_GUI_TEX = Identifier.of("client", "textures/anime_gui.png");
    public dev.clutch.utils.animation.Animation glomalAnim = new dev.clutch.utils.animation.Animation();
    public Category active;
    private String activeConfig = null;
@@ -158,10 +155,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private float f1144;
    private long f1163;
    public static Animation animation3 = new ep(300, 1.0);
-   private static final Identifier AVATAR_TEX = Identifier.of(
-      "client", "textures/user_clickgui_avatar.png"
-   );
-   private final Set<Module> f1180;
+   private String avatarLogState;
    private String f1179;
    private final ur f1169;
    private static final int SEARCH_LIMIT = 24;
@@ -171,7 +165,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private boolean f1141;
    private final Map<Setting<?>, Boolean> f1178;
    public static float S = 1.0F;
-   private zr gif;
    public static boolean themeMenuOpen = false;
    private String f1156;
    private float f1160;
@@ -180,6 +173,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private float f1150;
    private long f1142;
    private float f1146;
+   private float scrollBarX;
+   private float scrollBarY;
+   private float scrollBarHeight;
+   private float scrollThumbHeight;
+   private boolean scrollBarDragging;
 
    private void m1394(int screenWidth, int screenHeight) {
       if (System.currentTimeMillis() - this.f1174 >= this.f1175) {
@@ -237,26 +235,27 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       animThemeMenu.setDirection(themeMenuOpen ? cp.FORWARDS : cp.BACKWARDS);
       float v11 = animThemeMenu.getOutput();
       float v12 = 16.0F * S;
+      float menuHeight = v12 + 16.0F * S * v11;
       float v13 = mainY + 5.5F * S;
       float v14 = mainX + wMain - 14.0F * S;
       float v15 = 54.0F * S;
       float v16 = 200.0F * S;
       float v17 = v15 + (v16 - v15) * v11;
       float v18 = v14 - v17;
-      vs.ys.glow(v18, v13, v17, v12, Up.getColor(0, 0.18F * globalAnim), 5.0F * S, 8.0F, 1.0F);
+      vs.ys.glow(v18, v13, v17, menuHeight, Up.getColor(0, 0.18F * globalAnim), 5.0F * S, 8.0F, 1.0F);
       if (!this.spatialRender) {
-         vs.ws.blur(v18, v13, v17, v12, globalAnim, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), globalAnim));
+         vs.ws.blur(v18, v13, v17, menuHeight, globalAnim, 5.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.7F), globalAnim));
       }
       vs.ys.rect(
          v18,
          v13,
          v17,
-         v12,
+         menuHeight,
          Up.getColor(20, 18, 28, (int)(230.0F * globalAnim)),
          5.0F * S
       );
-      vs.ys.outline(v18, v13, v17, v12, 0.5F * S, Up.replAlpha(Up.client(), (0.35F + 0.35F * v11) * globalAnim), 5.0F * S);
-      dt.enable(v18 - 1.0F * S, v13 - 1.0F * S, v17 + 2.0F * S, v12 + 2.0F * S, 2.0F);
+      vs.ys.outline(v18, v13, v17, menuHeight, 0.5F * S, Up.replAlpha(Up.client(), (0.35F + 0.35F * v11) * globalAnim), 5.0F * S);
+      dt.enable(v18 - 1.0F * S, v13 - 1.0F * S, v17 + 2.0F * S, menuHeight + 2.0F * S, 2.0F);
       if (v11 > 0.05F) {
          float v19 = v11 * globalAnim;
          float v20 = v18 + 6.0F * S;
@@ -346,6 +345,28 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             3.5F * S
          );
          Hu.sf_bold.drawCentered("✕", v42 + v43 / 2.0F, v13 + 4.0F * S, 5.0F * S, Up.getColor(255, (v44 ? 0.95F : 0.45F) * v19));
+         float layoutY = v13 + v12 + 1.0F * S;
+         float layoutX = v18 + 6.0F * S;
+         float layoutW = v17 - 12.0F * S;
+         float optionGap = 4.0F * S;
+         float optionW = (layoutW - optionGap) / 2.0F;
+         ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
+         String activeLayout = clickGui == null ? "Compact" : clickGui.moduleLayout.getValue();
+         String[] layoutNames = new String[]{"Compact", "Expanded"};
+         for (int i = 0; i < layoutNames.length; i++) {
+            float optionX = layoutX + i * (optionW + optionGap);
+            float optionY = layoutY + 2.0F * S;
+            boolean selected = layoutNames[i].equalsIgnoreCase(activeLayout);
+            boolean hovered = PacketUtil.isHovered((float)mouseX, (float)mouseY, optionX, optionY, optionW, 10.0F * S);
+            vs.ys.rect(optionX, optionY, optionW, 10.0F * S,
+               Up.replAlpha(selectedTheme.getClient(), (selected ? 0.30F : hovered ? 0.16F : 0.07F) * v19), 3.0F * S);
+            if (selected) {
+               vs.ys.outline(optionX, optionY, optionW, 10.0F * S, 0.45F * S,
+                  Up.replAlpha(selectedTheme.getClient(), 0.65F * v19), 3.0F * S);
+            }
+            regular.drawCentered(layoutNames[i], optionX + optionW / 2.0F, optionY + 2.0F * S, 5.2F * S,
+               Up.getColor(255, (selected ? 0.95F : hovered ? 0.75F : 0.5F) * v19));
+         }
       }
 
       if (v11 < 0.95F) {
@@ -390,12 +411,14 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
    private void m1416(Module f, float cx, float cy, float colW, float globalAnim, Yt draw, Yt regular, float clipTop, float clipBottom) {
       float v10 = this.m1414(f, colW, draw);
+      float moduleRowH = (this.isExpandedModuleLayout() ? 34.0F : 22.0F) * S;
+      float contentOffset = this.isExpandedModuleLayout() ? 6.0F * S : 0.0F;
       Animation result = f.getAnimation16();
 
       result.setDirection(f.isEnabled() ? cp.FORWARDS : cp.BACKWARDS);
       float v11 = f.getAnimation16().getOutput();
-      boolean v12 = cy + 22.0F * S >= clipTop - 4.0F * S && cy <= clipBottom + 4.0F * S;
-      boolean v13 = v12 && PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, cx, cy, colW, 22.0F * S);
+      boolean v12 = cy + moduleRowH >= clipTop - 4.0F * S && cy <= clipBottom + 4.0F * S;
+      boolean v13 = v12 && PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, cx, cy, colW, moduleRowH);
       f.getAnimation12().setDirection(v13 ? cp.FORWARDS : cp.BACKWARDS);
       float v14 = f.getAnimation12().getOutput();
       f.animation1.setDirection(f == this.select ? cp.FORWARDS : cp.BACKWARDS);
@@ -429,7 +452,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          draw.draw(
             v24,
             v47 - draw.getWidth(v24, 6.0F * S),
-            cy + 7.0F * S + v23,
+            cy + 7.0F * S + contentOffset + v23,
             6.0F * S,
             Up.getColor(255, (0.35F + 0.4F * v22) * globalAnim)
          );
@@ -438,11 +461,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       v47 -= 12.0F * S;
       float v51 = 22.0F * S;
       float v52 = 11.0F * S;
-      this.m1415(v47 - v51, cy + 5.5F * S, v51, v52, v11, v14, globalAnim);
+      this.m1415(v47 - v51, cy + 5.5F * S + contentOffset, v51, v52, v11, v14, globalAnim);
       v47 -= v51 + 5.0F * S;
       float v25 = 11.0F * S;
       float v26 = v47 - v25;
-      float v27 = cy + 5.5F * S;
+      float v27 = cy + 5.5F * S + contentOffset;
       boolean v28 = v12
          && PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, v26 - 2.0F * S, v27 - 2.0F * S, v25 + 4.0F * S, v25 + 4.0F * S);
       if (v28) {
@@ -468,12 +491,12 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          String v31 = v29 ? "..." : SoundUtil.keyName(f.getKey()).replace("NONE", "n/a");
          float v32 = draw.getWidth(v31, 5.5F * S) + 10.0F * S;
          float v33 = v47 - v32;
-         vs.ys.rect(v33, cy + 6.0F * S, v32, 10.0F * S, Up.getColor(255, (int)(14.0F * globalAnim)), 3.0F * S);
+         vs.ys.rect(v33, cy + 6.0F * S + contentOffset, v32, 10.0F * S, Up.getColor(255, (int)(14.0F * globalAnim)), 3.0F * S);
          if (v29) {
-            vs.ys.outline(v33, cy + 6.0F * S, v32, 10.0F * S, 0.5F * S, Up.replAlpha(Up.client(), globalAnim), 3.0F * S);
+            vs.ys.outline(v33, cy + 6.0F * S + contentOffset, v32, 10.0F * S, 0.5F * S, Up.replAlpha(Up.client(), globalAnim), 3.0F * S);
          }
 
-         regular.drawCentered(v31, v33 + v32 / 2.0F, cy + 7.5F * S, 5.5F * S, Up.getColor(255, 0.6F * globalAnim));
+         regular.drawCentered(v31, v33 + v32 / 2.0F, cy + 7.5F * S + contentOffset, 5.5F * S, Up.getColor(255, 0.6F * globalAnim));
          v30 = v33 - (cx + 8.0F * S) - 4.0F * S;
       }
 
@@ -481,20 +504,20 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          draw.drawFadingText(
             f.getBigName(),
             cx + 8.0F * S,
-            cy + 6.5F * S,
+            cy + 6.5F * S + contentOffset,
             v30,
             Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14))),
             7.0F * S
          );
       } else {
          draw.draw(
-            f.getBigName(), cx + 8.0F * S, cy + 6.5F * S, 7.0F * S, Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14)))
+            f.getBigName(), cx + 8.0F * S, cy + 6.5F * S + contentOffset, 7.0F * S, Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14)))
          );
       }
 
       if (!(v22 <= 0.005F)) {
-         float v53 = cy + 22.0F * S;
-         float v54 = v10 - 22.0F * S;
+         float v53 = cy + moduleRowH;
+         float v54 = v10 - moduleRowH;
          if (v54 > 0.5F * S) {
             dt.enable(cx - 1.0F * S, v53, colW + 2.0F * S, v54 + 1.0F * S, 2.0F);
             float v55 = cx + 8.0F * S;
@@ -604,19 +627,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       return (Boolean)result;
    }
 
-   private void m1434(float x, float y, float w, float globalAnim) {
-      if (!(globalAnim <= 0.01F)) {
-         float v5 = 50.0F * S;
-         float v6 = v5 * 1.4354838F;
-         float v7 = (float)(Math.abs(Math.sin((double)System.currentTimeMillis() * 0.0022)) * -2.5 * (double)S);
-         float result = x + w;
-
-         float v8 = result - v5 - 14.0F * S;
-         float v9 = y - v6 + v7;
-         vs.xs.texture(ANIME_GUI_TEX, v8, v9, v5, v6, Up.replAlpha(Up.getColor(255), globalAnim));
-      }
-   }
-
    private boolean m1393(String name) {
       ClickGui v2 = (ClickGui) Client.get().moduleManager().get(ClickGui.class);
       boolean result;
@@ -628,6 +638,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       }
 
       return result;
+   }
+
+   private boolean isExpandedModuleLayout() {
+      ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
+      return clickGui != null && clickGui.moduleLayout.is("Expanded");
    }
 
    private List<String> m1431(MultiSetting s) {
@@ -749,7 +764,8 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float v14 = 200.0F * S;
          float v15 = v13 + (v14 - v13) * v9;
          float v16 = v12 - v15;
-         if (!PacketUtil.isHovered((float)mouseX, (float)mouseY, v16, v11, v15, v10)) {
+         float menuHeight = v10 + 16.0F * S * v9;
+         if (!PacketUtil.isHovered((float)mouseX, (float)mouseY, v16, v11, v15, menuHeight)) {
             return false;
          } else if (v9 < 0.5F) {
             themeMenuOpen = true;
@@ -803,6 +819,17 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   Tq.category(0, 1);
                   return true;
                } else {
+                  float layoutY = v11 + v10 + 3.0F * S;
+                  float layoutX = v16 + 6.0F * S;
+                  float layoutW = v15 - 12.0F * S;
+                  float optionGap = 4.0F * S;
+                  float optionW = (layoutW - optionGap) / 2.0F;
+                  ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
+                  if (clickGui != null && PacketUtil.isHovered((float)mouseX, (float)mouseY, layoutX, layoutY, layoutW, 10.0F * S)) {
+                     int layoutIndex = mouseX < layoutX + optionW ? 0 : 1;
+                     clickGui.moduleLayout.set(layoutIndex == 0 ? "Compact" : "Expanded");
+                     Tq.category(layoutIndex, 2);
+                  }
                   return true;
                }
             }
@@ -876,6 +903,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    public boolean mouseReleased(Click click) {
+      this.scrollBarDragging = false;
       Ro v2 = NotificationTask.active();
       if (v2 != null) {
          boolean result = v2.mouseReleased(click.button());
@@ -1009,38 +1037,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          temp2[1] = v5;
          this.f1184.put(key, temp2);
          return v5;
-      }
-   }
-
-   private void m1435() {
-      if (this.gif == null) {
-         try {
-            Optional v1 = EventItemUse.getResourceManager().getResource(Identifier.of("client", "textures/gui.gif"));
-            if (v1.isPresent()) {
-               InputStream v2 = ((Resource)v1.get()).getInputStream();
-
-               try {
-                  this.gif = new zr(v2);
-               } catch (Throwable v9) {
-                  if (v2 != null) {
-                     try {
-                        v2.close();
-                        
-                     } catch (Throwable v8) {
-                        v9.addSuppressed(v8);
-                     }
-                  }
-
-                  throw v9;
-               }
-
-               if (v2 != null) {
-                  v2.close();
-               }
-            }
-         } catch (Exception v10) {
-            v10.printStackTrace();
-         }
       }
    }
 
@@ -1202,89 +1198,20 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             context.getMatrices().popMatrix();
          }
       } else {
-         if (!this.spatialRender) {
-            if (this.m1393("Gray background")) {
-               this.f1168.draw(v7);
-            }
-
-            et.capture(1);
-            if (this.m1393("Blur background")) {
-               vs.ws.blur(0.0F, 0.0F, (float)v5, (float)v6, v7, 0.0F, Up.getColor(0, 0));
-            }
-
-            if (this.m1393("Dim the background")) {
-               vs.xs.texture(
-                  Identifier.of("client", "textures/frame/background.png"),
-                  0.0F,
-                  0.0F,
-                  (float)v5,
-                  (float)v6,
-                  Up.multAlpha(Up.client(), v7)
-               );
-            }
-         }
-
          float v9 = this.spatialRender
             ? this.spatialMouseX
             : (float)(EventItemUse.mouse.getScaledX(EventItemUse.getWindow()) / (double)this.f1140);
          float v10 = this.spatialRender
             ? this.spatialMouseY
             : (float)(EventItemUse.mouse.getScaledY(EventItemUse.getWindow()) / (double)this.f1140);
-         if (!this.spatialRender && this.m1393("Shader")) {
-            int v11 = Up.client();
-            this.f1171.draw(v7, Up.replAlpha(Up.multDark(v11, 0.5F), 0.9F * v7), Up.replAlpha(v11, 0.9F * v7), 0.1F, 0.08F, 0.26F);
-         }
-
          if (!this.spatialRender && this.m1393("Dots")) {
             this.f1172.draw((float)v5, (float)v6, v9, v10, v7 * 0.1F, Up.getColor(255), 6.0F, 0.7F, 3.0F, 100.0F);
          }
+         this.f1173.clear();
 
-         if (!this.spatialRender && this.m1393("Scan lines")) {
-            this.m1397(v5, v6, v7);
-         }
-
-         if (!this.spatialRender && this.m1393("Glow")) {
-            int var114 = Up.replAlpha(Up.client(), v7 * 0.5F);
-            vs.xs.texture(
-               Identifier.of("client", "textures/effects/circles_effect.png"),
-               0.0F,
-               30.0F - 30.0F * v7,
-               (float)v5,
-               (float)v6,
-               var114
-            );
-            vs.xs.texture(
-               Identifier.of("client", "textures/effects/top_glow.png"),
-               0.0F,
-               -30.0F + 30.0F * v7,
-               (float)v5,
-               (float)v6,
-               var114
-            );
-            if (!this.exit && v7 > 0.01F && v7 < 0.99F) {
-               float v12 = (v7 > 0.5F ? 1.0F - v7 : v7) * 2.0F;
-               float v13 = (float)v5 / 1.75F * v7;
-               float v14 = (float)v5 / 2.0F;
-               float v15 = (float)v6 / 2.0F;
-               vs.ys.rect(v14 - v13, v15 - v13, v13 * 2.0F, v13 * 2.0F, Up.getColor(255, 0.2F * v12), v13);
-               vs.ys.glow(v14 - v13, v15 - v13, v13 * 2.0F, v13 * 2.0F, Up.replAlpha(Up.client(), 0.15F * v12), v13, 12.0F, 1.0F);
-            }
-         }
-
-         if (!this.spatialRender && this.m1393("Particles")) {
-            this.m1394(v5, v6);
-            this.m1396(v7);
-         } else if (!this.f1173.isEmpty()) {
-            this.f1173.clear();
-         }
-
-         if (!this.spatialRender) {
-            et.capture();
-         }
+         et.capture();
          ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
-         S = this.spatialRender && clickGui != null
-            ? clickGui.spatialSize.getValue()
-            : clickGui == null ? 1.0F : clickGui.size.getValue();
+         S = clickGui == null ? 1.0F : clickGui.size.getValue();
          if (this.f1157 != null && this.f1157.pickerOpen && this.f1160 > 1.0F) {
             float var115 = PacketUtil.clamp(((float)this.lastMouseX - this.f1159) / this.f1160, 0.0F, 1.0F);
             this.f1157.updateHsbBar(this.f1158, var115);
@@ -1295,7 +1222,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float var117 = 392.0F * S;
          float var118 = 8.0F * S;
          float var119 = var116 + var118 + var117;
-         float var120 = 296.0F * S;
+         float var120 = 320.0F * S;
          float v16 = (float)v5 / 2.0F - var119 / 2.0F;
          float v17 = (float)v6 / 2.0F - var120 / 2.0F + (this.exit ? 60.0F * S - 60.0F * S * v7 : -60.0F * S + 60.0F * S * v7);
          if (this.spatialRender) {
@@ -1309,46 +1236,31 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          Yt v23 = Hu.sf_regular;
          Yt v24 = Hu.icon;
          Yt v25 = Hu.gui;
-         if (!this.spatialRender) {
-            et.capture();
-         }
-         if (!this.spatialRender) {
-            vs.ys.glow(v16, v17, var116, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
-         }
-         if (!this.spatialRender) {
-            vs.ws.blur(v16, v17, var116, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
-         }
-         if (!this.spatialRender) {
-            vs.ys.rect(v16, v17, var116, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
-            vs.xs.texture(
-               Identifier.of("client", "textures/frame/rectgui.png"),
-               v16,
-               v17,
-               var116,
-               var120,
-               Up.multAlpha(Up.client(), v7 * 0.5F)
-            );
-            vs.ys.glow(v20, v17, var117, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
-         }
-         if (!this.spatialRender) {
-            vs.ws.blur(v20, v17, var117, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
-         }
-         if (!this.spatialRender) {
-            vs.ys.rect(v20, v17, var117, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
-            vs.xs.texture(
-               Identifier.of("client", "textures/frame/rectgui.png"),
-               v20,
-               v17,
-               var117,
-               var120,
-               Up.multAlpha(Up.client(), v7 * 0.5F)
-            );
-         }
-         if (!this.spatialRender && this.m1393("Glow")) {
-            ss.render(v16, v17, var116, var120, 10.0F * S, S, v7);
-            ss.render(v20, v17, var117, var120, 10.0F * S, S, v7);
-         }
-
+         et.capture();
+         vs.ys.glow(v16, v17, var116, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
+         vs.ws.blur(v16, v17, var116, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
+         vs.ys.rect(v16, v17, var116, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
+         vs.xs.texture(
+            Identifier.of("client", "textures/frame/rectgui.png"),
+            v16,
+            v17,
+            var116,
+            var120,
+            Up.multAlpha(Up.client(), v7 * 0.5F)
+         );
+         vs.ys.rect(v16, v17, var116, var120, Up.getColor(31, 32, 33, (int)(235.0F * v7)), 10.0F * S);
+         vs.ys.glow(v20, v17, var117, var120, Up.getColor(0, 0.15F * v7), 10.0F * S, 15.0F, 1.0F);
+         vs.ws.blur(v20, v17, var117, var120, v7, 10.0F * S, Up.multAlpha(Up.multDark(Up.background(), 0.55F), v7));
+         vs.ys.rect(v20, v17, var117, var120, Up.getColor(0, 0.1F * v7), 10.0F * S);
+         vs.xs.texture(
+            Identifier.of("client", "textures/frame/rectgui.png"),
+            v20,
+            v17,
+            var117,
+            var120,
+            Up.multAlpha(Up.client(), v7 * 0.5F)
+         );
+         vs.ys.rect(v20, v17, var117, var120, Up.getColor(31, 32, 33, (int)(235.0F * v7)), 10.0F * S);
          float v26 = 30.0F * S;
          float v27 = v17 + var120 - 6.0F * S - v26;
          float v28 = v16 + 6.0F * S;
@@ -1358,7 +1270,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float v32 = 20.0F * S;
          animThemeMenu.setDirection(themeMenuOpen ? cp.FORWARDS : cp.BACKWARDS);
          float v33 = animThemeMenu.getOutput();
-         float v34 = 68.0F * S;
+         float v34 = var116 - v30 * 2.0F;
          float v35 = v16 + v30;
          boolean v36 = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, v35 - 2.0F * S, v31 - 2.0F * S, v34 + 4.0F * S, v32 + 4.0F * S);
          int v37 = !v36 && !(v33 > 0.05F)
@@ -1370,7 +1282,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          }
 
          vs.xs.texture(CLUTCH_LOGO, v35 + 4.0F * S, v31 + 2.5F * S, 15.0F * S, 15.0F * S, Up.replAlpha(Up.client(), v7));
-         this.m1409(v22, "Clutch", v35 + 23.0F * S, v31 + 5.5F * S, 7.5F * S, v7);
+         this.m1409(v22, "Clutch Client v7", v35 + 23.0F * S, v31 + 5.5F * S, 7.5F * S, v7);
          v22.draw(
             v33 > 0.5F ? "^" : "v",
             v35 + v34 - 9.0F * S,
@@ -1378,12 +1290,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             5.0F * S,
             Up.getColor(255, (0.35F + 0.45F * v33) * v7)
          );
-         String v38 = "1.21.11";
-         float v39 = v22.getWidth(v38, 6.5F * S) + 14.0F * S;
-         float v40 = v16 + var116 - v30 - v39;
-         vs.ys.rect(v40, v31, v39, v32, Up.getColor(255, (int)(18.0F * v7)), 6.0F * S);
-         v22.draw(v38, v40 + 7.0F * S, v31 + 6.0F * S, 6.5F * S, Up.getColor(255, 0.65F * v7));
-         float v41 = v31 + v32 + 10.0F * S;
+         float searchX = v16 + v30;
+         float searchY = v31 + v32 + 5.0F * S;
+         float searchW = var116 - v30 * 2.0F;
+         float searchH = 20.0F * S;
+         float v41 = searchY + searchH + 8.0F * S;
          v41 = this.m1410(
             "MAIN",
             new Category[]{Category.COMBAT, Category.MOVEMENT, Category.PLAYER, Category.RENDER, Category.OTHER},
@@ -1402,12 +1313,12 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             v7,
             v22
          );
-         float v42 = var116 - v30 * 2.0F;
+         float v42 = searchW;
          float v43 = 30.0F * S;
          float v44 = v17 + var120 - v30 - v43;
-         float v45 = 20.0F * S;
-         float v46 = v44 - 6.0F * S - v45;
-         float v47 = v16 + v30;
+         float v45 = searchH;
+         float v46 = searchY;
+         float v47 = searchX;
          boolean v49 = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, v47, v46, v42, v45);
          animation3.setDirection(!v49 && !searchActive ? cp.BACKWARDS : cp.FORWARDS);
          this.f1164.setDirection(searchActive ? cp.FORWARDS : cp.BACKWARDS);
@@ -1450,24 +1361,64 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          );
          vs.ys.rect(v59, v46 + 6.5F * S, 0.6F * S, 6.5F * S, Up.replAlpha(Up.client(), v7 * v58), 0.3F * S);
          vs.ys.rect(v47 + v42 - 12.0F * S, v46 + v45 / 2.0F - 3.0F * S, 6.0F * S, 6.0F * S, Up.replAlpha(Up.client(), 0.85F * v7), 6.0F * S);
-         String v60 = System.getProperty("user.name");
-         if (v60 == null || v60.isEmpty()) {
+         DiscordManager v60Manager = Client.get() == null ? null : Client.get().getDiscordManager();
+         Identifier v60Avatar = null;
+         String v60AvatarUrl = null;
+         String v60 = null;
+         if (v60Manager != null) {
+            DiscordManager.wm v60Info = v60Manager.getInfo();
+            if (v60Info != null && v60Info.userName() != null
+                 && !v60Info.userName().trim().isEmpty() && !"Unknown".equalsIgnoreCase(v60Info.userName())) {
+               v60 = v60Info.userName();
+            }
+            if (v60Info != null && v60Info.avatarUrl() != null && !v60Info.avatarUrl().isEmpty()) {
+               v60AvatarUrl = v60Info.avatarUrl();
+            }
+         }
+
+         if (v60AvatarUrl != null) {
+            // Prefer the URL-loader texture once it is ready. The Discord
+            // manager may expose its identifier before the render-thread
+            // registration task has completed.
+            Identifier v60UrlAvatar = vs.xs.urlIdentifier(v60AvatarUrl);
+            if (v60UrlAvatar != null) {
+               v60Avatar = v60UrlAvatar;
+            } else if (v60Manager != null) {
+               v60Avatar = v60Manager.getAvatarId();
+            }
+         }
+
+         String v60AvatarState = v60AvatarUrl == null
+            ? "no-discord-url"
+            : (v60Avatar == null ? "waiting-for-texture" : v60Avatar.toString());
+         if (!v60AvatarState.equals(this.avatarLogState)) {
+            this.avatarLogState = v60AvatarState;
+            System.out.println("[Clutch GUI] Avatar render state: " + v60AvatarState);
+         }
+
+         if (v60 == null) {
             try {
                v60 = EventItemUse.getSession().getUsername();
             } catch (Exception var111) {
-               v60 = "Player";
+               v60 = null;
             }
          }
 
          if (v60 == null || v60.isEmpty()) {
             v60 = "Player";
          }
-
+         float footerX = v16 + v30;
+         vs.ys.rect(footerX, v44, v42, v43, Up.getColor(0, 0.16F * v7), 6.0F * S);
+         vs.ys.outline(footerX, v44, v42, v43, 0.5F * S, Up.replAlpha(Up.client(), 0.32F * v7), 6.0F * S);
          float v61 = 18.0F * S;
-         float v62 = v16 + v30 + 4.0F * S;
-         float v63 = v44 + v43 / 2.0F - v61 / 2.0F;
+         float v62 = footerX + 4.0F * S;
+         float v63 = v44 + v43 / 2.0F - v61 / 2.0F - 1.5F * S;
          vr.glow(v62 - 1.0F * S, v63 - 1.0F * S, v61 + 2.0F * S, v61 + 2.0F * S, Up.replAlpha(Up.client(), 0.18F * v7), v61 / 2.0F, 8.0F, 0.75F);
-         vs.xs.texture(AVATAR_TEX, v62, v63, v61, v61, 1.0F, v61 / 2.0F, Up.replAlpha(Up.getColor(255), v7));
+         if (v60Avatar != null) {
+            vs.xs.texture(v60Avatar, v62, v63, v61, v61, 1.0F, v61 / 2.0F, Up.replAlpha(Up.getColor(255), v7));
+         } else {
+            vs.ys.rect(v62, v63, v61, v61, Up.getColor(45, 0.65F * v7), v61 / 2.0F);
+         }
          vr.outline(v62, v63, v61, v61, 1.0F * S, Up.replAlpha(Up.client(), 0.75F * v7), v61 / 2.0F);
          float v64 = v62 + v61 + 6.0F * S;
          float v65 = v42 - v61 - 44.0F * S;
@@ -1481,38 +1432,32 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             v67 = v67 + "...";
          }
 
-         float v68 = v44 + v43 / 2.0F - 3.5F * S;
+         float v68 = v44 + 4.5F * S;
          v22.draw(v67, v64, v68, 7.0F * S, Up.getColor(255, 0.88F * v7));
-         String v69 = "BETA";
-         float v70 = v22.getWidth(v69, 5.0F * S) + 8.0F * S;
-         float v71 = v64 + Math.min(v22.getWidth(v67, 7.0F * S), v65) + 4.0F * S;
-         vs.ys.rect(v71, v68 + 0.5F * S, v70, 9.0F * S, Up.replAlpha(Up.client(), 0.35F * v7), 3.0F * S);
-         v22.draw(v69, v71 + 4.0F * S, v68 + 2.0F * S, 5.0F * S, Up.getColor(255, 0.9F * v7));
+         v22.draw("Lifetime", v64, v68 + 9.0F * S, 5.0F * S, Up.getColor(125, 0.72F * v7));
          float v72 = v17 + 10.0F * S;
-         float v73 = v20 + 14.0F * S;
-         float v74 = this.m1407(v22, "Clutch", v73, v72, 7.0F * S, Up.getColor(255, 0.45F * v7));
-         v74 = this.m1408(v22, v74, v72, 7.0F * S, v7);
-         v74 = this.m1407(v22, "Categories", v74, v72, 7.0F * S, Up.getColor(255, 0.45F * v7));
-         v74 = this.m1408(v22, v74, v72, 7.0F * S, v7);
-         String v75 = this.m1425() ? "Search" : (this.activeConfig != null ? this.activeConfig : this.m1406(this.active));
-         if (!this.m1425() && this.activeConfig == null) {
-            try {
-               String v76 = this.active.getIcon();
-               Hu.nightix_2.draw(v76, v74, v72 + 1.0F * S, 7.0F * S, Up.replAlpha(Up.client(), v7));
-               v74 += Hu.nightix_2.getWidth(v76, 7.0F * S) + 5.0F * S;
-            } catch (Exception var110) {
-            }
+         String greetingName = v60;
+         if (greetingName == null || greetingName.isBlank()) {
+            greetingName = "Player";
          }
-
-         v22.draw(v75, v74, v72, 7.0F * S, Up.getColor(255, 0.9F * v7));
-         if (this.m1425()) {
-            int var127 = this.m1427();
-            String var107 = var127 == 1 ? " result" : " results";
-            String v77 = var127 + var107;
-            v22.draw(v77, v20 + var117 - 14.0F * S - v22.getWidth(v77, 6.5F * S), v72, 6.5F * S, Up.replAlpha(Up.client(), v7));
-         } else {
-            this.m1438(v20, v17, var117, v7, this.lastMouseX, this.lastMouseY, v22, v23);
-         }
+         String greetingPrefix = "Hello, ";
+         v22.draw(greetingPrefix, v20 + 14.0F * S, v72, 7.0F * S, Up.getColor(255, 0.48F * v7));
+         v22.draw(
+            greetingName,
+            v20 + 14.0F * S + v22.getWidth(greetingPrefix, 7.0F * S),
+            v72,
+            7.0F * S,
+            Up.replAlpha(selectedTheme.getClient(), 0.95F * v7)
+         );
+         String currentTime = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+         v22.draw(
+            currentTime,
+            v20 + var117 - 104.0F * S,
+            v72,
+            7.0F * S,
+            Up.replAlpha(Up.client(), 0.95F * v7)
+         );
+         this.m1438(v20, v17, var117, v7, this.lastMouseX, this.lastMouseY, v22, v23);
 
          float var128 = v17 + 26.0F * S;
          vs.ys.rect(v20 + 14.0F * S, var128, var117 - 28.0F * S, 0.5F * S, Up.getColor(255, (int)(16.0F * v7)), 0.25F * S);
@@ -1615,6 +1560,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          }
 
          dt.disable();
+         this.renderModuleScrollBar(var129, v78, v79, v80, v7);
          if (this.f1179 != null && !this.f1179.isEmpty() && v7 > 0.05F) {
             float var140 = 6.0F * S;
             float var143 = 190.0F * S;
@@ -1642,7 +1588,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             );
          }
 
-         this.m1434(v20, v17, var117, v7);
          this.m1433(v16, v17, var119, var120, v7);
          if (!this.spatialRender) {
             us.endOverlay();
@@ -1657,6 +1602,15 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
    public boolean keyPressed(KeyInput input) {
       int v2 = input.key();
+      if (isMovementKey(input)
+         && !this.isSpatialInputCapturing()) {
+         SpatialGui.open();
+         if (SpatialGui.isActive()) {
+            EventItemUse.setScreen(null);
+            keepMovementKeyPressed(input);
+            return true;
+         }
+      }
       Ro v3 = NotificationTask.active();
       if (v3 != null) {
          if (v2 == 256) {
@@ -1733,9 +1687,24 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       }
    }
 
+   private static boolean isMovementKey(KeyInput input) {
+      return EventItemUse.options.forwardKey.matchesKey(input)
+         || EventItemUse.options.backKey.matchesKey(input)
+         || EventItemUse.options.leftKey.matchesKey(input)
+         || EventItemUse.options.rightKey.matchesKey(input);
+   }
+
+   private static void keepMovementKeyPressed(KeyInput input) {
+      if (EventItemUse.options.forwardKey.matchesKey(input)) EventItemUse.options.forwardKey.setPressed(true);
+      if (EventItemUse.options.backKey.matchesKey(input)) EventItemUse.options.backKey.setPressed(true);
+      if (EventItemUse.options.leftKey.matchesKey(input)) EventItemUse.options.leftKey.setPressed(true);
+      if (EventItemUse.options.rightKey.matchesKey(input)) EventItemUse.options.rightKey.setPressed(true);
+   }
+
+
    private float m1414(Module f, float colW, Yt draw) {
       float v4 = colW - 16.0F * S;
-      float v5 = 22.0F * S;
+      float v5 = (this.isExpandedModuleLayout() ? 34.0F : 22.0F) * S;
       float v6 = this.m1404(f);
       if (v6 > 0.001F) {
 
@@ -2252,15 +2221,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private boolean m1402(Module f) {
-
-      if (this.m1401(f)) {
-
-         if (f == this.select || f.isEnabled() && !this.f1180.contains(f)) {
-            return true;
-         }
-      }
-
-      return false;
+      return this.m1401(f) && f == this.select;
    }
 
    private float m1407(Yt draw, String text, float cx, float cy, float size, int color) {
@@ -2315,7 +2276,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          float v9 = 392.0F * S;
          float v10 = 8.0F * S;
          float v11 = v8 + v10 + v9;
-         float v12 = 296.0F * S;
+         float v12 = 320.0F * S;
          float v13 = (float)v6 / 2.0F - v11 / 2.0F;
          float v14 = (float)v7 / 2.0F - v12 / 2.0F;
          float v15 = v13;
@@ -2327,7 +2288,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          } else {
             float v21 = v14 + v19;
             float v22 = 20.0F * S;
-            float v23 = 68.0F * S;
+            float v23 = v8 - v19 * 2.0F;
             float v24 = v13 + v19;
             boolean v25 = PacketUtil.isHovered(v3, v4, v24 - 2.0F * S, v21 - 2.0F * S, v23 + 4.0F * S, v22 + 4.0F * S);
             if (v25 && click.button() == 0) {
@@ -2339,7 +2300,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   themeMenuOpen = false;
                }
 
-               float v26 = v14 + v19 + 20.0F * S + 10.0F * S;
+               float searchX = v15 + v19;
+               float searchY = v21 + v22 + 5.0F * S;
+               float searchW = v8 - v19 * 2.0F;
+               float searchH = 20.0F * S;
+               float v26 = searchY + searchH + 8.0F * S;
                Category[][] v27 = new Category[][]{{Category.COMBAT, Category.MOVEMENT, Category.PLAYER, Category.RENDER, Category.OTHER}};
                int v28 = 0;
 
@@ -2347,7 +2312,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   v26 += 11.0F * S;
 
                   for (Category v36 : v32) {
-                     float v37 = 19.0F * S;
+                     float v37 = 22.0F * S;
                      if (click.button() == 0
                         && PacketUtil.isHovered(v3, v4, v15 + v19, v26, v8 - v19 * 2.0F, v37)
                         && (this.active != v36 || this.m1425())) {
@@ -2374,7 +2339,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   String[] tabs = new String[]{"Optimization", "Settings", "Configs"};
                   v26 += 11.0F * S;
                   for (int ti = 0; ti < tabs.length; ti++) {
-                     float trowH = 19.0F * S;
+                     float trowH = 22.0F * S;
                      if (click.button() == 0
                         && PacketUtil.isHovered(v3, v4, v15 + v19, v26, v8 - v19 * 2.0F, trowH)) {
                         this.activeConfig = tabs[ti];
@@ -2385,12 +2350,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   }
                   v26 += 7.0F * S;
                }
-               float v58 = v8 - v19 * 2.0F;
-               float v59 = 30.0F * S;
-               float v60 = v14 + v12 - v19 - v59;
-               float v61 = 20.0F * S;
-               float v62 = v60 - 6.0F * S - v61;
-               if (PacketUtil.isHovered(v3, v4, v15 + v19, v62, v58, v61)) {
+               if (PacketUtil.isHovered(v3, v4, searchX, searchY, searchW, searchH)) {
                   if (click.button() == 1) {
                      this.m1430();
                      searchActive = false;
@@ -2419,6 +2379,13 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                   float v40 = (v66 - v39) / 2.0F;
                   float v41 = v64 + v40 + v39;
                   float v42 = 8.0F * S;
+                  if (click.button() == 0 && this.scrollBarHeight > 0.0F
+                     && PacketUtil.isHovered(v3, v4, this.scrollBarX - 3.0F * S, this.scrollBarY,
+                        6.0F * S, this.scrollBarHeight)) {
+                     this.scrollBarDragging = true;
+                     this.setScrollFromBar(v4);
+                     return true;
+                  }
 if (!this.m1425() && this.activeConfig != null) {
                       if ("Optimization".equals(this.activeConfig)) {
                          float oy = v65 + 4.0F * S;
@@ -2518,6 +2485,7 @@ if (!this.m1425() && this.activeConfig != null) {
                   }
 
                   int v67 = (v43.size() + 1) / 2;
+                  float moduleRowH = (this.isExpandedModuleLayout() ? 34.0F : 22.0F) * S;
                   boolean v68 = PacketUtil.isHovered(v3, v4, v64, v65, v66, v38);
                   if (v68) {
                      for (int v46 = 0; v46 < 2; v46++) {
@@ -2529,7 +2497,7 @@ if (!this.m1425() && this.activeConfig != null) {
 
                         for (Module v51 : v48) {
                            float v52 = this.m1414(v51, v40, v20);
-                           if (PacketUtil.isHovered(v3, v4, v47, v49, v40, 22.0F * S)) {
+                           if (PacketUtil.isHovered(v3, v4, v47, v49, v40, moduleRowH)) {
                               float v53 = v47 + v40 - 8.0F * S;
                               if (v3 >= v47 + v40 - 16.0F * S && (click.button() == 0 || click.button() == 1)) {
                                  if (!this.m1401(v51)) {
@@ -2537,18 +2505,9 @@ if (!this.m1425() && this.activeConfig != null) {
                                     return true;
                                  }
 
-                                 if (this.m1402(v51)) {
-                                    if (v51 == this.select) {
-                                       this.select = null;
-                                    }
-
-                                    this.f1180.add(v51);
-                                    Tq.expand(false);
-                                 } else {
-                                    this.f1180.remove(v51);
-                                    this.select = v51;
-                                    Tq.expand(true);
-                                 }
+                                 boolean expanding = v51 != this.select;
+                                 this.select = expanding ? v51 : null;
+                                 Tq.expand(expanding);
 
                                  return true;
                               }
@@ -2559,7 +2518,7 @@ if (!this.m1425() && this.activeConfig != null) {
                               if (v51.getKey() > 0 || this.f1154 == v51) {
                                  String v54 = this.f1154 == v51 ? "..." : SoundUtil.keyName(v51.getKey()).replace("NONE", "n/a");
                                  float v55 = v20.getWidth(v54, 5.5F * S) + 10.0F * S;
-                                 if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v53 - v55, v49, v55 + 4.0F * S, 20.0F * S)) {
+                                 if (click.button() == 0 && PacketUtil.isHovered(v3, v4, v53 - v55, v49, v55 + 4.0F * S, moduleRowH)) {
                                     this.f1154 = v51;
                                     Tq.bindStart();
                                     return true;
@@ -2579,13 +2538,7 @@ if (!this.m1425() && this.activeConfig != null) {
                                        v51.getName(), v51.isEnabled());
                                  }
                                  if (v51.isEnabled()) {
-                                    if (this.m1401(v51)) {
-                                       this.f1180.remove(v51);
-                                       this.select = v51;
-                                       Tq.expand(true);
-                                    } else {
-                                       Tq.toggle(true);
-                                    }
+                                    Tq.toggle(true);
                                  } else {
                                     Tq.toggle(false);
                                  }
@@ -2599,18 +2552,9 @@ if (!this.m1425() && this.activeConfig != null) {
                                     return true;
                                  }
 
-                                 if (this.m1402(v51)) {
-                                    if (v51 == this.select) {
-                                       this.select = null;
-                                    }
-
-                                    this.f1180.add(v51);
-                                    Tq.expand(false);
-                                 } else {
-                                    this.f1180.remove(v51);
-                                    this.select = v51;
-                                    Tq.expand(true);
-                                 }
+                                 boolean expanding = v51 != this.select;
+                                 this.select = expanding ? v51 : null;
+                                 Tq.expand(expanding);
 
                                  return true;
                               }
@@ -2626,9 +2570,9 @@ if (!this.m1425() && this.activeConfig != null) {
                                  }
                               }
 
-                              if (PacketUtil.isHovered(v3, v4, v47, v49 + 22.0F * S, v40, v52 - 22.0F * S)) {
+                              if (PacketUtil.isHovered(v3, v4, v47, v49 + moduleRowH, v40, v52 - moduleRowH)) {
                                  float v75 = (1.0F - v74) * 7.0F * S;
-                                 if (this.m1418(v51, v47 + 8.0F * S, v49 + 24.0F * S - v75, v40 - 16.0F * S, v3, v4, click.button(), v20)
+                                 if (this.m1418(v51, v47 + 8.0F * S, v49 + moduleRowH + 2.0F * S - v75, v40 - 16.0F * S, v3, v4, click.button(), v20)
                                     )
                                   {
                                     return true;
@@ -2693,7 +2637,6 @@ if (!this.m1425() && this.activeConfig != null) {
       this.f1177 = new HashMap<>();
       this.f1178 = new HashMap<>();
       this.f1179 = null;
-      this.f1180 = Collections.newSetFromMap(new IdentityHashMap<>());
       this.f1181 = new IdentityHashMap<>();
       this.f1182 = new IdentityHashMap<>();
       this.f1183 = new IdentityHashMap<>();
@@ -2741,6 +2684,11 @@ if (!this.m1425() && this.activeConfig != null) {
    }
 
    public boolean mouseDragged(Click click, double deltaX, double deltaY) {
+      if (this.scrollBarDragging) {
+         double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
+         this.setScrollFromBar((float)(click.y() / inputScale));
+         return true;
+      }
       Ro v6 = NotificationTask.active();
       if (v6 != null) {
          double inputScale = this.spatialInput ? 1.0D : (double)this.f1140;
@@ -2751,6 +2699,42 @@ if (!this.m1425() && this.activeConfig != null) {
       } else {
          return super.mouseDragged(click, deltaX, deltaY);
       }
+   }
+
+   private void renderModuleScrollBar(float x, float y, float width, float height, float globalAnim) {
+      this.scrollBarHeight = 0.0F;
+      this.scrollThumbHeight = 0.0F;
+      if (height <= 0.0F || this.f1148 <= 0.0F) {
+         this.scrollBarDragging = false;
+         return;
+      }
+
+      float inset = 4.0F * S;
+      this.scrollBarX = x + width + 8.0F * S - 1.5F;
+      this.scrollBarY = y + inset;
+      this.scrollBarHeight = Math.max(0.0F, height - inset * 2.0F);
+      this.scrollThumbHeight = Math.min(height, Math.max(14.0F * S,
+         height * height / (height + this.f1148)));
+      float thumbRange = height - this.scrollThumbHeight;
+      float scrollProgress = MathHelper.clamp(this.f1147 / this.f1148, 0.0F, 1.0F);
+      float thumbY = y + thumbRange * scrollProgress;
+      vs.ys.rect(this.scrollBarX, y, 3.0F * S, height,
+         Up.getColor(255, 0.24F * globalAnim), 1.5F * S);
+      vs.ys.rect(this.scrollBarX - 0.75F * S, thumbY, 4.5F * S, this.scrollThumbHeight,
+         Up.replAlpha(Up.client(), 0.9F * globalAnim), 2.25F * S);
+   }
+
+   private void setScrollFromBar(float mouseY) {
+      float thumbRange = this.scrollBarHeight - this.scrollThumbHeight;
+      if (thumbRange <= 0.0F || this.f1148 <= 0.0F) {
+         this.f1146 = 0.0F;
+         this.f1147 = 0.0F;
+         return;
+      }
+      float progress = MathHelper.clamp(
+         (mouseY - this.scrollBarY - this.scrollThumbHeight * 0.5F) / thumbRange, 0.0F, 1.0F);
+      this.f1146 = this.f1148 * progress;
+      this.f1147 = this.f1146;
    }
 
    public boolean mouseScrolled(double mouseXRaw, double mouseYRaw, double horizontalAmount, double verticalAmount) {
@@ -2772,7 +2756,7 @@ if (!this.m1425() && this.activeConfig != null) {
          float v15 = 392.0F * S;
          float v16 = 8.0F * S;
          float v17 = v14 + v16 + v15;
-         float v18 = 296.0F * S;
+         float v18 = 320.0F * S;
          float v19 = (float)v12 / 2.0F - v17 / 2.0F;
          float v20 = (float)v13 / 2.0F - v18 / 2.0F;
          float v21 = v19 + v14 + v16;
@@ -2989,7 +2973,7 @@ if (!this.m1425() && this.activeConfig != null) {
          boolean v14 = this.active == v32 && this.activeConfig == null;
          v32.alphaS.setDirection(v14 ? cp.FORWARDS : cp.BACKWARDS);
          float v15 = v32.alphaS.getOutput();
-         float v16 = 19.0F * S;
+         float v16 = 22.0F * S;
          boolean v17 = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, gy, gw, v16);
          v32.alphaS2.setDirection(v17 ? cp.FORWARDS : cp.BACKWARDS);
          float v18 = v32.alphaS2.getOutput();
@@ -3022,15 +3006,15 @@ if (!this.m1425() && this.activeConfig != null) {
             vs.ys.rect(dix + ds * 0.40F, diy + ds * 0.62F, dd, dd, Up.replAlpha(0xFFFFFF, dalpha), dd * 0.5F);
          } else {
             try {
-               Hu.nightix_2.draw(v32.getIcon(), gx + 8.0F * S, gy + 6.5F * S, 7.0F * S, Up.getColor(255, globalAnim * v20));
+               Hu.nightix_2.draw(v32.getIcon(), gx + 8.0F * S, gy + 6.5F * S, 8.5F * S, Up.getColor(255, globalAnim * v20));
             } catch (Exception v27) {
             }
          }
 
          String temp1 = labels[v31];
          temp2 = gx + 22.0F * S;
-         float v36 = gy + 5.5F * S;
-         float temp4 = 7.0F * S;
+         float v36 = gy + 6.5F * S;
+         float temp4 = 8.0F * S;
 
          draw.draw(temp1, temp2, v36, temp4, Up.getColor(255, globalAnim * (v14 ? 0.92F : 0.45F + 0.3F * v18)));
          gy += v16 + 1.0F * S;
@@ -3049,7 +3033,7 @@ if (!this.m1425() && this.activeConfig != null) {
       gy += 11.0F * S;
 
       for (int i = 0; i < tabs.length; i++) {
-         float rowH = 19.0F * S;
+         float rowH = 22.0F * S;
          boolean hovered = PacketUtil.isHovered((float) this.lastMouseX, (float) this.lastMouseY, gx, gy, gw, rowH);
          boolean selected = tabs[i].equals(this.activeConfig);
          if (hovered || selected) {
@@ -3058,14 +3042,14 @@ if (!this.m1425() && this.activeConfig != null) {
          if (selected) {
             vs.ys.rect(gx, gy + 4.0F * S, 2.0F * S, rowH - 8.0F * S, Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
          }
-         float bx = gx + 8.0F * S, by = gy + 6.5F * S, bs = 7.0F * S;
+         float bx = gx + 8.0F * S, by = gy + 6.5F * S, bs = 8.5F * S;
          int bc = Up.getColor(255, globalAnim * (selected ? 0.95F : hovered ? 0.7F : 0.45F));
          if (i == 0) {
-            vs.ys.rect(bx + bs * 0.30F, by, bs * 0.42F, bs * 0.26F, bc, 0.0F);
-            vs.ys.rect(bx + bs * 0.30F, by + bs * 0.22F, bs * 0.28F, bs * 0.22F, bc, 0.0F);
-            vs.ys.rect(bx + bs * 0.22F, by + bs * 0.40F, bs * 0.40F, bs * 0.18F, bc, 0.0F);
-            vs.ys.rect(bx + bs * 0.24F, by + bs * 0.54F, bs * 0.24F, bs * 0.24F, bc, 0.0F);
-            vs.ys.rect(bx + bs * 0.24F, by + bs * 0.74F, bs * 0.18F, bs * 0.26F, bc, 0.0F);
+            // Keep this icon raster-only; font fallbacks can omit the bolt glyph.
+            vs.ys.rect(bx + bs * 0.38F, by, bs * 0.30F, bs * 0.28F, bc, 0.8F * S);
+            vs.ys.rect(bx + bs * 0.28F, by + bs * 0.24F, bs * 0.38F, bs * 0.30F, bc, 0.8F * S);
+            vs.ys.rect(bx + bs * 0.18F, by + bs * 0.50F, bs * 0.30F, bs * 0.30F, bc, 0.8F * S);
+            vs.ys.rect(bx + bs * 0.12F, by + bs * 0.76F, bs * 0.22F, bs * 0.20F, bc, 0.8F * S);
          } else if (i == 1) {
             Hu.nightix_2.draw("I", bx, by, bs, bc);
          } else {
@@ -3216,7 +3200,16 @@ if (!this.m1425() && this.activeConfig != null) {
          float iy = y + ch / 2.0F;
          float isz = 18.0F * S;
          int ic = Up.getColor(255, globalAnim * (ss ? 0.95F : 0.55F));
-         Hu.nightix_2.draw(q == 0 ? "F" : q == 1 ? "V" : "D", ix, iy - isz / 2.0F, isz, ic);
+         if (q == 0) {
+            float boltY = iy - isz / 2.0F;
+            vs.ys.rect(ix + isz * 0.48F, boltY, isz * 0.38F, isz * 0.20F, ic, 0.8F * S);
+            vs.ys.rect(ix + isz * 0.36F, boltY + isz * 0.18F, isz * 0.48F, isz * 0.20F, ic, 0.8F * S);
+            vs.ys.rect(ix + isz * 0.22F, boltY + isz * 0.36F, isz * 0.48F, isz * 0.20F, ic, 0.8F * S);
+            vs.ys.rect(ix + isz * 0.12F, boltY + isz * 0.54F, isz * 0.48F, isz * 0.20F, ic, 0.8F * S);
+            vs.ys.rect(ix + isz * 0.10F, boltY + isz * 0.72F, isz * 0.34F, isz * 0.20F, ic, 0.8F * S);
+         } else {
+            Hu.nightix_2.draw(q == 1 ? "V" : "D", ix, iy - isz / 2.0F, isz, ic);
+         }
          draw.draw(names[q], gx + 42.0F * S, y + 12.0F * S, 7.5F * S, Up.getColor(255, globalAnim * (ss ? 0.95F : 0.7F)));
          draw.draw(descs[q], gx + 42.0F * S, y + 30.0F * S, 5.5F * S, Up.getColor(255, globalAnim * 0.45F));
          String st = ss ? "ACTIVE" : "USE";

@@ -280,7 +280,7 @@ public class Potions implements IMinecraft {
          data.active = false;
          
       });
-      S = InterFace.getInstance().sizeHud.getValue();
+      S = InterFace.getInstance().getElementScale(dragSetting);
 
       for (StatusEffectInstance v6 : v4) {
          if (v6.getDuration() > 10) {

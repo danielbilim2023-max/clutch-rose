@@ -20,11 +20,11 @@ import dev.clutch.utils.discord.Sm;
 import dev.clutch.utils.discord.Xm;
 @Environment(EnvType.CLIENT)
 public class DiscordManager implements IMinecraft {
-   private Identifier f1003;
+   private volatile Identifier f1003;
    private long startTimestamp;
    private boolean f1002;
    private DiscordManager.vm f999;
-   private DiscordManager.wm info;
+   private volatile DiscordManager.wm info;
    private boolean f1001 = false;
    private Sm f1000;
 
@@ -75,10 +75,14 @@ public class DiscordManager implements IMinecraft {
          String result = this.info.avatarUrl();
 
          if (!result.isEmpty()) {
-            NativeImageBackedTexture v1 = Rq.getHeadFromURL(this.info.avatarUrl());
+            System.out.println("[Clutch Discord] Loading avatar URL: " + result);
+            NativeImageBackedTexture v1 = Rq.getHeadFromURL(result);
             if (v1 != null) {
 
                this.f1003 = Rq.registerDynamicTexture("avatar-", v1);
+               System.out.println("[Clutch Discord] Avatar texture registered: " + this.f1003);
+            } else {
+               System.err.println("[Clutch Discord] Avatar image decoded as null");
             }
          }
       }
@@ -232,10 +236,23 @@ public class DiscordManager implements IMinecraft {
                   var10000x.println(var10001x);
                   String v5x = user.avatar;
                   String v6 = user.userId;
+                  System.out.println("[Clutch Discord] Avatar hash: " + (v5x == null || v5x.isBlank() ? "<default>" : v5x));
+                  String v7x;
+                  if (v5x == null || v5x.isBlank()) {
+                     int v8x = 0;
+                     try {
+                        v8x = Math.floorMod(Integer.parseInt(v3x), 5);
+                     } catch (NumberFormatException ignored) {
+                     }
+                     v7x = "https://cdn.discordapp.com/embed/avatars/" + v8x + ".png";
+                  } else {
+                     v7x = "https://cdn.discordapp.com/avatars/" + v6 + "/" + v5x + ".png";
+                  }
+                  System.out.println("[Clutch Discord] Resolved avatar URL: " + v7x);
                   this.setInfo(
                      new DiscordManager.wm(
                         user.username,
-                        "https://cdn.discordapp.com/avatars/" + v6 + "/" + v5x + ".png",
+                        v7x,
                         user.userId
                      )
                   );
@@ -303,6 +320,7 @@ public class DiscordManager implements IMinecraft {
                try {
                   DiscordManager.this.load();
                } catch (Exception v5) {
+                  System.err.println("[Clutch Discord] Avatar load failed: " + v5);
                }
             }
          } catch (InterruptedException v6) {

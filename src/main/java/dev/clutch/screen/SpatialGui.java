@@ -57,15 +57,11 @@ import org.lwjgl.system.MemoryStack;
 public final class SpatialGui {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/SpatialGui");
    private static final MinecraftClient MC = MinecraftClient.getInstance();
-   private static final double ANCHOR_DISTANCE = 2.5D;
+   private static final double ANCHOR_DISTANCE = 1.0D;
    private static final double PANEL_CENTER_HEIGHT = 1.40D;
    private static final double GROUND_CLEARANCE = 0.05D;
    private static final float PANEL_WORLD_WIDTH = 5.0F;
    private static final float PANEL_THICKNESS = 0.07F;
-   private static final int SPATIAL_TEXTURE_WIDTH = 2048;
-   private static final int SPATIAL_TEXTURE_HEIGHT = 1152;
-   private static final float SPATIAL_LOGICAL_WIDTH = SPATIAL_TEXTURE_WIDTH / 2.0F;
-   private static final float SPATIAL_LOGICAL_HEIGHT = SPATIAL_TEXTURE_HEIGHT / 2.0F;
    private static final float BASE_WIDTH = 532.0F;
    private static final float BASE_HEIGHT = 296.0F;
    private static final Vector4f COLOR_MODULATOR = new Vector4f(1.0F, 1.0F, 1.0F, 1.0F);
@@ -126,11 +122,14 @@ public final class SpatialGui {
    private static Vec3d anchor;
    private static Vec3d facing;
    private static float facingYaw;
+   private static float facingPitch;
+   private static float worldUnitsPerGuiPixel;
    private static int draggingButton = -1;
    private static Pointer lastPointer;
    private static long renderFrames;
    private static long worldFrames;
    private static boolean ignoreOpeningToggle;
+   private static boolean initialAlignmentPending;
    private static SimpleFramebuffer panelFramebuffer;
    private static RawProjectionMatrix spatialProjection;
    private static RawProjectionMatrix worldProjection;
@@ -155,27 +154,24 @@ public final class SpatialGui {
       if (player == null || MC.world == null) {
          return;
       }
-      Vec3d look = player.getRotationVec(1.0F);
-      facing = new Vec3d(look.x, 0.0D, look.z);
-      if (facing.lengthSquared() < 0.0001D) {
-         double yaw = Math.toRadians(player.getYaw());
-         facing = new Vec3d(-Math.sin(yaw), 0.0D, Math.cos(yaw));
-      } else {
-         facing = facing.normalize();
-      }
-      facingYaw = player.getYaw();
-      anchor = new Vec3d(player.getX(), player.getY() + PANEL_CENTER_HEIGHT, player.getZ())
-         .add(facing.multiply(ANCHOR_DISTANCE));
-      anchor = placeAboveGround(player, anchor);
+      Camera camera = MC.gameRenderer.getCamera();
+      facingYaw = camera.getYaw();
+      facingPitch = camera.getPitch();
+      facing = Vec3d.fromPolar(facingPitch, facingYaw).normalize();
+      anchor = camera.getCameraPos().add(facing.multiply(ANCHOR_DISTANCE));
+      worldUnitsPerGuiPixel = 0.0F;
       ClickGuiScreen screen = getScreen();
       if (screen != null) {
-         screen.init();
+         if (MC.currentScreen != screen) {
+            screen.init();
+         }
          screen.setSpatialInputMode(true);
       }
       active = true;
       closing = false;
       rendered = false;
       ignoreOpeningToggle = false;
+      initialAlignmentPending = true;
       draggingButton = -1;
       lastPointer = null;
       renderFrames = 0L;
@@ -191,6 +187,7 @@ public final class SpatialGui {
       active = false;
       closing = true;
       ignoreOpeningToggle = false;
+      initialAlignmentPending = false;
       draggingButton = -1;
       lastPointer = null;
       ClickGuiScreen screen = getScreen();
@@ -207,8 +204,10 @@ public final class SpatialGui {
       active = false;
       closing = false;
       rendered = false;
+      initialAlignmentPending = false;
       anchor = null;
       facing = null;
+      worldUnitsPerGuiPixel = 0.0F;
       ClickGuiScreen screen = getScreen();
       if (screen != null) {
          screen.setSpatialInputMode(false);
@@ -265,8 +264,10 @@ public final class SpatialGui {
       if (screen == null) {
          return;
       }
-      int width = SPATIAL_TEXTURE_WIDTH;
-      int height = SPATIAL_TEXTURE_HEIGHT;
+      float logicalWidth = logicalWidth();
+      float logicalHeight = logicalHeight();
+      int width = Math.max(1, Math.round(logicalWidth * 2.0F));
+      int height = Math.max(1, Math.round(logicalHeight * 2.0F));
       ensureFramebuffer(width, height);
       if (panelFramebuffer == null || panelFramebuffer.getColorAttachment() == null
          || panelFramebuffer.getDepthAttachment() == null) {
@@ -275,9 +276,8 @@ public final class SpatialGui {
       }
 
       ClickGui clickGui = Client.get().moduleManager().get(ClickGui.class);
-      ClickGuiScreen.S = clickGui == null ? 1.0F : clickGui.spatialSize.getValue();
-      float logicalWidth = logicalWidth();
-      float logicalHeight = logicalHeight();
+      // Keep the GUI's contents at exactly the same scale as the normal screen.
+      ClickGuiScreen.S = clickGui == null ? 1.0F : clickGui.size.getValue();
       Pointer pointer = currentPointer(logicalWidth, logicalHeight, panelWorldScale(screen));
       float mouseX = pointer == null ? -10000.0F : pointer.renderX;
       float mouseY = pointer == null ? -10000.0F : pointer.renderY;
@@ -362,6 +362,7 @@ public final class SpatialGui {
       rendered = false;
       anchor = null;
       facing = null;
+      worldUnitsPerGuiPixel = 0.0F;
       screen.exit = false;
       screen.setSpatialInputMode(false);
       dev.clutch.utils.misc.Sq.stop();
@@ -373,7 +374,7 @@ public final class SpatialGui {
       if (!isActive() || !rendered || anchor == null || facing == null
          || worldProjectionMatrix == null || worldView == null
          || MC.currentScreen != null || panelFramebuffer == null
-         || panelFramebuffer.getColorAttachmentView() == null || !hasLineOfSight()) {
+         || panelFramebuffer.getColorAttachmentView() == null) {
          return;
       }
       ClickGuiScreen screen = getScreen();
@@ -394,15 +395,38 @@ public final class SpatialGui {
          panelX = (logicalWidth - panelWidth) * 0.5F;
          panelY = (logicalHeight - panelHeight) * 0.5F;
       }
-      float panelWorldWidth = panelWorldWidth();
-      float worldScale = panelWorldWidth / panelWidth;
+      Camera camera = MC.gameRenderer.getCamera();
+      Vec3d cameraPos = camera.getCameraPos();
+      if (initialAlignmentPending) {
+         facingYaw = camera.getYaw();
+         facingPitch = camera.getPitch();
+         facing = Vec3d.fromPolar(facingPitch, facingYaw).normalize();
+         anchor = cameraPos.add(facing.multiply(ANCHOR_DISTANCE));
+         worldUnitsPerGuiPixel = 0.0F;
+         initialAlignmentPending = false;
+         LOGGER.info("[SpatialGui] INITIAL_ALIGNMENT camera={} anchor={} yaw={} pitch={}",
+            cameraPos, anchor, facingYaw, facingPitch);
+      }
+      if (!hasLineOfSight()) {
+         return;
+      }
+      if (worldUnitsPerGuiPixel <= 0.0F) {
+         float projectionScaleX = Math.abs(worldProjectionMatrix.m00());
+         double depth = cameraPos.distanceTo(anchor);
+         if (projectionScaleX > 0.0001F && depth > 0.0D) {
+            double visibleFaceDepth = Math.max(0.1D, depth - PANEL_THICKNESS * 0.5D);
+            worldUnitsPerGuiPixel = (float)(2.0D * visibleFaceDepth / (projectionScaleX * logicalWidth));
+         } else {
+            worldUnitsPerGuiPixel = panelWorldWidth() / Math.max(1.0F, BASE_WIDTH * ClickGuiScreen.S);
+         }
+      }
+      float worldScale = worldUnitsPerGuiPixel;
+      float panelWorldWidth = panelWidth * worldScale;
       float panelWorldHeight = panelHeight * worldScale;
       float centerOffsetX = (panelX + panelWidth * 0.5F - logicalWidth * 0.5F) * worldScale;
       float centerOffsetY = (panelY + panelHeight * 0.5F - logicalHeight * 0.5F) * worldScale;
-      Camera camera = MC.gameRenderer.getCamera();
-      Vec3d cameraPos = camera.getCameraPos();
       Vec3d right = rightVector();
-      Vec3d panelCenter = anchor.add(right.multiply(centerOffsetX)).add(0.0D, -centerOffsetY, 0.0D);
+      Vec3d panelCenter = anchor.add(right.multiply(centerOffsetX)).add(panelUpVector().multiply(-centerOffsetY));
 
       // The front uses the GUI sub-rectangle. The reverse face uses the same
       // solid panel base and deliberately does not render another view.
@@ -414,7 +438,6 @@ public final class SpatialGui {
       float v1 = clamp(1.0F - panelY / logicalHeight, 0.0F, 1.0F);
       writePanelVertices(frontSide ? u0 : 0.0F, frontSide ? v0 : 0.0F,
          frontSide ? u1 : 1.0F, frontSide ? v1 : 1.0F);
-      writeEdgeVertices();
       worldFrames++;
       if (worldFrames == 1L || worldFrames % 120L == 0L) {
          LOGGER.info("[SpatialGui] WORLD_DRAW begin frame={} anchor={} distance={} size={}x{} uv={}..{} / {}..{}",
@@ -433,8 +456,9 @@ public final class SpatialGui {
          RenderSystem.setProjectionMatrix(worldProjection.set(worldProjectionMatrix), ProjectionType.PERSPECTIVE);
          CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
          float panelYaw = frontSide ? 180.0F - facingYaw : -facingYaw;
+         float panelPitch = frontSide ? -facingPitch : facingPitch;
          drawWorldPanel(encoder, main, worldView, panelCenter, cameraPos,
-             panelWorldWidth, panelWorldHeight, panelYaw, frontSide);
+             panelWorldWidth, panelWorldHeight, panelYaw, panelPitch, frontSide);
          if (worldFrames == 1L || worldFrames % 120L == 0L) {
             LOGGER.info("[SpatialGui] WORLD_DRAW flushed frame={} side={}", worldFrames,
                frontSide ? "front" : "back");
@@ -449,7 +473,7 @@ public final class SpatialGui {
    private static void drawWorldPanel(CommandEncoder encoder, Framebuffer main, Matrix4f worldView,
                                       Vec3d panelCenter, Vec3d cameraPos, float panelWorldWidth,
                                       float panelWorldHeight,
-                                      float panelYaw, boolean frontSide) {
+                                      float panelYaw, float panelPitch, boolean frontSide) {
       RenderSystem.getModelViewStack().pushMatrix();
       try {
          RenderSystem.getModelViewStack().set(worldView);
@@ -459,6 +483,7 @@ public final class SpatialGui {
             (float)(panelCenter.z - cameraPos.z)
          );
          RenderSystem.getModelViewStack().rotate(RotationAxis.POSITIVE_Y.rotationDegrees(panelYaw));
+         RenderSystem.getModelViewStack().rotate(RotationAxis.POSITIVE_X.rotationDegrees(panelPitch));
          RenderSystem.getModelViewStack().scale(panelWorldWidth, panelWorldHeight, 1.0F);
 
          GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().write(
@@ -479,17 +504,6 @@ public final class SpatialGui {
             pass.close();
          }
 
-         RenderPass edgePass = encoder.createRenderPass(() -> "client:spatial_panel_edges",
-            main.getColorAttachmentView(), OptionalInt.empty(), main.getDepthAttachmentView(), OptionalDouble.empty());
-         try {
-            edgePass.setPipeline(EDGE_PIPELINE);
-            edgePass.setVertexBuffer(0, edgeVertices);
-            RenderSystem.bindDefaultUniforms(edgePass);
-            edgePass.setUniform("DynamicTransforms", transforms);
-            edgePass.draw(0, EDGE_VERTEX_COUNT);
-         } finally {
-            edgePass.close();
-         }
       } finally {
          RenderSystem.getModelViewStack().popMatrix();
       }
@@ -616,37 +630,30 @@ public final class SpatialGui {
    }
 
    private static float logicalWidth() {
-      if (active || closing) {
-         return SPATIAL_LOGICAL_WIDTH;
-      }
       float scaleFactor = (float)MC.getWindow().getScaleFactor();
-      return MC.getWindow().getScaledWidth() / (2.0F / Math.max(0.001F, scaleFactor));
+      return (int)(MC.getWindow().getScaledWidth() / (2.0F / Math.max(0.001F, scaleFactor)));
    }
 
    private static float logicalHeight() {
-      if (active || closing) {
-         return SPATIAL_LOGICAL_HEIGHT;
-      }
       float scaleFactor = (float)MC.getWindow().getScaleFactor();
-      return MC.getWindow().getScaledHeight() / (2.0F / Math.max(0.001F, scaleFactor));
+      return (int)(MC.getWindow().getScaledHeight() / (2.0F / Math.max(0.001F, scaleFactor)));
    }
 
    private static float panelWorldScale(ClickGuiScreen screen) {
+      if (worldUnitsPerGuiPixel > 0.0F) {
+         return worldUnitsPerGuiPixel;
+      }
       float width = screen == null ? 0.0F : screen.getSpatialPanelWidth();
       return panelWorldWidth() / Math.max(1.0F, width > 0.0F ? width : BASE_WIDTH * ClickGuiScreen.S);
    }
 
    private static float panelWorldWidth() {
-      ClickGui clickGui = Client.get() == null ? null : Client.get().moduleManager().get(ClickGui.class);
-      float size = clickGui == null ? 1.0F : clickGui.spatialSize.getValue();
-      return PANEL_WORLD_WIDTH * Math.max(0.5F, size);
+      return PANEL_WORLD_WIDTH;
    }
 
    /** Places the full panel above the floor sampled under its width. */
    private static Vec3d placeAboveGround(PlayerEntity player, Vec3d initial) {
-      ClickGui clickGui = Client.get() == null ? null : Client.get().moduleManager().get(ClickGui.class);
-      float size = clickGui == null ? 1.0F : Math.max(0.5F, clickGui.spatialSize.getValue());
-      double panelWidth = PANEL_WORLD_WIDTH * size;
+      double panelWidth = PANEL_WORLD_WIDTH;
       double panelHeight = panelWidth * (BASE_HEIGHT / BASE_WIDTH);
       double groundY = player.getY();
       Vec3d right = rightVector();
@@ -672,7 +679,7 @@ public final class SpatialGui {
       double resolvedY = Math.max(initial.y, minimumCenterY);
       if (resolvedY != initial.y) {
          LOGGER.info("[SpatialGui] OPEN_PLACEMENT raised panel by {} blocks for size={} groundY={}",
-            resolvedY - initial.y, size, groundY);
+            resolvedY - initial.y, 1.0F, groundY);
       }
       return new Vec3d(initial.x, resolvedY, initial.z);
    }
@@ -716,7 +723,8 @@ public final class SpatialGui {
       // player entity can be interpolated differently or overridden by a
       // camera/rotation module, which otherwise shifts the hit point.
       Vec3d direction = Vec3d.fromPolar(camera.getPitch(), camera.getYaw()).normalize();
-      Vec3d center = anchor.add(rightVector().multiply(centerOffsetX)).add(0.0D, -centerOffsetY, 0.0D);
+      Vec3d center = anchor.add(rightVector().multiply(centerOffsetX))
+         .add(panelUpVector().multiply(-centerOffsetY));
       double denominator = direction.dotProduct(facing);
       if (Math.abs(denominator) < 0.0001D) return null;
       double distance = center.subtract(origin).dotProduct(facing) / denominator;
@@ -727,7 +735,7 @@ public final class SpatialGui {
       if (!frontSide) return null;
       Vec3d screenRight = rightVector();
       float renderX = panelX + panelWidth * 0.5F + (float)(relative.dotProduct(screenRight) / worldScale);
-      float renderY = panelY + panelHeight * 0.5F - (float)(relative.y / worldScale);
+      float renderY = panelY + panelHeight * 0.5F - (float)(relative.dotProduct(panelUpVector()) / worldScale);
       if (clipToPanel && (renderX < panelX || renderX > panelX + panelWidth
          || renderY < panelY || renderY > panelY + panelHeight)) {
          return null;
@@ -738,6 +746,10 @@ public final class SpatialGui {
    private static Vec3d rightVector() {
       double yaw = Math.toRadians(facingYaw);
       return new Vec3d(-Math.cos(yaw), 0.0D, -Math.sin(yaw));
+   }
+
+   private static Vec3d panelUpVector() {
+      return rightVector().crossProduct(facing).normalize();
    }
 
    private static boolean hasLineOfSight() {

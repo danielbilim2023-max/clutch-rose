@@ -30,7 +30,7 @@ public class lh implements element {
 
    @Override
    public void onRender(Vf dragSetting, InterFace interFace) {
-      S = InterFace.getInstance().sizeHud.getValue();
+      S = interFace.getElementScale(dragSetting);
 
       for (Module v4 : Client.get().moduleManager().values()) {
          if (v4.getKey() > 0 && !v4.getName().equalsIgnoreCase("ClickGui")) {

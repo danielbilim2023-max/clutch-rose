@@ -17,11 +17,11 @@ import dev.clutch.Client;
 import dev.clutch.manager.eb;
 import dev.clutch.module.impl.render.NoRender;
 import dev.clutch.module.impl.render.CrossHair;
+import dev.clutch.module.impl.display.interfaceimpl.StaffList;
 import dev.clutch.utils.render.et;
 import dev.clutch.utils.render.us;
 import dev.clutch.event.impl.EventReceivePacket;
 import dev.clutch.utils.IMinecraft;
-import dev.clutch.screen.SpatialGui;
 
 @Environment(EnvType.CLIENT)
 @Mixin({InGameHud.class})
@@ -36,16 +36,15 @@ public abstract class InGameHudMixin {
          et.frame();
          Screen screen = IMinecraft.EventItemUse.currentScreen;
          if (!this.isLoadingScreen(screen)) {
-            if (SpatialGui.isActive() && screen == null) {
-               SpatialGui.renderOffscreen(tickCounter);
-            }
             context.createNewRootLayer();
             us.beginOverlay();
             context.getMatrices().pushMatrix();
             EventReceivePacket event = new EventReceivePacket(context, tickCounter.getTickProgress(false));
+            StaffList.clearPendingNames();
             Client.get().componentManager().get(eb.class).post(context.getMatrices());
             event.hook();
             Client.get().render2D().flushAll();
+            StaffList.drawPendingNames(context);
             context.getMatrices().popMatrix();
             us.endOverlay();
          }

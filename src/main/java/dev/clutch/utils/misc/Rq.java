@@ -50,7 +50,10 @@ public final class Rq implements IMinecraft {
 
       temp2[1] = v2;
       Identifier v3 = Identifier.ofVanilla(String.format(result, temp1, temp2));
-      EventItemUse.getTextureManager().registerTexture(v3, texture);
+      EventItemUse.execute(() -> {
+         texture.upload();
+         EventItemUse.getTextureManager().registerTexture(v3, texture);
+      });
       return v3;
    }
 
@@ -139,16 +142,10 @@ public final class Rq implements IMinecraft {
       if (image == null) {
          return null;
       } else {
-         int v1 = 22;
-         int v2 = 22;
          int v3 = image.getWidth();
          int v4 = image.getHeight();
 
-         for (int v5 = image.getHeight(); v1 < v3 || v2 < v5; v2 *= 2) {
-            v1 *= 2;
-         }
-
-         NativeImage v9 = new NativeImage(v1, v2, true);
+          NativeImage v9 = new NativeImage(v3, v4, true);
 
          for (int v6 = 0; v6 < v3; v6++) {
             for (int v7 = 0; v7 < v4; v7++) {

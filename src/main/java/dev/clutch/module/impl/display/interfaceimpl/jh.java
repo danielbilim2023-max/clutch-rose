@@ -1205,7 +1205,7 @@ public class jh implements element {
    @Override
    public void onRender(Vf dragSetting, InterFace interFace) {
       if (EventItemUse.player != null && EventItemUse.world != null) {
-         S = interFace.sizeHud.getValue();
+         S = interFace.getElementScale(dragSetting);
          boolean v3 = EventItemUse.currentScreen instanceof ChatScreen;
          if (!v3) {
             this.f429 = false;

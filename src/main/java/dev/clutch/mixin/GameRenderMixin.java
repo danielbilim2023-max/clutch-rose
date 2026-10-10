@@ -266,6 +266,7 @@ public abstract class GameRenderMixin {
          vs.zs.lastModMat.set(RenderSystem.getModelViewMatrix());
          vs.zs.lastWorldSpaceMatrix.set(worldSpaceStack.peek().getPositionMatrix());
          if (SpatialGui.isActive() && this.client.currentScreen == null) {
+            SpatialGui.renderOffscreen(tickCounter);
             SpatialGui.renderWorld(tickCounter, projection, view);
          }
       }
