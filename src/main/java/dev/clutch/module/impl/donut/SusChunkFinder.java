@@ -1,10 +1,5 @@
 package dev.clutch.module.impl.player;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import dev.clutch.event.EventTarget;
 import dev.clutch.event.impl.EventChunkData;
 import dev.clutch.event.impl.EventBlockUpdate;
@@ -26,17 +21,13 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.state.property.Properties;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
@@ -97,34 +88,6 @@ public class SusChunkFinder extends Module {
    private static SusChunkFinder instance;
    private final List<ChunkPos> flaggedChunks = new CopyOnWriteArrayList<>();
 
-   private static RenderLayer boxLayerCache;
-   private static RenderLayer BOX_LAYER() {
-      if (boxLayerCache == null) {
-         boxLayerCache = RenderLayer.of(
-            "sus_chunk_quads",
-            RenderSetup.builder(BOX_PIPELINE()).expectedBufferSize(131072).build()
-         );
-      }
-      return boxLayerCache;
-   }
-
-   private static RenderPipeline boxPipelineCache;
-   private static RenderPipeline BOX_PIPELINE() {
-      if (boxPipelineCache == null) {
-         boxPipelineCache = RenderPipelines.register(
-            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-               .withLocation(Identifier.of("client", "sus_chunk_quads"))
-               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
-               .withCull(false)
-               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-               .withDepthWrite(false)
-               .withBlend(BlendFunction.LIGHTNING)
-               .build()
-         );
-      }
-      return boxPipelineCache;
-   }
-
    public static class ScanResult {
       public final int growthCount;
       public final boolean hasNaturalGrowing;
@@ -153,7 +116,7 @@ public class SusChunkFinder extends Module {
 
    @Override
    protected void onEnable() {
-      this.executor = Executors.newSingleThreadExecutor();
+      this.ensureExecutor();
       this.clearData();
       this.scanLoadedChunks();
       super.onEnable();
@@ -162,10 +125,22 @@ public class SusChunkFinder extends Module {
    @Override
    protected void onDisable() {
       super.onDisable();
-      if (this.executor != null && !this.executor.isShutdown()) {
-         this.executor.shutdownNow();
+      ExecutorService scanner;
+      synchronized (this) {
+         scanner = this.executor;
+         this.executor = null;
+      }
+      if (scanner != null && !scanner.isShutdown()) {
+         scanner.shutdownNow();
       }
       this.clearData();
+   }
+
+   private synchronized ExecutorService ensureExecutor() {
+      if (this.executor == null || this.executor.isShutdown()) {
+         this.executor = Executors.newSingleThreadExecutor();
+      }
+      return this.executor;
    }
 
    private void clearData() {
@@ -324,9 +299,8 @@ public class SusChunkFinder extends Module {
    }
 
    public void processChunkAsync(WorldChunk chunk) {
-      if (this.executor != null && !this.executor.isShutdown() && chunk != null && !chunk.isEmpty()) {
-         this.executor.submit(() -> this.analyzeChunk(chunk));
-      }
+      if (!this.isEnabled() || chunk == null || chunk.isEmpty()) return;
+      this.ensureExecutor().submit(() -> this.analyzeChunk(chunk));
    }
 
    public void analyzeChunk(WorldChunk chunk) {
@@ -627,7 +601,7 @@ public class SusChunkFinder extends Module {
       Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
 
       // One filled shape per sus chunk, no outline.
-      VertexConsumer quadConsumer = immediate.getBuffer(BOX_LAYER());
+      VertexConsumer quadConsumer = immediate.getBuffer(RenderLayers.debugFilledBox());
       int packed = this.chunkColor.getValue();
       int cr = packed >> 16 & 255;
       int cg = packed >> 8 & 255;
@@ -653,7 +627,7 @@ public class SusChunkFinder extends Module {
          }
       }
 
-      immediate.draw();
+      immediate.draw(RenderLayers.debugFilledBox());
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {

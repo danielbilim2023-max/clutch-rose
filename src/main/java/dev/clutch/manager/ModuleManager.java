@@ -14,6 +14,7 @@ import dev.clutch.module.impl.movement.InventoryMove;
 import dev.clutch.module.impl.movement.BoatFly;
 import dev.clutch.module.impl.misc.ActivityInspector;
 import dev.clutch.module.impl.player.AespirahFinder;
+import dev.clutch.module.impl.player.MovementDebugV2;
 import dev.clutch.module.impl.player.SusChunkFinder;
 import dev.clutch.module.impl.player.StorageESP;
 import dev.clutch.module.impl.player.BlockEntityDebug;
@@ -206,7 +207,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[81];
+      Module[] temp1 = new Module[82];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -288,6 +289,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[78] = new BoatFly();
       temp1[79] = new ActivityInspector();
       temp1[80] = new AespirahFinder();
+      temp1[81] = new MovementDebugV2();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

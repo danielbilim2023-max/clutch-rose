@@ -1,23 +1,14 @@
 package dev.clutch.module.impl.player;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
@@ -98,34 +89,6 @@ public class AespirahFinder extends Module {
    private int tickCounter;
    private final List<AnimatedSusBox> animatedBoxes = new ArrayList<>();
    private long lastFrameTime = 0L;
-
-   private static RenderLayer boxLayerCache;
-   private static RenderLayer BOX_LAYER() {
-      if (boxLayerCache == null) {
-         boxLayerCache = RenderLayer.of(
-            "aespirah_finder",
-            RenderSetup.builder(BOX_PIPELINE()).expectedBufferSize(131072).build()
-         );
-      }
-      return boxLayerCache;
-   }
-
-   private static RenderPipeline boxPipelineCache;
-   private static RenderPipeline BOX_PIPELINE() {
-      if (boxPipelineCache == null) {
-         boxPipelineCache = RenderPipelines.register(
-            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-               .withLocation(Identifier.of("client", "aespirah_finder"))
-               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
-               .withCull(false)
-               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-               .withDepthWrite(false)
-               .withBlend(BlendFunction.LIGHTNING)
-               .build()
-         );
-      }
-      return boxPipelineCache;
-   }
 
    public AespirahFinder() {
       super();
@@ -285,7 +248,7 @@ public class AespirahFinder extends Module {
       Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
       Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      VertexConsumer consumer = immediate.getBuffer(BOX_LAYER());
+      VertexConsumer consumer = immediate.getBuffer(RenderLayers.debugFilledBox());
 
       if (this.susChunks.getValue() && !this.geodeChunkHits.isEmpty()) {
          List<SusRegion> regions = this.calculateSusRegions();
@@ -346,7 +309,7 @@ public class AespirahFinder extends Module {
          }
       }
 
-      immediate.draw(BOX_LAYER());
+      immediate.draw(RenderLayers.debugFilledBox());
    }
 
    public List<SusRegion> calculateSusRegions() {

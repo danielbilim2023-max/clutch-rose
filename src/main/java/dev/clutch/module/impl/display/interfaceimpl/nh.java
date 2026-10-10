@@ -3,9 +3,6 @@ package dev.clutch.module.impl.display.interfaceimpl;
 import dev.redstones.mediaplayerinfo.IMediaSession;
 import dev.redstones.mediaplayerinfo.MediaInfo;
 import java.awt.Color;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Identifier;
@@ -37,7 +34,6 @@ public enum nh {
    );
 
    private final Identifier f505;
-   private static Boolean f507 = null;
    private final String displayName;
    private final Color f506;
 
@@ -68,32 +64,6 @@ public enum nh {
       this.displayName = displayName;
       this.f505 = icon;
       this.f506 = brandColor;
-   }
-
-   private static boolean m493() {
-      if (f507 == null) {
-         try {
-            String v0 = System.getProperty("user.home", "");
-            Path v1 = Paths.get(
-               v0,
-               "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Brave Apps/SoundCloud.lnk"
-            );
-            String[] temp1 = new String[1];
-            String temp4 = "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Chrome Apps/SoundCloud.lnk";
-
-            temp1[0] = temp4;
-            Path v2 = Paths.get(v0, temp1);
-            temp1 = new String[1];
-
-            temp1[0] = "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Edge Apps/SoundCloud.lnk";
-            Path v3 = Paths.get(v0, temp1);
-            f507 = Files.exists(v1) || Files.exists(v2) || Files.exists(v3);
-         } catch (Throwable v7) {
-            f507 = false;
-         }
-      }
-
-      return f507;
    }
 
    public Identifier getIcon() {
@@ -144,7 +114,7 @@ public enum nh {
                            || v3.contains("vk.com")
                            || v3.contains("vk")
                            || v4.contains("vk");
-                        if (!v6 && (m493() || v2.contains("brave") || v2.contains("ypvl") || !v3.isEmpty() || !v4.isEmpty())) {
+                        if (!v6 && (v2.contains("brave") || v2.contains("ypvl") || !v3.isEmpty() || !v4.isEmpty())) {
                            return SOUNDCLOUD;
                         }
                      }
