@@ -14,6 +14,7 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 import dev.clutch.event.EventTarget;
@@ -21,6 +22,7 @@ import dev.clutch.event.impl.EventBlockUpdate;
 import dev.clutch.event.impl.EventChunkData;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
+import dev.clutch.utils.render.ChunkFlagRenderer;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -51,21 +53,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class AespirahFinder extends Module {
    private static final int MIN_Y = -64;
    private static final int MAX_Y = 64;
-   private static final double FIXED_Y_LEVEL = 63.0;
-   private static final double PLATE_THICKNESS = 0.05;
    private static final int MAX_RENDER_BOXES_PER_CHUNK = 400;
+   private static final int CONFIRM_NEEDED = 2;
    private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
-   public final BooleanSetting susChunks = new BooleanSetting(this, "Sus Chunks", true);
    public final SliderSetting threshold = new SliderSetting(this, "Sensitivity", 32.0F, 6.0F, 100.0F, 1.0F);
    public final SliderSetting susDistance = new SliderSetting(this, "Simulation Distance", 4.0F, 2.0F, 16.0F, 1.0F);
    public final SliderSetting susOpacity = new SliderSetting(this, "Sus Opacity", 0.5F, 0.0F, 1.0F, 0.05F);
-   public final BooleanSetting animations = new BooleanSetting(this, "Animations", true);
-   public final SliderSetting animSpeed = new SliderSetting(this, "Animation Speed", 4.0F, 1.0F, 20.0F, 0.5F);
-   public final BooleanSetting markChunks = new BooleanSetting(this, "Mark Grown Geodes", false);
    public final BooleanSetting renderClusters = new BooleanSetting(this, "Render Clusters", true);
    public final Tf susColor = new Tf(this, "Sus Color", new Color(255, 30, 30).getRGB());
-   public final Tf grownColor = new Tf(this, "Grown Color", new Color(180, 100, 255).getRGB());
    public final Tf clusterColor = new Tf(this, "Cluster Color", new Color(180, 100, 255).getRGB());
 
    public final Set<Long> queuedChunks = ConcurrentHashMap.newKeySet();
@@ -76,6 +72,7 @@ public class AespirahFinder extends Module {
    public final Map<ChunkPos, Integer> geodeChunkHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Integer> visibleBuddingHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Set<BlockPos>> foundPositions = new ConcurrentHashMap<>();
+   public final Map<ChunkPos, Integer> confirmStreak = new ConcurrentHashMap<>();
    public final ExecutorService scanExecutor = Executors.newSingleThreadExecutor(r -> {
       Thread thread = new Thread(r, "Aespirah-HorizonScanner");
       thread.setDaemon(true);
@@ -87,8 +84,7 @@ public class AespirahFinder extends Module {
 
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
    private int tickCounter;
-   private final List<AnimatedSusBox> animatedBoxes = new ArrayList<>();
-   private long lastFrameTime = 0L;
+   private final ChunkFlagRenderer flagRenderer = new ChunkFlagRenderer();
 
    public AespirahFinder() {
       super();
@@ -118,8 +114,7 @@ public class AespirahFinder extends Module {
       this.markedChunks.clear();
       this.ungrownChunks.clear();
       this.notifiedChunks.clear();
-      this.animatedBoxes.clear();
-      this.lastFrameTime = 0L;
+      this.confirmStreak.clear();
       this.tickCounter = 0;
       this.enqueueFullScan();
       super.onEnable();
@@ -137,7 +132,7 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.clear();
       this.confirmedGrownChunks.clear();
       this.notifiedChunks.clear();
-      this.animatedBoxes.clear();
+      this.confirmStreak.clear();
    }
 
    @EventTarget
@@ -151,6 +146,21 @@ public class AespirahFinder extends Module {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
       BlockPos pos = event.getPos();
       if (pos == null) return;
+      BlockState neu = event.getNewState();
+      if (neu != null && neu.isAir()) {
+         // Mined-out amethyst invalidates a confirmed flag immediately.
+         BlockState old = event.getOldState();
+         if (old != null && (old.isOf(Blocks.AMETHYST_CLUSTER) || old.isOf(Blocks.SMALL_AMETHYST_BUD)
+            || old.isOf(Blocks.MEDIUM_AMETHYST_BUD) || old.isOf(Blocks.LARGE_AMETHYST_BUD)
+            || old.isOf(Blocks.BUDDING_AMETHYST))) {
+            ChunkPos cp = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+            if (this.confirmedGrownChunks.remove(cp)) {
+               this.geodeChunkHits.remove(cp);
+               this.foundPositions.remove(cp);
+               this.confirmStreak.remove(cp);
+            }
+         }
+      }
       this.enqueueChunk(pos.getX() >> 4, pos.getZ() >> 4);
    }
 
@@ -182,6 +192,7 @@ public class AespirahFinder extends Module {
       all.addAll(this.foundPositions.keySet());
       all.addAll(this.geodeChunkHits.keySet());
       all.addAll(this.visibleBuddingHits.keySet());
+      all.addAll(this.confirmStreak.keySet());
       for (ChunkPos pos : all) {
          int dx = Math.abs(pos.x - playerPos.x);
          int dz = Math.abs(pos.z - playerPos.z);
@@ -198,96 +209,24 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.remove(pos);
       this.confirmedGrownChunks.remove(pos);
       this.notifiedChunks.remove(pos);
+      this.confirmStreak.remove(pos);
       this.queuedChunks.remove(encodeChunk(pos.x, pos.z));
-   }
-
-   private void syncAnimatedBoxes(List<SusRegion> list) {
-      for (AnimatedSusBox box : this.animatedBoxes) {
-         box.targetAlpha = 0.0;
-      }
-      for (SusRegion region : list) {
-         double x1 = region.minBlockX();
-         double z1 = region.minBlockZ();
-         double x2 = region.maxBlockX();
-         double z2 = region.maxBlockZ();
-         AnimatedSusBox bestBox = null;
-         double minSqDist = Double.MAX_VALUE;
-         for (AnimatedSusBox box : this.animatedBoxes) {
-            if (box.targetAlpha > 0.0) continue;
-            double dx = (box.targetX1 + box.targetX2) / 2.0 - (x1 + x2) / 2.0;
-            double dz = (box.targetZ1 + box.targetZ2) / 2.0 - (z1 + z2) / 2.0;
-            double sqDist = dx * dx + dz * dz;
-            if (sqDist >= minSqDist) continue;
-            minSqDist = sqDist;
-            bestBox = box;
-         }
-         if (bestBox != null && minSqDist < 10000.0) {
-            bestBox.targetX1 = x1;
-            bestBox.targetZ1 = z1;
-            bestBox.targetX2 = x2;
-            bestBox.targetZ2 = z2;
-            bestBox.targetAlpha = 1.0;
-            continue;
-         }
-         AnimatedSusBox newBox = new AnimatedSusBox(x1, z1, x2, z2);
-         newBox.targetAlpha = 1.0;
-         this.animatedBoxes.add(newBox);
-      }
    }
 
    @EventTarget
    public void onRender3D(EventTrace event) {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
 
-      long now = System.nanoTime();
-      double delta = this.lastFrameTime == 0L ? 0.016 : Math.min(0.1, (now - this.lastFrameTime) / 1.0E9);
-      this.lastFrameTime = now;
-      double y1 = FIXED_Y_LEVEL;
-      double y2 = y1 + PLATE_THICKNESS;
+      List<ChunkFlagRenderer.ChunkRect> flagRects = new ArrayList<>();
+      for (SusRegion region : this.calculateSusRegions()) {
+         flagRects.add(new ChunkFlagRenderer.ChunkRect(region.minBlockX(), region.minBlockZ(), region.maxBlockX(), region.maxBlockZ()));
+      }
+      this.flagRenderer.render(event, flagRects, this.susColor.getValue(), this.susOpacity.getValue(), 63.0, 63.05);
 
       Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
       Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
       VertexConsumer consumer = immediate.getBuffer(RenderLayers.debugFilledBox());
-
-      if (this.susChunks.getValue() && !this.geodeChunkHits.isEmpty()) {
-         List<SusRegion> regions = this.calculateSusRegions();
-         this.syncAnimatedBoxes(regions);
-         double speed = this.animSpeed.getValue();
-         double opacity = this.susOpacity.getValue();
-         boolean doAnim = this.animations.getValue();
-         Iterator<AnimatedSusBox> it = this.animatedBoxes.iterator();
-         while (it.hasNext()) {
-            AnimatedSusBox box = it.next();
-            box.update(delta, speed, doAnim);
-            if (box.dead) {
-               it.remove();
-               continue;
-            }
-            int a = (int) (Math.max(0.0, Math.min(1.0, box.alpha)) * opacity * 255.0);
-            int susPacked = this.susColor.getValue();
-            int[] susRGB = new int[]{susPacked >> 16 & 255, susPacked >> 8 & 255, susPacked & 255};
-            drawBoxFaces(consumer, matrix,
-               (float) (box.currX1 - cameraPos.x), (float) (y1 - cameraPos.y), (float) (box.currZ1 - cameraPos.z),
-               (float) (box.currX2 - cameraPos.x), (float) (y2 - cameraPos.y), (float) (box.currZ2 - cameraPos.z),
-               susRGB[0], susRGB[1], susRGB[2], a);
-         }
-      } else {
-         this.animatedBoxes.clear();
-      }
-
-      int grownPacked = this.grownColor.getValue();
-      int[] grownRGB = new int[]{grownPacked >> 16 & 255, grownPacked >> 8 & 255, grownPacked & 255};
-
-      if (this.markChunks.getValue() && !this.markedChunks.isEmpty()) {
-         for (ChunkPos pos : this.markedChunks) {
-            double sx = pos.getStartX() - cameraPos.x;
-            double sz = pos.getStartZ() - cameraPos.z;
-            drawBoxFaces(consumer, matrix, (float) sx, (float) (y1 - cameraPos.y), (float) sz,
-               (float) (sx + 16.0), (float) (y2 - cameraPos.y), (float) (sz + 16.0),
-               grownRGB[0], grownRGB[1], grownRGB[2], 80);
-         }
-      }
 
       if (!this.foundPositions.isEmpty() && this.renderClusters.getValue()) {
          int thresh = Math.max(6, Math.round(this.threshold.getValue()));
@@ -603,6 +542,9 @@ public class AespirahFinder extends Module {
       if (chunk == null) return;
       ChunkPos pos = chunk.getPos();
       if (this.confirmedGrownChunks.contains(pos)) return;
+      // Fast path: budding amethyst only generates inside geodes, so grown
+      // buds on budding rock confirm the chunk immediately.
+      if (this.scanBuddingFast(world, chunk)) return;
       BlockPos center = this.findGeodeCenter(world, chunk);
       if (center != null) {
          this.scanChunkStandardWithCenter(world, chunk, center);
@@ -612,6 +554,96 @@ public class AespirahFinder extends Module {
       } else {
          this.scanChunkLightOnly(world, chunk);
       }
+   }
+
+   private boolean bumpStreak(ChunkPos pos) {
+      int s = this.confirmStreak.merge(pos, 1, Integer::sum);
+      if (s >= CONFIRM_NEEDED) {
+         this.confirmStreak.remove(pos);
+         return true;
+      }
+      return false;
+   }
+
+   private int countShellBlocks(World world, int cx, int cy, int cz, int range) {
+      int r = Math.max(2, Math.min(9, range));
+      BlockPos.Mutable m = new BlockPos.Mutable();
+      int n = 0;
+      for (int y = cy - r; y <= cy + r; ++y) {
+         for (int x = cx - r; x <= cx + r; ++x) {
+            for (int z = cz - r; z <= cz + r; ++z) {
+               m.set(x, y, z);
+               BlockState s = world.getBlockState(m);
+               if (s.isOf(Blocks.CALCITE) || s.isOf(Blocks.AMETHYST_BLOCK)
+                  || s.isOf(Blocks.BUDDING_AMETHYST) || s.isOf(Blocks.SMOOTH_BASALT)) {
+                  if (++n >= 8) return n;
+               }
+            }
+         }
+      }
+      return n;
+   }
+
+   private boolean scanBuddingFast(World world, WorldChunk chunk) {
+      ChunkPos pos = chunk.getPos();
+      ChunkSection[] sections = chunk.getSectionArray();
+      boolean anyBudding = false;
+      for (ChunkSection section : sections) {
+         if (section == null || section.isEmpty()) continue;
+         if (section.hasAny(state -> state.isOf(Blocks.BUDDING_AMETHYST))) {
+            anyBudding = true;
+            break;
+         }
+      }
+      if (!anyBudding) return false;
+      Set<BlockPos> grownBuds = new HashSet<>();
+      int buddingCount = 0;
+      int bottomY = chunk.getBottomSectionCoord();
+      BlockPos.Mutable m = new BlockPos.Mutable();
+      BlockPos.Mutable n = new BlockPos.Mutable();
+      for (int i = 0; i < sections.length && grownBuds.size() < 256; ++i) {
+         ChunkSection section = sections[i];
+         if (section == null || section.isEmpty()) continue;
+         if (!section.hasAny(state -> state.isOf(Blocks.BUDDING_AMETHYST))) continue;
+         int baseY = (bottomY + i) << 4;
+         for (int x = 0; x < 16 && grownBuds.size() < 256; ++x) {
+            for (int y = 0; y < 16 && grownBuds.size() < 256; ++y) {
+               for (int z = 0; z < 16 && grownBuds.size() < 256; ++z) {
+                  if (!section.getBlockState(x, y, z).isOf(Blocks.BUDDING_AMETHYST)) continue;
+                  ++buddingCount;
+                  m.set(pos.getStartX() + x, baseY + y, pos.getStartZ() + z);
+                  for (int[] off : NEIGHBORS) {
+                     n.set(m.getX() + off[0], m.getY() + off[1], m.getZ() + off[2]);
+                     BlockState ns = world.getBlockState(n);
+                     if (ns.isOf(Blocks.SMALL_AMETHYST_BUD) || ns.isOf(Blocks.MEDIUM_AMETHYST_BUD)
+                        || ns.isOf(Blocks.LARGE_AMETHYST_BUD) || ns.isOf(Blocks.AMETHYST_CLUSTER)) {
+                        grownBuds.add(n.toImmutable());
+                     }
+                  }
+               }
+            }
+         }
+      }
+      if (grownBuds.isEmpty()) {
+         // Real geode rock, but nothing grown yet: suspect, never confirmed.
+         if (!this.confirmedGrownChunks.contains(pos)) {
+            this.geodeChunkHits.put(pos, 0);
+            this.visibleBuddingHits.put(pos, Math.max(1, buddingCount));
+            this.ungrownChunks.add(pos);
+            this.foundPositions.remove(pos);
+            this.notifiedChunks.add(pos);
+         }
+         return true;
+      }
+      int reqHits = Math.max(6, Math.round(this.threshold.getValue()));
+      this.geodeChunkHits.put(pos, Math.max(reqHits, grownBuds.size()));
+      this.visibleBuddingHits.put(pos, buddingCount);
+      this.foundPositions.put(pos, grownBuds);
+      this.confirmStreak.remove(pos);
+      this.confirmedGrownChunks.add(pos);
+      this.ungrownChunks.remove(pos);
+      this.notifiedChunks.add(pos);
+      return true;
    }
 
    private int blockLight(BlockPos pos) {
@@ -727,10 +759,20 @@ public class AespirahFinder extends Module {
          this.geodeChunkHits.put(pos, maxClusterSize);
          this.visibleBuddingHits.put(pos, buddingPositions.size());
          this.foundPositions.put(pos, largestCluster);
-         this.confirmedGrownChunks.add(pos);
-         this.ungrownChunks.remove(pos);
-         this.notifiedChunks.add(pos);
+         // Structural gate: real geodes carry a calcite/amethyst shell around
+         // the cluster mass, and the hit must repeat before it confirms.
+         boolean shelled = this.countShellBlocks(world, center.getX(), center.getY(), center.getZ(), 8) >= 6;
+         if (shelled && this.bumpStreak(pos)) {
+            this.confirmedGrownChunks.add(pos);
+            this.ungrownChunks.remove(pos);
+            this.notifiedChunks.add(pos);
+         } else if (!this.confirmedGrownChunks.contains(pos)) {
+            if (!shelled) this.confirmStreak.remove(pos);
+            this.ungrownChunks.add(pos);
+            this.notifiedChunks.add(pos);
+         }
       } else if (!this.confirmedGrownChunks.contains(pos)) {
+         this.confirmStreak.remove(pos);
          this.geodeChunkHits.put(pos, 0);
          this.visibleBuddingHits.put(pos, Math.max(1, buddingPositions.size()));
          this.ungrownChunks.add(pos);
@@ -834,6 +876,7 @@ public class AespirahFinder extends Module {
       }
 
       int bestHits = 0;
+      double bestCX = 0.0, bestCY = 0.0, bestCZ = 0.0, bestR = 0.0;
       Set<BlockPos> bestCluster = new HashSet<>();
       for (List<BlockPos> list : clusters) {
          int n = list.size();
@@ -907,16 +950,31 @@ public class AespirahFinder extends Module {
          int spanZ = bMaxZ - bMinZ + 1;
          if ((spanX < 3 && spanZ < 3) || spanX + spanZ < 6 || spanY < 2 || n <= bestHits) continue;
          bestHits = n;
+         bestCX = cX;
+         bestCY = cY;
+         bestCZ = cZ;
+         bestR = radius;
          bestCluster = new HashSet<>(list);
       }
 
       if (bestHits >= reqHits) {
+         // Same structural gate as the standard path: the fitted sphere must
+         // sit inside real geode shell, and the hit must repeat to confirm.
+         int shellNeed = (int) Math.ceil(bestR) + 3;
+         boolean shelled = this.countShellBlocks(world,
+            (int) Math.round(bestCX), (int) Math.round(bestCY), (int) Math.round(bestCZ), shellNeed) >= 4;
          this.geodeChunkHits.put(pos, bestHits);
          this.visibleBuddingHits.put(pos, 0);
          this.foundPositions.put(pos, bestCluster);
-         this.confirmedGrownChunks.add(pos);
-         this.ungrownChunks.remove(pos);
-         this.notifiedChunks.add(pos);
+         if (shelled && this.bumpStreak(pos)) {
+            this.confirmedGrownChunks.add(pos);
+            this.ungrownChunks.remove(pos);
+            this.notifiedChunks.add(pos);
+         } else if (!this.confirmedGrownChunks.contains(pos)) {
+            if (!shelled) this.confirmStreak.remove(pos);
+            this.ungrownChunks.add(pos);
+            this.notifiedChunks.add(pos);
+         }
       } else if (!this.confirmedGrownChunks.contains(pos) && !this.ungrownChunks.contains(pos)) {
          this.unloadChunk(pos);
       }
@@ -1037,44 +1095,6 @@ public class AespirahFinder extends Module {
       b.vertex(m, x1, y1, z0).color(r, g, bCol, a);
       b.vertex(m, x1, y1, z1).color(r, g, bCol, a);
       b.vertex(m, x1, y0, z1).color(r, g, bCol, a);
-   }
-
-   private static class AnimatedSusBox {
-      double currX1, currZ1, currX2, currZ2;
-      double targetX1, targetZ1, targetX2, targetZ2;
-      double alpha = 0.0;
-      double targetAlpha = 1.0;
-      boolean dead = false;
-
-      AnimatedSusBox(double x1, double z1, double x2, double z2) {
-         this.currX1 = x1;
-         this.currZ1 = z1;
-         this.currX2 = x2;
-         this.currZ2 = z2;
-         this.targetX1 = x1;
-         this.targetZ1 = z1;
-         this.targetX2 = x2;
-         this.targetZ2 = z2;
-      }
-
-      void update(double dt, double speed, boolean anim) {
-         double factor = anim ? 1.0 - Math.exp(-speed * dt) : 1.0;
-         if (anim) {
-            this.currX1 += (this.targetX1 - this.currX1) * factor;
-            this.currZ1 += (this.targetZ1 - this.currZ1) * factor;
-            this.currX2 += (this.targetX2 - this.currX2) * factor;
-            this.currZ2 += (this.targetZ2 - this.currZ2) * factor;
-         } else {
-            this.currX1 = this.targetX1;
-            this.currZ1 = this.targetZ1;
-            this.currX2 = this.targetX2;
-            this.currZ2 = this.targetZ2;
-         }
-         this.alpha += (this.targetAlpha - this.alpha) * factor;
-         if (this.targetAlpha == 0.0 && this.alpha < 0.01) {
-            this.dead = true;
-         }
-      }
    }
 
    public static class SusRegion {
