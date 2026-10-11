@@ -1,250 +1,164 @@
 package dev.clutch.module.impl.player;
 
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.ShulkerBoxBlock;
 import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.RenderSetup;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.VertexConsumerProvider.Immediate;
-import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.util.DyeColor;
-import net.minecraft.util.Identifier;
+import net.minecraft.registry.Registries;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.WorldChunk;
-import org.joml.Matrix4f;
 import dev.clutch.event.EventTarget;
-import dev.clutch.event.impl.EventTrace;
-import dev.clutch.event.impl.EventReceivePacket;
-import dev.clutch.utils.render.EspTracerRenderer;
+import dev.clutch.event.impl.EventTick;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
+import dev.clutch.module.setting.MultiSetting;
 import dev.clutch.module.setting.SliderSetting;
 import dev.clutch.utils.misc.Tf;
 
-@ModuleAnnotation(
-   name = "StorageESP",
-   category = Category.PLAYER,
-   desc = "Renders storage blocks through walls"
-)
+@ModuleAnnotation(name = "Storage ESP", category = Category.RENDER, desc = "Highlights loaded storage blocks")
 @Environment(EnvType.CLIENT)
 public class StorageESP extends Module {
    public static StorageESP INSTANCE;
+   public static final List<Block> TARGETS = List.of(
+      Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST, Blocks.SHULKER_BOX,
+      Blocks.WHITE_SHULKER_BOX, Blocks.ORANGE_SHULKER_BOX, Blocks.MAGENTA_SHULKER_BOX,
+      Blocks.LIGHT_BLUE_SHULKER_BOX, Blocks.YELLOW_SHULKER_BOX, Blocks.LIME_SHULKER_BOX,
+      Blocks.PINK_SHULKER_BOX, Blocks.GRAY_SHULKER_BOX, Blocks.LIGHT_GRAY_SHULKER_BOX,
+      Blocks.CYAN_SHULKER_BOX, Blocks.PURPLE_SHULKER_BOX, Blocks.BLUE_SHULKER_BOX,
+      Blocks.BROWN_SHULKER_BOX, Blocks.GREEN_SHULKER_BOX, Blocks.RED_SHULKER_BOX,
+      Blocks.BLACK_SHULKER_BOX, Blocks.BARREL, Blocks.FURNACE, Blocks.BLAST_FURNACE,
+      Blocks.SMOKER, Blocks.SPAWNER, Blocks.ENCHANTING_TABLE, Blocks.PISTON,
+      Blocks.STICKY_PISTON, Blocks.HOPPER, Blocks.DROPPER, Blocks.DISPENSER,
+      Blocks.BREWING_STAND
+   );
 
    public final SliderSetting alpha = new SliderSetting(this, "Alpha", 125.0F, 1.0F, 255.0F, 1.0F);
-   public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", false);
+   public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", true);
+   public final SliderSetting tracerAlpha = new SliderSetting(this, "Tracer Alpha", 230.0F, 1.0F, 255.0F, 1.0F);
+   public final SliderSetting tracerWidth = new SliderSetting(this, "Tracer Width", 0.035F, 0.005F, 0.12F, 0.005F);
    public final Tf chestColor = new Tf(this, "Chest", new Color(156, 91, 0).getRGB());
-   public final Tf trappedColor = new Tf(this, "Trapped Chest", new Color(200, 91, 0).getRGB());
-   public final Tf enderColor = new Tf(this, "Ender Chest", new Color(117, 0, 255).getRGB());
+   public final Tf trappedChestColor = new Tf(this, "Trapped Chest", new Color(200, 91, 0).getRGB());
+   public final Tf enderChestColor = new Tf(this, "Ender Chest", new Color(117, 0, 255).getRGB());
    public final Tf spawnerColor = new Tf(this, "Spawner", new Color(138, 126, 166).getRGB());
-   public final Tf shulkerColor = new Tf(this, "Shulker", new Color(134, 0, 158).getRGB());
+   public final Tf shulkerColor = new Tf(this, "Shulker Box", new Color(134, 0, 158).getRGB());
    public final Tf furnaceColor = new Tf(this, "Furnace", new Color(125, 125, 125).getRGB());
    public final Tf barrelColor = new Tf(this, "Barrel", new Color(255, 140, 140).getRGB());
-   public final Tf enchantingColor = new Tf(this, "Enchanting", new Color(80, 80, 255).getRGB());
+   public final Tf enchantingColor = new Tf(this, "Enchanting Table", new Color(80, 80, 255).getRGB());
    public final Tf pistonColor = new Tf(this, "Piston", new Color(35, 226, 0).getRGB());
-   public final Tf hopperColor = new Tf(this, "Hopper", new Color(110, 110, 110).getRGB());
+   public final MultiSetting additionalColorBlocks;
 
-   private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
-
-   private static RenderLayer boxLayerCache;
-   private static RenderLayer BOX_LAYER() {
-      if (boxLayerCache == null) {
-         boxLayerCache = RenderLayer.of(
-            "storage_esp_box",
-            RenderSetup.builder(BOX_PIPELINE()).expectedBufferSize(131072).build()
-         );
-      }
-      return boxLayerCache;
-   }
-
-   private static RenderPipeline boxPipelineCache;
-   private static RenderPipeline BOX_PIPELINE() {
-      if (boxPipelineCache == null) {
-         boxPipelineCache = RenderPipelines.register(
-            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-               .withLocation(Identifier.of("client", "storage_esp_box"))
-               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
-               .withCull(false)
-               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-               .withDepthWrite(false)
-               .withBlend(BlendFunction.LIGHTNING)
-               .build()
-         );
-      }
-      return boxPipelineCache;
-   }
+   private final Map<Block, Tf> additionalColors = new LinkedHashMap<>();
+   private List<BlockPos> targetSnapshot = List.of();
+   private long tickCount;
+   private Object scannedWorld;
 
    public StorageESP() {
-      super();
       INSTANCE = this;
+      List<BooleanSetting> choices = new ArrayList<>();
+      for (Block block : TARGETS) {
+         if (!hasDefaultColor(block)) {
+            choices.add(BooleanSetting.of(Registries.BLOCK.getId(block).getPath(), false));
+         }
+      }
+      this.additionalColorBlocks = new MultiSetting(this, "Additional Colors", choices.toArray(BooleanSetting[]::new));
+      for (Block block : TARGETS) {
+         if (hasDefaultColor(block)) continue;
+         String key = Registries.BLOCK.getId(block).getPath();
+         Tf color = new Tf(this, key, Color.WHITE.getRGB());
+         color.setVisible(() -> this.additionalColorBlocks.getValue(key));
+         this.additionalColors.put(block, color);
+      }
    }
 
-   public Color resolveColor(Block block, int alpha) {
-      int rgb;
-      if (block == Blocks.CHEST) {
-         rgb = this.chestColor.getValue();
-      } else if (block == Blocks.TRAPPED_CHEST) {
-         rgb = this.trappedColor.getValue();
-      } else if (block == Blocks.ENDER_CHEST) {
-         rgb = this.enderColor.getValue();
-      } else if (block == Blocks.SPAWNER) {
-         rgb = this.spawnerColor.getValue();
-      } else if (block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER) {
-         rgb = this.furnaceColor.getValue();
-      } else if (block == Blocks.BARREL) {
-         rgb = this.barrelColor.getValue();
-      } else if (block == Blocks.ENCHANTING_TABLE) {
-         rgb = this.enchantingColor.getValue();
-      } else if (block == Blocks.PISTON || block == Blocks.STICKY_PISTON || block == Blocks.MOVING_PISTON) {
-         rgb = this.pistonColor.getValue();
-      } else if (block == Blocks.HOPPER) {
-         rgb = this.hopperColor.getValue();
-      } else if (block instanceof ShulkerBoxBlock) {
-         DyeColor dye = ((ShulkerBoxBlock) block).getColor();
-         if (dye == null) {
-            rgb = this.shulkerColor.getValue();
-         } else {
-            return new Color(dye.getEntityColor());
-         }
-      } else {
-         return null;
-      }
-      return new Color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, alpha);
+   @Override
+   protected void onEnable() {
+      this.targetSnapshot = List.of();
+      this.scannedWorld = null;
+      this.refreshTargets();
+      super.onEnable();
+   }
+
+   @Override
+   protected void onDisable() {
+      this.targetSnapshot = List.of();
+      this.scannedWorld = null;
+      super.onDisable();
    }
 
    @EventTarget
-   public void onRender3D(EventTrace event) {
-      if (EventItemUse.world == null || EventItemUse.player == null) return;
-      if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
-
-      int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
-      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
-      int viewDist = 8;
-      try {
-         viewDist = EventItemUse.options.getViewDistance().getValue();
-      } catch (Exception ignored) {
-      }
-
-      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
-      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      double cx = cameraPos.x;
-      double cy = cameraPos.y;
-      double cz = cameraPos.z;
-
-      // Single fill pass over the live world block entities.
-      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
-      VertexConsumer boxConsumer = immediate.getBuffer(BOX_LAYER());
-      for (int dx = -viewDist; dx <= viewDist; dx++) {
-         for (int dz = -viewDist; dz <= viewDist; dz++) {
-            WorldChunk chunk;
-            try {
-               chunk = EventItemUse.world.getChunk(playerChunk.x + dx, playerChunk.z + dz);
-            } catch (Exception e) {
-               continue;
-            }
-            if (chunk == null || chunk.isEmpty()) continue;
-            for (BlockEntity be : chunk.getBlockEntities().values()) {
-               BlockPos pos = be.getPos();
-               Block block;
-               try {
-                  block = EventItemUse.world.getBlockState(pos).getBlock();
-               } catch (Exception e) {
-                  continue;
-               }
-               Color col = this.resolveColor(block, alphaVal);
-               if (col == null) continue;
-               float x0 = (float) ((double) pos.getX() + 0.1D - cx);
-               float y0 = (float) ((double) pos.getY() + 0.05D - cy);
-               float z0 = (float) ((double) pos.getZ() + 0.1D - cz);
-               float x1 = (float) ((double) pos.getX() + 0.9D - cx);
-               float y1 = (float) ((double) pos.getY() + 0.85D - cy);
-               float z1 = (float) ((double) pos.getZ() + 0.9D - cz);
-               drawBoxFaces(boxConsumer, matrix, x0, y0, z0, x1, y1, z1,
-                  col.getRed(), col.getGreen(), col.getBlue(), col.getAlpha());
-            }
-         }
-      }
-      immediate.draw();
+   public void onTick(EventTick event) {
+      if (++this.tickCount % 10L == 0L) this.refreshTargets();
    }
 
-   @EventTarget
-   public void onRenderTracers(EventReceivePacket event) {
-      if (!this.tracers.getValue() || EventItemUse.world == null || EventItemUse.player == null) return;
-      int alphaVal = Math.max(1, Math.min(255, Math.round(this.alpha.getValue())));
-      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
-      int viewDist = Math.max(1, EventItemUse.options.getViewDistance().getValue());
-      for (int dx = -viewDist; dx <= viewDist; dx++) {
-         for (int dz = -viewDist; dz <= viewDist; dz++) {
-            WorldChunk chunk;
-            try {
-               chunk = EventItemUse.world.getChunk(playerChunk.x + dx, playerChunk.z + dz);
-            } catch (Exception e) {
-               continue;
-            }
-            if (chunk == null || chunk.isEmpty()) continue;
-            for (BlockEntity be : chunk.getBlockEntities().values()) {
-               BlockPos pos = be.getPos();
-               Color color = this.resolveColor(EventItemUse.world.getBlockState(pos).getBlock(), 255);
-               if (color != null) {
-                  EspTracerRenderer.draw(event.getDrawContext(),
-                     new Vec3d(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D), color.getRGB(), color.getAlpha());
-               }
-            }
+   private void refreshTargets() {
+      if (EventItemUse.world == null || EventItemUse.player == null) {
+         this.targetSnapshot = List.of();
+         this.scannedWorld = null;
+         return;
+      }
+      if (this.scannedWorld != EventItemUse.world) {
+         this.targetSnapshot = List.of();
+         this.scannedWorld = EventItemUse.world;
+      }
+
+      int radius = Math.max(2, EventItemUse.options.getViewDistance().getValue()) + 3;
+      ChunkPos center = EventItemUse.player.getChunkPos();
+      Set<BlockPos> found = new LinkedHashSet<>();
+      for (BlockEntity entity : EventItemUse.world.getBlockEntities()) {
+         BlockPos pos = entity.getPos();
+         if (Math.abs((pos.getX() >> 4) - center.x) > radius || Math.abs((pos.getZ() >> 4) - center.z) > radius) continue;
+         Block block = entity.getCachedState().getBlock();
+         if (TARGETS.contains(block) && this.configuredColor(block) != null) {
+            found.add(pos.toImmutable());
          }
       }
+      this.targetSnapshot = List.copyOf(found);
    }
 
-   private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {
-      // Bottom
-      b.vertex(m, x0, y0, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y0, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y0, z1).color(r, g, bCol, a);
-      b.vertex(m, x0, y0, z1).color(r, g, bCol, a);
+   public List<BlockPos> getTargetSnapshot() {
+      return this.targetSnapshot;
+   }
 
-      // Top
-      b.vertex(m, x0, y1, z0).color(r, g, bCol, a);
-      b.vertex(m, x0, y1, z1).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z1).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z0).color(r, g, bCol, a);
+   public Color configuredColor(Block block) {
+      if (block == Blocks.CHEST) return new Color(this.chestColor.getValue(), true);
+      if (block == Blocks.TRAPPED_CHEST) return new Color(this.trappedChestColor.getValue(), true);
+      if (block == Blocks.ENDER_CHEST) return new Color(this.enderChestColor.getValue(), true);
+      if (block == Blocks.SPAWNER) return new Color(this.spawnerColor.getValue(), true);
+      if (isShulker(block)) return new Color(this.shulkerColor.getValue(), true);
+      if (block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER) {
+         return new Color(this.furnaceColor.getValue(), true);
+      }
+      if (block == Blocks.BARREL) return new Color(this.barrelColor.getValue(), true);
+      if (block == Blocks.ENCHANTING_TABLE) return new Color(this.enchantingColor.getValue(), true);
+      if (block == Blocks.PISTON || block == Blocks.STICKY_PISTON) return new Color(this.pistonColor.getValue(), true);
+      Tf color = this.additionalColors.get(block);
+      if (color == null || !this.additionalColorBlocks.getValue(Registries.BLOCK.getId(block).getPath())) return null;
+      return new Color(color.getValue(), true);
+   }
 
-      // North
-      b.vertex(m, x0, y0, z0).color(r, g, bCol, a);
-      b.vertex(m, x0, y1, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y0, z0).color(r, g, bCol, a);
+   private static boolean isShulker(Block block) {
+      return block == Blocks.SHULKER_BOX || block == Blocks.WHITE_SHULKER_BOX || block == Blocks.ORANGE_SHULKER_BOX
+         || block == Blocks.MAGENTA_SHULKER_BOX || block == Blocks.LIGHT_BLUE_SHULKER_BOX || block == Blocks.YELLOW_SHULKER_BOX
+         || block == Blocks.LIME_SHULKER_BOX || block == Blocks.PINK_SHULKER_BOX || block == Blocks.GRAY_SHULKER_BOX
+         || block == Blocks.LIGHT_GRAY_SHULKER_BOX || block == Blocks.CYAN_SHULKER_BOX || block == Blocks.PURPLE_SHULKER_BOX
+         || block == Blocks.BLUE_SHULKER_BOX || block == Blocks.BROWN_SHULKER_BOX || block == Blocks.GREEN_SHULKER_BOX
+         || block == Blocks.RED_SHULKER_BOX || block == Blocks.BLACK_SHULKER_BOX;
+   }
 
-      // South
-      b.vertex(m, x0, y0, z1).color(r, g, bCol, a);
-      b.vertex(m, x1, y0, z1).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z1).color(r, g, bCol, a);
-      b.vertex(m, x0, y1, z1).color(r, g, bCol, a);
-
-      // West
-      b.vertex(m, x0, y0, z0).color(r, g, bCol, a);
-      b.vertex(m, x0, y0, z1).color(r, g, bCol, a);
-      b.vertex(m, x0, y1, z1).color(r, g, bCol, a);
-      b.vertex(m, x0, y1, z0).color(r, g, bCol, a);
-
-      // East
-      b.vertex(m, x1, y0, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z0).color(r, g, bCol, a);
-      b.vertex(m, x1, y1, z1).color(r, g, bCol, a);
-      b.vertex(m, x1, y0, z1).color(r, g, bCol, a);
+   private static boolean hasDefaultColor(Block block) {
+      return block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.ENDER_CHEST
+         || block == Blocks.SPAWNER || isShulker(block) || block == Blocks.FURNACE
+         || block == Blocks.BLAST_FURNACE || block == Blocks.SMOKER || block == Blocks.BARREL
+         || block == Blocks.ENCHANTING_TABLE || block == Blocks.PISTON || block == Blocks.STICKY_PISTON;
    }
 }

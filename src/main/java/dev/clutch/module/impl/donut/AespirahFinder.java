@@ -29,6 +29,7 @@ import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
 import dev.clutch.utils.misc.Tf;
+import dev.clutch.utils.misc.Sf;
 import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -43,17 +44,21 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @ModuleAnnotation(
-   name = "Aespirah Finder",
+   name = "Sus Chunk Finder V2",
    category = Category.PLAYER,
    desc = "Finds sus geode regions and amethyst clusters"
 )
 @Environment(EnvType.CLIENT)
 public class AespirahFinder extends Module {
+   private static final Logger LOGGER = LoggerFactory.getLogger("client/SusChunkFinderV2");
    private static final int MIN_Y = -64;
    private static final int MAX_Y = 64;
    private static final int MAX_RENDER_BOXES_PER_CHUNK = 400;
+   private static final int CONFIRM_NEEDED = 2;
    private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
    public final SliderSetting threshold = new SliderSetting(this, "Sensitivity", 32.0F, 6.0F, 100.0F, 1.0F);
@@ -62,6 +67,7 @@ public class AespirahFinder extends Module {
    public final BooleanSetting renderClusters = new BooleanSetting(this, "Render Clusters", true);
    public final Tf susColor = new Tf(this, "Sus Color", new Color(255, 30, 30).getRGB());
    public final Tf clusterColor = new Tf(this, "Cluster Color", new Color(180, 100, 255).getRGB());
+   public final Sf examplePlateButton = new Sf(this, "Example Plate (60s)", this::startExamplePlate);
 
    public final Set<Long> queuedChunks = ConcurrentHashMap.newKeySet();
    public final Set<ChunkPos> notifiedChunks = ConcurrentHashMap.newKeySet();
@@ -71,6 +77,7 @@ public class AespirahFinder extends Module {
    public final Map<ChunkPos, Integer> geodeChunkHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Integer> visibleBuddingHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Set<BlockPos>> foundPositions = new ConcurrentHashMap<>();
+   public final Map<ChunkPos, Integer> confirmStreak = new ConcurrentHashMap<>();
    public final ExecutorService scanExecutor = Executors.newSingleThreadExecutor(r -> {
       Thread thread = new Thread(r, "Aespirah-HorizonScanner");
       thread.setDaemon(true);
@@ -83,6 +90,11 @@ public class AespirahFinder extends Module {
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
    private int tickCounter;
    private final ChunkFlagRenderer flagRenderer = new ChunkFlagRenderer();
+   private final ChunkFlagRenderer examplePlateRenderer = new ChunkFlagRenderer();
+   private long examplePlateExpiresAtMs;
+   private double examplePlateX;
+   private double examplePlateZ;
+   private double examplePlateY;
 
    public AespirahFinder() {
       super();
@@ -112,6 +124,10 @@ public class AespirahFinder extends Module {
       this.markedChunks.clear();
       this.ungrownChunks.clear();
       this.notifiedChunks.clear();
+      this.confirmStreak.clear();
+      this.examplePlateExpiresAtMs = 0L;
+      this.flagRenderer.clear();
+      this.examplePlateRenderer.clear();
       this.tickCounter = 0;
       this.enqueueFullScan();
       super.onEnable();
@@ -120,6 +136,9 @@ public class AespirahFinder extends Module {
    @Override
    protected void onDisable() {
       super.onDisable();
+      this.examplePlateExpiresAtMs = 0L;
+      this.flagRenderer.clear();
+      this.examplePlateRenderer.clear();
       this.scanQueue.clear();
       this.queuedChunks.clear();
       this.foundPositions.clear();
@@ -129,6 +148,7 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.clear();
       this.confirmedGrownChunks.clear();
       this.notifiedChunks.clear();
+      this.confirmStreak.clear();
    }
 
    @EventTarget
@@ -142,6 +162,21 @@ public class AespirahFinder extends Module {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
       BlockPos pos = event.getPos();
       if (pos == null) return;
+      BlockState neu = event.getNewState();
+      if (neu != null && neu.isAir()) {
+         // Mined-out amethyst invalidates a confirmed flag immediately.
+         BlockState old = event.getOldState();
+         if (old != null && (old.isOf(Blocks.AMETHYST_CLUSTER) || old.isOf(Blocks.SMALL_AMETHYST_BUD)
+            || old.isOf(Blocks.MEDIUM_AMETHYST_BUD) || old.isOf(Blocks.LARGE_AMETHYST_BUD)
+            || old.isOf(Blocks.BUDDING_AMETHYST))) {
+            ChunkPos cp = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+            if (this.confirmedGrownChunks.remove(cp)) {
+               this.geodeChunkHits.remove(cp);
+               this.foundPositions.remove(cp);
+               this.confirmStreak.remove(cp);
+            }
+         }
+      }
       this.enqueueChunk(pos.getX() >> 4, pos.getZ() >> 4);
    }
 
@@ -173,6 +208,7 @@ public class AespirahFinder extends Module {
       all.addAll(this.foundPositions.keySet());
       all.addAll(this.geodeChunkHits.keySet());
       all.addAll(this.visibleBuddingHits.keySet());
+      all.addAll(this.confirmStreak.keySet());
       for (ChunkPos pos : all) {
          int dx = Math.abs(pos.x - playerPos.x);
          int dz = Math.abs(pos.z - playerPos.z);
@@ -189,6 +225,7 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.remove(pos);
       this.confirmedGrownChunks.remove(pos);
       this.notifiedChunks.remove(pos);
+      this.confirmStreak.remove(pos);
       this.queuedChunks.remove(encodeChunk(pos.x, pos.z));
    }
 
@@ -201,6 +238,20 @@ public class AespirahFinder extends Module {
          flagRects.add(new ChunkFlagRenderer.ChunkRect(region.minBlockX(), region.minBlockZ(), region.maxBlockX(), region.maxBlockZ()));
       }
       this.flagRenderer.render(event, flagRects, this.susColor.getValue(), this.susOpacity.getValue(), 63.0, 63.05);
+
+      long now = System.currentTimeMillis();
+      if (this.examplePlateExpiresAtMs != 0L && now >= this.examplePlateExpiresAtMs) {
+         this.examplePlateExpiresAtMs = 0L;
+         LOGGER.info("[SusChunkFinderV2] EXAMPLE_PLATE expired");
+      }
+      List<ChunkFlagRenderer.ChunkRect> exampleRects = new ArrayList<>(1);
+      if (this.examplePlateExpiresAtMs > now) {
+         exampleRects.add(new ChunkFlagRenderer.ChunkRect(
+            this.examplePlateX - 8.0, this.examplePlateZ - 8.0,
+            this.examplePlateX + 8.0, this.examplePlateZ + 8.0));
+      }
+      this.examplePlateRenderer.render(event, exampleRects, this.susColor.getValue(),
+         this.susOpacity.getValue(), this.examplePlateY, this.examplePlateY + 0.05);
 
       Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
       Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
@@ -228,6 +279,21 @@ public class AespirahFinder extends Module {
       }
 
       immediate.draw(RenderLayers.debugFilledBox());
+   }
+
+   private void startExamplePlate() {
+      if (EventItemUse.world == null || EventItemUse.player == null) {
+         LOGGER.warn("[SusChunkFinderV2] EXAMPLE_PLATE ignored: enter a world first");
+         return;
+      }
+      if (!this.isEnabled()) this.setEnabled(true, false);
+      float yaw = (float) Math.toRadians(EventItemUse.player.getYaw());
+      this.examplePlateX = EventItemUse.player.getX() - Math.sin(yaw) * 8.0;
+      this.examplePlateZ = EventItemUse.player.getZ() + Math.cos(yaw) * 8.0;
+      this.examplePlateY = EventItemUse.player.getY() - 0.05;
+      this.examplePlateExpiresAtMs = System.currentTimeMillis() + 60_000L;
+      LOGGER.info("[SusChunkFinderV2] EXAMPLE_PLATE started x={} y={} z={} durationSeconds=60",
+         Math.floor(this.examplePlateX), Math.floor(this.examplePlateY), Math.floor(this.examplePlateZ));
    }
 
    public List<SusRegion> calculateSusRegions() {
@@ -521,9 +587,8 @@ public class AespirahFinder extends Module {
       if (chunk == null) return;
       ChunkPos pos = chunk.getPos();
       if (this.confirmedGrownChunks.contains(pos)) return;
-      // Additive fast path: budding amethyst only generates inside geodes.
-      // Grown buds confirm immediately; bare budding only marks suspect data
-      // and lets the normal scans run so nothing is ever skipped.
+      // Fast path: budding amethyst only generates inside geodes, so grown
+      // buds on budding rock confirm the chunk immediately.
       if (this.scanBuddingFast(world, chunk)) return;
       BlockPos center = this.findGeodeCenter(world, chunk);
       if (center != null) {
@@ -534,6 +599,34 @@ public class AespirahFinder extends Module {
       } else {
          this.scanChunkLightOnly(world, chunk);
       }
+   }
+
+   private boolean bumpStreak(ChunkPos pos) {
+      int s = this.confirmStreak.merge(pos, 1, Integer::sum);
+      if (s >= CONFIRM_NEEDED) {
+         this.confirmStreak.remove(pos);
+         return true;
+      }
+      return false;
+   }
+
+   private int countShellBlocks(World world, int cx, int cy, int cz, int range) {
+      int r = Math.max(2, Math.min(9, range));
+      BlockPos.Mutable m = new BlockPos.Mutable();
+      int n = 0;
+      for (int y = cy - r; y <= cy + r; ++y) {
+         for (int x = cx - r; x <= cx + r; ++x) {
+            for (int z = cz - r; z <= cz + r; ++z) {
+               m.set(x, y, z);
+               BlockState s = world.getBlockState(m);
+               if (s.isOf(Blocks.CALCITE) || s.isOf(Blocks.AMETHYST_BLOCK)
+                  || s.isOf(Blocks.BUDDING_AMETHYST) || s.isOf(Blocks.SMOOTH_BASALT)) {
+                  if (++n >= 8) return n;
+               }
+            }
+         }
+      }
+      return n;
    }
 
    private boolean scanBuddingFast(World world, WorldChunk chunk) {
@@ -577,18 +670,21 @@ public class AespirahFinder extends Module {
          }
       }
       if (grownBuds.isEmpty()) {
-         // Real geode rock but nothing grown: mark suspect, keep scanning.
+         // Real geode rock, but nothing grown yet: suspect, never confirmed.
          if (!this.confirmedGrownChunks.contains(pos)) {
+            this.geodeChunkHits.put(pos, 0);
             this.visibleBuddingHits.put(pos, Math.max(1, buddingCount));
             this.ungrownChunks.add(pos);
+            this.foundPositions.remove(pos);
             this.notifiedChunks.add(pos);
          }
-         return false;
+         return true;
       }
       int reqHits = Math.max(6, Math.round(this.threshold.getValue()));
       this.geodeChunkHits.put(pos, Math.max(reqHits, grownBuds.size()));
       this.visibleBuddingHits.put(pos, buddingCount);
       this.foundPositions.put(pos, grownBuds);
+      this.confirmStreak.remove(pos);
       this.confirmedGrownChunks.add(pos);
       this.ungrownChunks.remove(pos);
       this.notifiedChunks.add(pos);
@@ -708,10 +804,20 @@ public class AespirahFinder extends Module {
          this.geodeChunkHits.put(pos, maxClusterSize);
          this.visibleBuddingHits.put(pos, buddingPositions.size());
          this.foundPositions.put(pos, largestCluster);
-         this.confirmedGrownChunks.add(pos);
-         this.ungrownChunks.remove(pos);
-         this.notifiedChunks.add(pos);
+         // Structural gate: real geodes carry a calcite/amethyst shell around
+         // the cluster mass, and the hit must repeat before it confirms.
+         boolean shelled = this.countShellBlocks(world, center.getX(), center.getY(), center.getZ(), 8) >= 6;
+         if (shelled && this.bumpStreak(pos)) {
+            this.confirmedGrownChunks.add(pos);
+            this.ungrownChunks.remove(pos);
+            this.notifiedChunks.add(pos);
+         } else if (!this.confirmedGrownChunks.contains(pos)) {
+            if (!shelled) this.confirmStreak.remove(pos);
+            this.ungrownChunks.add(pos);
+            this.notifiedChunks.add(pos);
+         }
       } else if (!this.confirmedGrownChunks.contains(pos)) {
+         this.confirmStreak.remove(pos);
          this.geodeChunkHits.put(pos, 0);
          this.visibleBuddingHits.put(pos, Math.max(1, buddingPositions.size()));
          this.ungrownChunks.add(pos);
@@ -815,6 +921,7 @@ public class AespirahFinder extends Module {
       }
 
       int bestHits = 0;
+      double bestCX = 0.0, bestCY = 0.0, bestCZ = 0.0, bestR = 0.0;
       Set<BlockPos> bestCluster = new HashSet<>();
       for (List<BlockPos> list : clusters) {
          int n = list.size();
@@ -888,16 +995,31 @@ public class AespirahFinder extends Module {
          int spanZ = bMaxZ - bMinZ + 1;
          if ((spanX < 3 && spanZ < 3) || spanX + spanZ < 6 || spanY < 2 || n <= bestHits) continue;
          bestHits = n;
+         bestCX = cX;
+         bestCY = cY;
+         bestCZ = cZ;
+         bestR = radius;
          bestCluster = new HashSet<>(list);
       }
 
       if (bestHits >= reqHits) {
+         // Same structural gate as the standard path: the fitted sphere must
+         // sit inside real geode shell, and the hit must repeat to confirm.
+         int shellNeed = (int) Math.ceil(bestR) + 3;
+         boolean shelled = this.countShellBlocks(world,
+            (int) Math.round(bestCX), (int) Math.round(bestCY), (int) Math.round(bestCZ), shellNeed) >= 4;
          this.geodeChunkHits.put(pos, bestHits);
          this.visibleBuddingHits.put(pos, 0);
          this.foundPositions.put(pos, bestCluster);
-         this.confirmedGrownChunks.add(pos);
-         this.ungrownChunks.remove(pos);
-         this.notifiedChunks.add(pos);
+         if (shelled && this.bumpStreak(pos)) {
+            this.confirmedGrownChunks.add(pos);
+            this.ungrownChunks.remove(pos);
+            this.notifiedChunks.add(pos);
+         } else if (!this.confirmedGrownChunks.contains(pos)) {
+            if (!shelled) this.confirmStreak.remove(pos);
+            this.ungrownChunks.add(pos);
+            this.notifiedChunks.add(pos);
+         }
       } else if (!this.confirmedGrownChunks.contains(pos) && !this.ungrownChunks.contains(pos)) {
          this.unloadChunk(pos);
       }
@@ -980,7 +1102,7 @@ public class AespirahFinder extends Module {
             }
          }
       }
-      if (count < 3) return null;
+      if (count < 5) return null;
       return new BlockPos(sumX / count, sumY / count, sumZ / count);
    }
 

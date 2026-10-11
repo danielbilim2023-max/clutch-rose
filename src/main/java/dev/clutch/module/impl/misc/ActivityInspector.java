@@ -162,13 +162,7 @@ public class ActivityInspector extends Module {
    }
 
    public boolean isGrowthConfirmed(int cx, int cz) {
-      try {
-         dev.clutch.module.impl.player.SusChunkFinder sus = dev.clutch.module.impl.player.SusChunkFinder.getInstance();
-         if (sus == null || !sus.isEnabled()) return true;
-         return sus.isFlagged(cx, cz);
-      } catch (Throwable ignored) {
-         return true;
-      }
+      return true;
    }
 
    private void resetCrownState() {

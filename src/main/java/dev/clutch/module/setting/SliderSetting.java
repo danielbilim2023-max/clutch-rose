@@ -29,6 +29,16 @@ public class SliderSetting extends Setting<Float> {
       this.f224 = value;
    }
 
+   public SliderSetting(String name, float value, float min, float max, float increment) {
+      super(name, value);
+      this.animation2 = new ep(300, 1.0);
+      this.animation3 = new ep(300, 1.0);
+      this.min = min;
+      this.max = max;
+      this.increment = increment;
+      this.f224 = value;
+   }
+
    public Float getValue() {
 
       if (this.f224 == null) {

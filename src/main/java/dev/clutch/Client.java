@@ -6,8 +6,13 @@ import lombok.Generated;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.util.math.MatrixStack;
+import org.joml.Matrix4f;
 import dev.clutch.event.EventManager;
+import dev.clutch.event.impl.EventTrace;
 import dev.clutch.utils.ClientUtil;
 import dev.clutch.ui.DraggableWidget;
 import dev.clutch.ui.WindowTitle;
@@ -20,6 +25,7 @@ import dev.clutch.manager.GuiManager;
 import dev.clutch.manager.rotation.RotationManager;
 import dev.clutch.screen.ClickGuiScreen;
 import dev.clutch.utils.render.us;
+import dev.clutch.utils.render.WorldTracerRenderer;
 import dev.clutch.manager.InventoryPresetManager;
 import dev.clutch.manager.DiscordRPC;
 import dev.clutch.manager.DiscordManager;
@@ -29,6 +35,11 @@ import dev.clutch.utils.system.Bu;
 
 @Environment(EnvType.CLIENT)
 public class Client implements ClientModInitializer {
+   private static volatile float worldRenderTickDelta;
+   private static volatile Matrix4f worldRenderProjection = new Matrix4f();
+   private static volatile Vec3d worldRenderCameraPos = Vec3d.ZERO;
+   private static volatile float worldRenderCameraYaw;
+   private static volatile float worldRenderCameraPitch;
    private ConfigManager configManager;
    private ModuleManager moduleManager;
    private RotationManager componentManager;
@@ -102,6 +113,12 @@ public class Client implements ClientModInitializer {
       DraggableWidget.init();
       WindowTitle.register();
       this.start();
+      WorldRenderEvents.END_MAIN.register(context -> {
+         MatrixStack matrices = context.matrices();
+         if (matrices == null) return;
+         new EventTrace(matrices, worldRenderTickDelta, new Matrix4f(worldRenderProjection),
+            worldRenderCameraPos, worldRenderCameraYaw, worldRenderCameraPitch).hook();
+      });
       this.discordManager = new DiscordManager();
       this.configManager = new ConfigManager();
       this.configManager.setup();
@@ -111,6 +128,7 @@ public class Client implements ClientModInitializer {
       this.inventoryPresetManager.init();
       this.moduleManager = new ModuleManager();
       this.moduleManager.init();
+      WorldTracerRenderer.register();
 
       this.componentManager = new RotationManager();
 
@@ -151,6 +169,16 @@ public class Client implements ClientModInitializer {
    public static Client get() {
 
       return get;
+   }
+
+   public static void captureWorldRenderContext(net.minecraft.client.render.RenderTickCounter tickCounter,
+                                                net.minecraft.client.render.Camera camera,
+                                                Matrix4f projection) {
+      worldRenderTickDelta = tickCounter.getTickProgress(true);
+      worldRenderProjection = new Matrix4f(projection);
+      worldRenderCameraPos = camera.getCameraPos();
+      worldRenderCameraYaw = camera.getYaw();
+      worldRenderCameraPitch = camera.getPitch();
    }
 
    public void unload() {

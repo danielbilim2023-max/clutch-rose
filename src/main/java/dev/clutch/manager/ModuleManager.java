@@ -14,8 +14,10 @@ import dev.clutch.module.impl.movement.InventoryMove;
 import dev.clutch.module.impl.movement.BoatFly;
 import dev.clutch.module.impl.misc.ActivityInspector;
 import dev.clutch.module.impl.player.AespirahFinder;
-import dev.clutch.module.impl.player.MovementDebugV2;
-import dev.clutch.module.impl.player.SusChunkFinder;
+import dev.clutch.module.impl.player.HamasDetector;
+import dev.clutch.module.impl.donut.AreaAnomalySignal;
+import dev.clutch.module.impl.donut.SpawnerFinder;
+import dev.clutch.module.impl.donut.SpawnerNametags;
 import dev.clutch.module.impl.player.StorageESP;
 import dev.clutch.module.impl.player.BlockEntityDebug;
 import dev.clutch.module.impl.render.ItemInspect;
@@ -207,7 +209,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[82];
+      Module[] temp1 = new Module[84];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -273,7 +275,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[62] = new DanjHelper();
       temp1[63] = new AutoMsg();
       temp1[64] = new TargetStrafe();
-      temp1[65] = new SusChunkFinder();
+      temp1[65] = new AespirahFinder();
       temp1[66] = new Freecam();
       temp1[67] = new StorageESP();
       temp1[68] = new Glow();
@@ -288,8 +290,10 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[77] = new FastPlace();
       temp1[78] = new BoatFly();
       temp1[79] = new ActivityInspector();
-      temp1[80] = new AespirahFinder();
-      temp1[81] = new MovementDebugV2();
+      temp1[80] = new HamasDetector();
+      temp1[81] = new AreaAnomalySignal();
+      temp1[82] = new SpawnerFinder();
+      temp1[83] = new SpawnerNametags();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);
