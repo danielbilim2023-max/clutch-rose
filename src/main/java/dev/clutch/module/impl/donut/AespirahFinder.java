@@ -54,7 +54,6 @@ public class AespirahFinder extends Module {
    private static final int MIN_Y = -64;
    private static final int MAX_Y = 64;
    private static final int MAX_RENDER_BOXES_PER_CHUNK = 400;
-   private static final int CONFIRM_NEEDED = 2;
    private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
    public final SliderSetting threshold = new SliderSetting(this, "Sensitivity", 32.0F, 6.0F, 100.0F, 1.0F);
@@ -72,7 +71,6 @@ public class AespirahFinder extends Module {
    public final Map<ChunkPos, Integer> geodeChunkHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Integer> visibleBuddingHits = new ConcurrentHashMap<>();
    public final Map<ChunkPos, Set<BlockPos>> foundPositions = new ConcurrentHashMap<>();
-   public final Map<ChunkPos, Integer> confirmStreak = new ConcurrentHashMap<>();
    public final ExecutorService scanExecutor = Executors.newSingleThreadExecutor(r -> {
       Thread thread = new Thread(r, "Aespirah-HorizonScanner");
       thread.setDaemon(true);
@@ -114,7 +112,6 @@ public class AespirahFinder extends Module {
       this.markedChunks.clear();
       this.ungrownChunks.clear();
       this.notifiedChunks.clear();
-      this.confirmStreak.clear();
       this.tickCounter = 0;
       this.enqueueFullScan();
       super.onEnable();
@@ -132,7 +129,6 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.clear();
       this.confirmedGrownChunks.clear();
       this.notifiedChunks.clear();
-      this.confirmStreak.clear();
    }
 
    @EventTarget
@@ -146,21 +142,6 @@ public class AespirahFinder extends Module {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
       BlockPos pos = event.getPos();
       if (pos == null) return;
-      BlockState neu = event.getNewState();
-      if (neu != null && neu.isAir()) {
-         // Mined-out amethyst invalidates a confirmed flag immediately.
-         BlockState old = event.getOldState();
-         if (old != null && (old.isOf(Blocks.AMETHYST_CLUSTER) || old.isOf(Blocks.SMALL_AMETHYST_BUD)
-            || old.isOf(Blocks.MEDIUM_AMETHYST_BUD) || old.isOf(Blocks.LARGE_AMETHYST_BUD)
-            || old.isOf(Blocks.BUDDING_AMETHYST))) {
-            ChunkPos cp = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
-            if (this.confirmedGrownChunks.remove(cp)) {
-               this.geodeChunkHits.remove(cp);
-               this.foundPositions.remove(cp);
-               this.confirmStreak.remove(cp);
-            }
-         }
-      }
       this.enqueueChunk(pos.getX() >> 4, pos.getZ() >> 4);
    }
 
@@ -192,7 +173,6 @@ public class AespirahFinder extends Module {
       all.addAll(this.foundPositions.keySet());
       all.addAll(this.geodeChunkHits.keySet());
       all.addAll(this.visibleBuddingHits.keySet());
-      all.addAll(this.confirmStreak.keySet());
       for (ChunkPos pos : all) {
          int dx = Math.abs(pos.x - playerPos.x);
          int dz = Math.abs(pos.z - playerPos.z);
@@ -209,7 +189,6 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.remove(pos);
       this.confirmedGrownChunks.remove(pos);
       this.notifiedChunks.remove(pos);
-      this.confirmStreak.remove(pos);
       this.queuedChunks.remove(encodeChunk(pos.x, pos.z));
    }
 
@@ -542,8 +521,9 @@ public class AespirahFinder extends Module {
       if (chunk == null) return;
       ChunkPos pos = chunk.getPos();
       if (this.confirmedGrownChunks.contains(pos)) return;
-      // Fast path: budding amethyst only generates inside geodes, so grown
-      // buds on budding rock confirm the chunk immediately.
+      // Additive fast path: budding amethyst only generates inside geodes.
+      // Grown buds confirm immediately; bare budding only marks suspect data
+      // and lets the normal scans run so nothing is ever skipped.
       if (this.scanBuddingFast(world, chunk)) return;
       BlockPos center = this.findGeodeCenter(world, chunk);
       if (center != null) {
@@ -554,34 +534,6 @@ public class AespirahFinder extends Module {
       } else {
          this.scanChunkLightOnly(world, chunk);
       }
-   }
-
-   private boolean bumpStreak(ChunkPos pos) {
-      int s = this.confirmStreak.merge(pos, 1, Integer::sum);
-      if (s >= CONFIRM_NEEDED) {
-         this.confirmStreak.remove(pos);
-         return true;
-      }
-      return false;
-   }
-
-   private int countShellBlocks(World world, int cx, int cy, int cz, int range) {
-      int r = Math.max(2, Math.min(9, range));
-      BlockPos.Mutable m = new BlockPos.Mutable();
-      int n = 0;
-      for (int y = cy - r; y <= cy + r; ++y) {
-         for (int x = cx - r; x <= cx + r; ++x) {
-            for (int z = cz - r; z <= cz + r; ++z) {
-               m.set(x, y, z);
-               BlockState s = world.getBlockState(m);
-               if (s.isOf(Blocks.CALCITE) || s.isOf(Blocks.AMETHYST_BLOCK)
-                  || s.isOf(Blocks.BUDDING_AMETHYST) || s.isOf(Blocks.SMOOTH_BASALT)) {
-                  if (++n >= 8) return n;
-               }
-            }
-         }
-      }
-      return n;
    }
 
    private boolean scanBuddingFast(World world, WorldChunk chunk) {
@@ -625,21 +577,18 @@ public class AespirahFinder extends Module {
          }
       }
       if (grownBuds.isEmpty()) {
-         // Real geode rock, but nothing grown yet: suspect, never confirmed.
+         // Real geode rock but nothing grown: mark suspect, keep scanning.
          if (!this.confirmedGrownChunks.contains(pos)) {
-            this.geodeChunkHits.put(pos, 0);
             this.visibleBuddingHits.put(pos, Math.max(1, buddingCount));
             this.ungrownChunks.add(pos);
-            this.foundPositions.remove(pos);
             this.notifiedChunks.add(pos);
          }
-         return true;
+         return false;
       }
       int reqHits = Math.max(6, Math.round(this.threshold.getValue()));
       this.geodeChunkHits.put(pos, Math.max(reqHits, grownBuds.size()));
       this.visibleBuddingHits.put(pos, buddingCount);
       this.foundPositions.put(pos, grownBuds);
-      this.confirmStreak.remove(pos);
       this.confirmedGrownChunks.add(pos);
       this.ungrownChunks.remove(pos);
       this.notifiedChunks.add(pos);
@@ -759,20 +708,10 @@ public class AespirahFinder extends Module {
          this.geodeChunkHits.put(pos, maxClusterSize);
          this.visibleBuddingHits.put(pos, buddingPositions.size());
          this.foundPositions.put(pos, largestCluster);
-         // Structural gate: real geodes carry a calcite/amethyst shell around
-         // the cluster mass, and the hit must repeat before it confirms.
-         boolean shelled = this.countShellBlocks(world, center.getX(), center.getY(), center.getZ(), 8) >= 6;
-         if (shelled && this.bumpStreak(pos)) {
-            this.confirmedGrownChunks.add(pos);
-            this.ungrownChunks.remove(pos);
-            this.notifiedChunks.add(pos);
-         } else if (!this.confirmedGrownChunks.contains(pos)) {
-            if (!shelled) this.confirmStreak.remove(pos);
-            this.ungrownChunks.add(pos);
-            this.notifiedChunks.add(pos);
-         }
+         this.confirmedGrownChunks.add(pos);
+         this.ungrownChunks.remove(pos);
+         this.notifiedChunks.add(pos);
       } else if (!this.confirmedGrownChunks.contains(pos)) {
-         this.confirmStreak.remove(pos);
          this.geodeChunkHits.put(pos, 0);
          this.visibleBuddingHits.put(pos, Math.max(1, buddingPositions.size()));
          this.ungrownChunks.add(pos);
@@ -876,7 +815,6 @@ public class AespirahFinder extends Module {
       }
 
       int bestHits = 0;
-      double bestCX = 0.0, bestCY = 0.0, bestCZ = 0.0, bestR = 0.0;
       Set<BlockPos> bestCluster = new HashSet<>();
       for (List<BlockPos> list : clusters) {
          int n = list.size();
@@ -950,31 +888,16 @@ public class AespirahFinder extends Module {
          int spanZ = bMaxZ - bMinZ + 1;
          if ((spanX < 3 && spanZ < 3) || spanX + spanZ < 6 || spanY < 2 || n <= bestHits) continue;
          bestHits = n;
-         bestCX = cX;
-         bestCY = cY;
-         bestCZ = cZ;
-         bestR = radius;
          bestCluster = new HashSet<>(list);
       }
 
       if (bestHits >= reqHits) {
-         // Same structural gate as the standard path: the fitted sphere must
-         // sit inside real geode shell, and the hit must repeat to confirm.
-         int shellNeed = (int) Math.ceil(bestR) + 3;
-         boolean shelled = this.countShellBlocks(world,
-            (int) Math.round(bestCX), (int) Math.round(bestCY), (int) Math.round(bestCZ), shellNeed) >= 4;
          this.geodeChunkHits.put(pos, bestHits);
          this.visibleBuddingHits.put(pos, 0);
          this.foundPositions.put(pos, bestCluster);
-         if (shelled && this.bumpStreak(pos)) {
-            this.confirmedGrownChunks.add(pos);
-            this.ungrownChunks.remove(pos);
-            this.notifiedChunks.add(pos);
-         } else if (!this.confirmedGrownChunks.contains(pos)) {
-            if (!shelled) this.confirmStreak.remove(pos);
-            this.ungrownChunks.add(pos);
-            this.notifiedChunks.add(pos);
-         }
+         this.confirmedGrownChunks.add(pos);
+         this.ungrownChunks.remove(pos);
+         this.notifiedChunks.add(pos);
       } else if (!this.confirmedGrownChunks.contains(pos) && !this.ungrownChunks.contains(pos)) {
          this.unloadChunk(pos);
       }
@@ -1057,7 +980,7 @@ public class AespirahFinder extends Module {
             }
          }
       }
-      if (count < 5) return null;
+      if (count < 3) return null;
       return new BlockPos(sumX / count, sumY / count, sumZ / count);
    }
 

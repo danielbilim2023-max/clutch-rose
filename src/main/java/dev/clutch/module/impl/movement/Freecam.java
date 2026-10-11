@@ -34,7 +34,8 @@ import dev.clutch.module.setting.SliderSetting;
 public class Freecam extends Module {
    public final SliderSetting speed = new SliderSetting(this, "Speed", 1.0F, 1.0F, 10.0F, 0.1F);
    public final BooleanSetting continueWalking = new BooleanSetting(this, "Continue Walking", true);
-   public final BooleanSetting smooth = new BooleanSetting(this, "Smooth", true);
+   public final BooleanSetting smooth = new BooleanSetting(this, "Smooth", false);
+   public final BooleanSetting keepCullingOff = new BooleanSetting(this, "Keep Culling Off", false);
 
    public static Freecam INSTANCE;
 
@@ -50,8 +51,8 @@ public class Freecam extends Module {
    private double savedFovEffectScale = 1.0D;
    private boolean savedBobView = true;
    private double currentSpeed;
-   private static final double ACCEL = 0.2D;
-   private static final double DRAG = 0.85D;
+   private static final double ACCEL = 0.35D;
+   private static final double DRAG = 0.88D;
    private double velX;
    private double velY;
    private double velZ;
@@ -67,6 +68,7 @@ public class Freecam extends Module {
    private boolean walkLeft;
    private boolean walkUp;
    private boolean walkDown;
+   private boolean cullingHeldOff;
 
    public Freecam() {
       super();
@@ -115,21 +117,16 @@ public class Freecam extends Module {
          this.walkLeft = EventItemUse.options.leftKey.isPressed();
          this.walkUp = EventItemUse.options.jumpKey.isPressed();
          this.walkDown = EventItemUse.options.sneakKey.isPressed();
-         this.inFwd = false;
-         this.inBack = false;
-         this.inRight = false;
-         this.inLeft = false;
-         this.inUp = false;
-         this.inDown = false;
-      } else {
-         this.inFwd = EventItemUse.options.forwardKey.isPressed();
-         this.inBack = EventItemUse.options.backKey.isPressed();
-         this.inRight = EventItemUse.options.rightKey.isPressed();
-         this.inLeft = EventItemUse.options.leftKey.isPressed();
-         this.inUp = EventItemUse.options.jumpKey.isPressed();
-         this.inDown = EventItemUse.options.sneakKey.isPressed();
       }
-      this.releaseKeys();
+      this.inFwd = EventItemUse.options.forwardKey.isPressed();
+      this.inBack = EventItemUse.options.backKey.isPressed();
+      this.inRight = EventItemUse.options.rightKey.isPressed();
+      this.inLeft = EventItemUse.options.leftKey.isPressed();
+      this.inUp = EventItemUse.options.jumpKey.isPressed();
+      this.inDown = EventItemUse.options.sneakKey.isPressed();
+      if (!this.continueWalking.getValue()) {
+         this.releaseKeys();
+      }
       this.velX = 0.0D;
       this.velY = 0.0D;
       this.velZ = 0.0D;
@@ -153,6 +150,7 @@ public class Freecam extends Module {
          this.prevPos = this.currentPos;
          this.prevYaw = this.yaw;
          this.prevPitch = this.pitch;
+         this.cullingHeldOff = true;
          super.onDisable();
       }
       if (EventItemUse.options != null) {
@@ -163,11 +161,17 @@ public class Freecam extends Module {
             EventItemUse.options.getBobView().setValue(this.savedBobView);
          } catch (Exception ignored) {
          }
-         try {
-            ((MinecraftClientAccessor) EventItemUse).clutch$setChunkCullingEnabled(this.savedChunkCulling);
-         } catch (Throwable ignored) {
+         if (!this.holdingCullingOff()) {
+            try {
+               ((MinecraftClientAccessor) EventItemUse).clutch$setChunkCullingEnabled(this.savedChunkCulling);
+            } catch (Throwable ignored) {
+            }
          }
       }
+   }
+
+   private boolean holdingCullingOff() {
+      return this.cullingHeldOff && this.keepCullingOff.getValue();
    }
 
    private void releaseKeys() {
@@ -279,13 +283,20 @@ public class Freecam extends Module {
 
       this.prevPos = this.currentPos;
       if (this.smooth.getValue()) {
-         this.velX += (dx - this.velX) * ACCEL;
-         this.velY += (dy - this.velY) * ACCEL;
-         this.velZ += (dz - this.velZ) * ACCEL;
-         if (dx == 0.0D && dy == 0.0D && dz == 0.0D) {
+         boolean moving = this.inFwd || this.inBack || this.inRight || this.inLeft || this.inUp || this.inDown;
+         if (moving) {
+            this.velX += (dx - this.velX) * ACCEL;
+            this.velY += (dy - this.velY) * ACCEL;
+            this.velZ += (dz - this.velZ) * ACCEL;
+         } else {
             this.velX *= DRAG;
             this.velY *= DRAG;
             this.velZ *= DRAG;
+            if (this.velX * this.velX + this.velY * this.velY + this.velZ * this.velZ < 1.0E-6D) {
+               this.velX = 0.0D;
+               this.velY = 0.0D;
+               this.velZ = 0.0D;
+            }
          }
          this.currentPos = new Vec3d(
             this.currentPos.x + this.velX,
@@ -293,6 +304,9 @@ public class Freecam extends Module {
             this.currentPos.z + this.velZ
          );
       } else {
+         this.velX = dx;
+         this.velY = dy;
+         this.velZ = dz;
          this.currentPos = new Vec3d(
             this.currentPos.x + dx,
             this.currentPos.y + dy,
@@ -312,28 +326,23 @@ public class Freecam extends Module {
          this.inFwd = down;
          EventItemUse.options.forwardKey.setPressed(false);
          matched = true;
-      }
-      if (boundKeyCode(EventItemUse.options.backKey) == code && code != -1) {
+      } else if (boundKeyCode(EventItemUse.options.backKey) == code && code != -1) {
          this.inBack = down;
          EventItemUse.options.backKey.setPressed(false);
          matched = true;
-      }
-      if (boundKeyCode(EventItemUse.options.rightKey) == code && code != -1) {
+      } else if (boundKeyCode(EventItemUse.options.rightKey) == code && code != -1) {
          this.inRight = down;
          EventItemUse.options.rightKey.setPressed(false);
          matched = true;
-      }
-      if (boundKeyCode(EventItemUse.options.leftKey) == code && code != -1) {
+      } else if (boundKeyCode(EventItemUse.options.leftKey) == code && code != -1) {
          this.inLeft = down;
          EventItemUse.options.leftKey.setPressed(false);
          matched = true;
-      }
-      if (boundKeyCode(EventItemUse.options.jumpKey) == code && code != -1) {
+      } else if (boundKeyCode(EventItemUse.options.jumpKey) == code && code != -1) {
          this.inUp = down;
          EventItemUse.options.jumpKey.setPressed(false);
          matched = true;
-      }
-      if (boundKeyCode(EventItemUse.options.sneakKey) == code && code != -1) {
+      } else if (boundKeyCode(EventItemUse.options.sneakKey) == code && code != -1) {
          this.inDown = down;
          EventItemUse.options.sneakKey.setPressed(false);
          matched = true;
@@ -354,28 +363,23 @@ public class Freecam extends Module {
          this.inFwd = down;
          EventItemUse.options.forwardKey.setPressed(false);
          matched = true;
-      }
-      if (boundMouseCode(EventItemUse.options.backKey) == button && button != -1) {
+      } else if (boundMouseCode(EventItemUse.options.backKey) == button && button != -1) {
          this.inBack = down;
          EventItemUse.options.backKey.setPressed(false);
          matched = true;
-      }
-      if (boundMouseCode(EventItemUse.options.rightKey) == button && button != -1) {
+      } else if (boundMouseCode(EventItemUse.options.rightKey) == button && button != -1) {
          this.inRight = down;
          EventItemUse.options.rightKey.setPressed(false);
          matched = true;
-      }
-      if (boundMouseCode(EventItemUse.options.leftKey) == button && button != -1) {
+      } else if (boundMouseCode(EventItemUse.options.leftKey) == button && button != -1) {
          this.inLeft = down;
          EventItemUse.options.leftKey.setPressed(false);
          matched = true;
-      }
-      if (boundMouseCode(EventItemUse.options.jumpKey) == button && button != -1) {
+      } else if (boundMouseCode(EventItemUse.options.jumpKey) == button && button != -1) {
          this.inUp = down;
          EventItemUse.options.jumpKey.setPressed(false);
          matched = true;
-      }
-      if (boundMouseCode(EventItemUse.options.sneakKey) == button && button != -1) {
+      } else if (boundMouseCode(EventItemUse.options.sneakKey) == button && button != -1) {
          this.inDown = down;
          EventItemUse.options.sneakKey.setPressed(false);
          matched = true;
@@ -387,6 +391,7 @@ public class Freecam extends Module {
 
    @EventTarget
    public void onScrollWheel(EventMouseScroll event) {
+      if (EventItemUse.currentScreen != null) return;
       this.currentSpeed += event.getVertical() * 0.25D * this.currentSpeed;
       if (this.currentSpeed < 0.1D) {
          this.currentSpeed = 0.1D;

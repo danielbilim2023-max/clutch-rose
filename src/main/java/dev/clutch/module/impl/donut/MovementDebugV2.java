@@ -26,8 +26,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityAnimationS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityEquipmentUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntitySpawnS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -44,8 +49,13 @@ import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.network.packet.s2c.play.BlockBreakingProgressS2CPacket;
 import net.minecraft.network.packet.s2c.play.BlockEventS2CPacket;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
+import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -86,6 +96,9 @@ public final class MovementDebugV2 extends Module {
 
    private final ConcurrentLinkedQueue<Signal> pendingSignals = new ConcurrentLinkedQueue<>();
    private final AtomicInteger pendingCount = new AtomicInteger();
+   private final ConcurrentLinkedDeque<Long> recentSignals = new ConcurrentLinkedDeque<>();
+   private volatile BlockPos lockPos;
+   private volatile long lockUntil;
    private final Map<BlockPos, ChunkActivity> activity = new HashMap<>();
    private final Set<Long> lightCandidateChunks = ConcurrentHashMap.newKeySet();
    private final BufferAllocator allocator = new BufferAllocator(131072);
@@ -126,6 +139,42 @@ public final class MovementDebugV2 extends Module {
          enqueueLocalizedUpdate(delta);
       } else if (packet instanceof ExplosionS2CPacket explosion) {
          enqueue(BlockPos.ofFloored(explosion.center()), SignalType.EXPLOSION);
+      } else if (packet instanceof EntitySpawnS2CPacket spawn) {
+         // Entity spawns can't be hidden server-side without breaking the game.
+         if (spawn.getEntityType() == EntityType.PLAYER) {
+            enqueue(BlockPos.ofFloored(spawn.getX(), spawn.getY(), spawn.getZ()), SignalType.PLAYER_SPAWN);
+         } else if (spawn.getEntityType() == EntityType.ENDER_PEARL || spawn.getEntityType() == EntityType.EYE_OF_ENDER) {
+            enqueue(BlockPos.ofFloored(spawn.getX(), spawn.getY(), spawn.getZ()), SignalType.PLAYER_MOVE);
+         }
+      } else if (packet instanceof EntityVelocityUpdateS2CPacket velocity) {
+         BlockPos p = resolvePlayerPos(velocity.getEntityId());
+         if (p != null) enqueue(p, SignalType.PLAYER_MOVE);
+      } else if (packet instanceof EntityEquipmentUpdateS2CPacket gear) {
+         BlockPos p = resolvePlayerPos(gear.getEntityId());
+         if (p != null) enqueue(p, SignalType.PLAYER_MOVE);
+      } else if (packet instanceof EntityAnimationS2CPacket swing) {
+         if (swing.getAnimationId() <= 1) {
+            BlockPos p = resolvePlayerPos(swing.getEntityId());
+            if (p != null) enqueue(p, SignalType.PLAYER_MOVE);
+         }
+      } else if (packet instanceof BlockUpdateS2CPacket single) {
+         enqueue(single.getPos(), SignalType.BLOCK_EDIT);
+      } else if (packet instanceof ParticleS2CPacket particles) {
+         // Block-break crack particles leak distant mining positions.
+         if (particles.getParameters() instanceof BlockStateParticleEffect) {
+            enqueue(BlockPos.ofFloored(particles.getX(), particles.getY(), particles.getZ()), SignalType.PARTICLE_BREAK);
+         }
+      }
+   }
+
+   private BlockPos resolvePlayerPos(int entityId) {
+      try {
+         if (EventItemUse.world == null) return null;
+         var entity = EventItemUse.world.getEntityById(entityId);
+         if (entity == null || entity == EventItemUse.player || !(entity instanceof PlayerEntity)) return null;
+         return entity.getBlockPos();
+      } catch (Throwable ignored) {
+         return null;
       }
    }
 
@@ -167,6 +216,14 @@ public final class MovementDebugV2 extends Module {
    private void enqueue(BlockPos pos, SignalType type) {
       if (pos == null) return;
       BlockPos point = pos.toImmutable();
+      long stamp = System.nanoTime();
+      this.recentSignals.offerLast(stamp);
+      while (this.recentSignals.size() > 512) this.recentSignals.pollFirst();
+      // Auto-adjust lock-on: strong player signals pin the focus point.
+      if (type.weight >= 2.0) {
+         this.lockPos = point;
+         this.lockUntil = stamp + 15_000_000_000L;
+      }
       int chunkX = point.getX() >> 4;
       int chunkZ = point.getZ() >> 4;
       int count = this.pendingCount.incrementAndGet();
@@ -207,6 +264,9 @@ public final class MovementDebugV2 extends Module {
       this.collectLightCandidates();
 
       long now = System.nanoTime();
+      long cutoff = now - 10_000_000_000L;
+      Long head;
+      while ((head = this.recentSignals.peekFirst()) != null && head < cutoff) this.recentSignals.pollFirst();
       Signal signal;
       while ((signal = this.pendingSignals.poll()) != null) {
          this.pendingCount.decrementAndGet();
@@ -246,6 +306,9 @@ public final class MovementDebugV2 extends Module {
       while (this.pendingSignals.poll() != null) this.pendingCount.decrementAndGet();
       this.activity.clear();
       this.lightCandidateChunks.clear();
+      this.recentSignals.clear();
+      this.lockPos = null;
+      this.lockUntil = 0L;
    }
 
    private static boolean isActivityInspectorEnabled() {
@@ -326,13 +389,18 @@ public final class MovementDebugV2 extends Module {
       } catch (Exception ignored) {
       }
 
-      double threshold = 0.6 + (100.0 - this.sensitivity.getValue()) * 0.012;
+      double baseThreshold = 0.6 + (100.0 - this.sensitivity.getValue()) * 0.012;
+      // Auto-adjust: background noise raises the bar so farms don't flood markers.
+      double noiseRate = this.recentSignals.size() / 10.0;
+      double threshold = baseThreshold * (1.0 + Math.min(1.0, noiseRate / 30.0));
       Immediate immediate = VertexConsumerProvider.immediate(this.allocator);
       Immediate underlayImmediate = VertexConsumerProvider.immediate(this.underlayAllocator);
       VertexConsumer consumer = immediate.getBuffer(markerLayer);
       VertexConsumer underlay = underlayImmediate.getBuffer(markerUnderlayLayer);
       float phase = (System.nanoTime() % 4_000_000_000L) / 4_000_000_000.0F;
       long now = System.nanoTime();
+      BlockPos lock = this.lockPos;
+      boolean lockActive = lock != null && now <= this.lockUntil;
       List<Map.Entry<BlockPos, ChunkActivity>> candidates = new ArrayList<>(this.activity.entrySet());
       candidates.sort((a, b) -> Double.compare(b.getValue().effectiveEvidence(), a.getValue().effectiveEvidence()));
       int rendered = 0;
@@ -343,7 +411,8 @@ public final class MovementDebugV2 extends Module {
       for (Map.Entry<BlockPos, ChunkActivity> entry : candidates) {
          BlockPos pos = entry.getKey();
          ChunkActivity score = entry.getValue();
-         double normalized = score.effectiveEvidence() / threshold;
+         double localThreshold = (lockActive && lock.getSquaredDistance(pos) <= 576L) ? threshold * 0.75 : threshold;
+         double normalized = score.effectiveEvidence() / localThreshold;
          if (normalized < 1.0 || rendered >= MAX_MARKERS) continue;
          qualified++;
          if (!score.loggedMarker) {
@@ -404,6 +473,17 @@ public final class MovementDebugV2 extends Module {
       }
       this.flagRenderer.render(event, flagRects, this.chunkColor.getValue(), 0.45f, 64.0, 65.0);
 
+      int lockDrawn = 0;
+      if (lockActive && EventItemUse.world.getChunkManager().isChunkLoaded(lock.getX() >> 4, lock.getZ() >> 4)) {
+         float pulse = (float) (0.5 + 0.5 * Math.sin(System.nanoTime() / 300_000_000.0));
+         float lx0 = (float) (lock.getX() - camera.x);
+         float ly0 = (float) (lock.getY() - camera.y);
+         float lz0 = (float) (lock.getZ() - camera.z);
+         int lockAlpha = 90 + Math.round(pulse * 120.0f);
+         emitAespirahBox(underlay, matrix, lx0, ly0, lz0, lx0 + 1.0F, ly0 + 2.0F, lz0 + 1.0F, 255, 60, 60, lockAlpha);
+         lockDrawn = 1;
+      }
+
       try {
       underlayImmediate.draw(markerUnderlayLayer);
          immediate.draw(markerLayer);
@@ -416,7 +496,7 @@ public final class MovementDebugV2 extends Module {
          double topScore = candidates.isEmpty() ? 0.0 : candidates.get(0).getValue().effectiveEvidence();
       LOGGER.info("[MovementDebugV2] RENDER status=ok trackedPoints={} topScore={} threshold={} qualifiedPoints={} unloaded={} frustumCulled={} drawnSquares={}",
             this.activity.size(), String.format(java.util.Locale.ROOT, "%.2f", topScore),
-            String.format(java.util.Locale.ROOT, "%.2f", threshold), qualified, unloaded, frustumCulled, rendered);
+            String.format(java.util.Locale.ROOT, "%.2f", threshold), qualified, unloaded, frustumCulled, rendered + lockDrawn);
       }
    }
 
@@ -528,7 +608,11 @@ public final class MovementDebugV2 extends Module {
       MECHANISM(1.8),
       MULTI_BLOCK(1.25),
       EXPLOSION(1.0),
-      BASE_LIGHT(2.0);
+      BASE_LIGHT(2.0),
+      PLAYER_SPAWN(3.2),
+      PLAYER_MOVE(2.4),
+      PARTICLE_BREAK(1.6),
+      BLOCK_EDIT(0.9);
 
       private final double weight;
       SignalType(double weight) { this.weight = weight; }

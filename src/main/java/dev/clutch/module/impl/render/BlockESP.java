@@ -6,258 +6,470 @@ import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
 import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderSetup;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.util.math.Box;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.BlockPos.Mutable;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 import dev.clutch.event.EventTarget;
-import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.event.impl.EventBlockUpdate;
+import dev.clutch.event.impl.EventChunkData;
+import dev.clutch.event.impl.EventChunkUnload;
+import dev.clutch.event.impl.EventReceivePacket;
+import dev.clutch.event.impl.EventTick;
+import dev.clutch.event.impl.EventTrace;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
-import dev.clutch.utils.misc.Up;
-import dev.clutch.auth.StrDec;
-import dev.clutch.event.impl.EventTrace;
-import dev.clutch.event.impl.EventRenderModel;
+import dev.clutch.module.impl.render.esp.ESPBlock;
+import dev.clutch.module.impl.render.esp.ESPBlockData;
+import dev.clutch.module.impl.render.esp.ESPChunk;
+import dev.clutch.module.impl.render.esp.ESPGroup;
+import dev.clutch.module.setting.BooleanSetting;
+import dev.clutch.module.setting.ModeSetting;
+import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.module.setting.StringSetting;
+import dev.clutch.utils.misc.Tf;
+import dev.clutch.utils.render.EspTracerRenderer;
 
-import dev.clutch.module.setting.Setting;
 @ModuleAnnotation(
    name = "Block ESP",
    category = Category.RENDER,
-   desc = "Highlights blocks within the selected radius"
+   desc = "Finds selected blocks through walls"
 )
 @Environment(EnvType.CLIENT)
 public class BlockESP extends Module {
-   public SliderSetting radius = new SliderSetting(this, "Radius", 30.0F, 5.0F, 60.0F, 5.0F);
-   private final BufferAllocator f642;
-   private final List<String> f640 = new CopyOnWriteArrayList<>();
-   private static RenderLayer boxLayerCache;
-   private static RenderLayer BOX_LAYER() {
-      if (boxLayerCache == null) {
-         boxLayerCache =  RenderLayer.of(
-      "block_esp", RenderSetup.builder(BlockESP.BOX_PIPELINE()).expectedBufferSize(4096).build()
-   );
-      }
-      return boxLayerCache;
-   }
-   private final List<BlockPos> f641 = new CopyOnWriteArrayList<>();
-   private static RenderPipeline boxPipelineCache;
-   private static RenderPipeline BOX_PIPELINE() {
-      if (boxPipelineCache == null) {
-         boxPipelineCache = RenderPipelines.register(
-      RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
-         .withLocation(Identifier.of("client", "block_esp"))
-         .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
-         .withCull(false)
-         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-         .withDepthWrite(false)
-         .withBlend(BlendFunction.LIGHTNING)
-         .build()
-   );
-      }
-      return boxPipelineCache;
-   }
-   private int f643;
+   public final ModeSetting shape = new ModeSetting(this, "Shape", "Lines", "Sides", "Both");
+   public final Tf lineColor = new Tf(this, "Line Color", 0x00FFC8);
+   public final Tf sideColor = new Tf(this, "Side Color", 0x00FFC8);
+   public final SliderSetting boxScale = new SliderSetting(this, "Box Scale", 0.8F, 0.05F, 1.0F, 0.05F);
+   public final SliderSetting yMax = new SliderSetting(this, "Y Max", 15.0F, -64.0F, 319.0F, 1.0F);
+   public final BooleanSetting overrideAlpha = new BooleanSetting(this, "Override Alpha", true);
+   public final SliderSetting lineAlpha = new SliderSetting(this, "Line Alpha", 255.0F, 0.0F, 255.0F, 1.0F);
+   public final SliderSetting sideAlpha = new SliderSetting(this, "Side Alpha", 255.0F, 0.0F, 255.0F, 1.0F);
+   public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", false);
+   public final BooleanSetting tracerPerBlock = new BooleanSetting(this, "Tracer Per Block", false);
+   public final Tf tracerColor = new Tf(this, "Tracer Color", 0x00FFC8);
+
+   // GUI-editable block list (comma or space separated ids). Replaces .blockesp.
+   public final StringSetting blockIds = new StringSetting(this, "Blocks",
+      "diamond_ore, deepslate_diamond_ore, ancient_debris, emerald_ore, deepslate_emerald_ore, gold_ore, deepslate_gold_ore, lapis_ore, deepslate_lapis_ore, redstone_ore, deepslate_redstone_ore, iron_ore, deepslate_iron_ore, coal_ore, deepslate_coal_ore");
    private static BlockESP instance;
 
-   private static void m675(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int cB, int cT) {
-      b.vertex(m, x0, y0, z0).color(cB);
-      b.vertex(m, x1, y0, z0).color(cB);
-      b.vertex(m, x1, y0, z1).color(cB);
+   private final Map<Long, ESPChunk> chunks = new HashMap<>();
+   private final Set<ESPGroup> groups = new HashSet<>();
+   private final ESPBlockData sharedData = new ESPBlockData("Lines", 0x00FFC8, 0x00FFC8, true, 0x00FFC8);
+   private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
+   private final ExecutorService worker = Executors.newFixedThreadPool(Math.max(2, Runtime.getRuntime().availableProcessors() / 2), task -> {
+      Thread thread = new Thread(task, "block-esp-search");
+      thread.setDaemon(true);
+      return thread;
+   });
+   private Object lastWorld;
 
-      b.vertex(m, x0, y0, z1).color(cB);
-      b.vertex(m, x0, y1, z0).color(cT);
-      b.vertex(m, x0, y1, z1).color(cT);
-      b.vertex(m, x1, y1, z1).color(cT);
-      b.vertex(m, x1, y1, z0).color(cT);
-      b.vertex(m, x0, y0, z1).color(cB);
-      b.vertex(m, x1, y0, z1).color(cB);
-      b.vertex(m, x1, y1, z1).color(cT);
-      b.vertex(m, x0, y1, z1).color(cT);
-      b.vertex(m, x1, y0, z0).color(cB);
-      b.vertex(m, x0, y0, z0).color(cB);
-      b.vertex(m, x0, y1, z0).color(cT);
-      b.vertex(m, x1, y1, z0).color(cT);
-      b.vertex(m, x0, y0, z0).color(cB);
-      b.vertex(m, x0, y0, z1).color(cB);
-      b.vertex(m, x0, y1, z1).color(cT);
-      b.vertex(m, x0, y1, z0).color(cT);
-      b.vertex(m, x1, y0, z1).color(cB);
-      b.vertex(m, x1, y0, z0).color(cB);
-      b.vertex(m, x1, y1, z0).color(cT);
-      b.vertex(m, x1, y1, z1).color(cT);
+   private static RenderLayer fillLayerCache;
+   private static RenderLayer FILL_LAYER() {
+      if (fillLayerCache == null) {
+         fillLayerCache = RenderLayer.of(
+            "block_esp_fill",
+            RenderSetup.builder(FILL_PIPELINE()).expectedBufferSize(131072).build()
+         );
+      }
+      return fillLayerCache;
+   }
+
+   private static RenderPipeline fillPipelineCache;
+   private static RenderPipeline FILL_PIPELINE() {
+      if (fillPipelineCache == null) {
+         fillPipelineCache = RenderPipelines.register(
+            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
+               .withLocation(Identifier.of("client", "block_esp_fill"))
+               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+               .withCull(false)
+               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+               .withDepthWrite(false)
+               .withBlend(BlendFunction.LIGHTNING)
+               .build()
+         );
+      }
+      return fillPipelineCache;
+   }
+
+   private static RenderLayer lineLayerCache;
+   private static RenderLayer LINE_LAYER() {
+      if (lineLayerCache == null) {
+         lineLayerCache = RenderLayer.of(
+            "block_esp_line",
+            RenderSetup.builder(LINE_PIPELINE()).expectedBufferSize(131072).build()
+         );
+      }
+      return lineLayerCache;
+   }
+
+   private static RenderPipeline linePipelineCache;
+   private static RenderPipeline LINE_PIPELINE() {
+      if (linePipelineCache == null) {
+         linePipelineCache = RenderPipelines.register(
+            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
+               .withLocation(Identifier.of("client", "block_esp_line"))
+               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.DEBUG_LINES)
+               .withCull(false)
+               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+               .withDepthWrite(false)
+               .withBlend(BlendFunction.LIGHTNING)
+               .build()
+         );
+      }
+      return linePipelineCache;
+   }
+
+   public BlockESP() {
+      super();
+      instance = this;
+      this.blockIds.onAction(this::rescan);
+      this.lineAlpha.setVisible(() -> this.overrideAlpha.getValue());
+      this.sideAlpha.setVisible(() -> this.overrideAlpha.getValue());
+      this.tracerPerBlock.setVisible(() -> this.tracers.getValue());
+   }
+
+   public static BlockESP getInstance() {
+      return instance;
+   }
+
+   public double boxScale() {
+      return this.boxScale.getValue();
+   }
+
+   public boolean overrideAlpha() {
+      return this.overrideAlpha.getValue();
+   }
+
+   public int lineAlphaEff() {
+      return this.overrideAlpha() ? Math.round(this.lineAlpha.getValue()) : 255;
+   }
+
+   public int sideAlphaEff() {
+      return this.overrideAlpha() ? Math.round(this.sideAlpha.getValue()) : 25;
+   }
+
+   public int tracerAlphaEff() {
+      return this.overrideAlpha() ? Math.round(this.lineAlpha.getValue()) : 125;
+   }
+
+   public boolean hiddenByY(int y) {
+      return y > Math.round(this.yMax.getValue());
+   }
+
+   public boolean tracerBlockedByY(double y) {
+      return y > (double) this.yMax.getValue();
+   }
+
+   public ESPBlockData getBlockData(Block block) {
+      this.sharedData.shapeMode = this.shape.getValue();
+      this.sharedData.lineRgb = this.lineColor.getValue();
+      this.sharedData.sideRgb = this.sideColor.getValue();
+      this.sharedData.tracer = true;
+      this.sharedData.tracerRgb = this.tracerColor.getValue();
+      return this.sharedData;
    }
 
    public Set<Block> getTargetBlocks() {
-      HashSet v1 = new HashSet();
-
-      for (String v3 : this.f640) {
-         Identifier v4 = Identifier.tryParse(v3);
-
-         if (v4 != null) {
-            Registries.BLOCK.getOptionalValue(v4).ifPresent(v1::add);
+      HashSet<Block> out = new HashSet<>();
+      String raw = this.blockIds.getValue();
+      if (raw == null) return out;
+      for (String part : raw.split("[,\\s]+")) {
+         String name = part.trim().toLowerCase();
+         if (name.isEmpty()) continue;
+         Identifier id = Identifier.tryParse(name.contains(":") ? name : "minecraft:" + name);
+         if (id != null) {
+            Registries.BLOCK.getOptionalValue(id).ifPresent(out::add);
          }
       }
-
-      return v1;
-   }
-
-   public int clearBlocks() {
-      int v1 = this.f640.size();
-      this.f640.clear();
-
-      this.rescan();
-      return v1;
+      return out;
    }
 
    public void rescan() {
-      this.f643 = 5;
+      this.fullRescan();
+   }
 
-      
+   private int viewDist() {
+      try {
+         return Math.max(1, EventItemUse.options.getViewDistance().getValue());
+      } catch (Exception ignored) {
+         return 8;
+      }
+   }
+
+   public void fullRescan() {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      Set<Block> targets = this.getTargetBlocks();
+      synchronized (this.chunks) {
+         this.chunks.clear();
+         this.groups.clear();
+      }
+      if (targets.isEmpty()) return;
+      ChunkPos center = EventItemUse.player.getChunkPos();
+      int vd = this.viewDist();
+      for (int dx = -vd; dx <= vd; dx++) {
+         for (int dz = -vd; dz <= vd; dz++) {
+            if (!EventItemUse.world.getChunkManager().isChunkLoaded(center.x + dx, center.z + dz)) continue;
+            WorldChunk chunk = EventItemUse.world.getChunk(center.x + dx, center.z + dz);
+            if (chunk == null || chunk.isEmpty()) continue;
+            this.searchChunk(chunk, targets);
+         }
+      }
+   }
+
+   private void searchChunk(WorldChunk chunk, Set<Block> targets) {
+      this.worker.submit(() -> {
+         try {
+            if (!this.isEnabled() || EventItemUse.world == null) return;
+            ESPChunk found = ESPChunk.searchChunk(chunk, targets, EventItemUse.world.getBottomY());
+            if (found.size() > 0) {
+               synchronized (this.chunks) {
+                  ChunkPos pos = chunk.getPos();
+                  this.chunks.put(ChunkPos.toLong(pos.x, pos.z), found);
+                  found.update();
+                  this.updateChunk(pos.x - 1, pos.z);
+                  this.updateChunk(pos.x + 1, pos.z);
+                  this.updateChunk(pos.x, pos.z - 1);
+                  this.updateChunk(pos.x, pos.z + 1);
+               }
+            }
+         } catch (Throwable ignored) {
+         }
+      });
+   }
+
+   private void updateChunk(int x, int z) {
+      ESPChunk chunk = this.chunks.get(ChunkPos.toLong(x, z));
+      if (chunk != null) {
+         chunk.update();
+      }
+   }
+
+   private void updateBlock(int x, int y, int z) {
+      ESPChunk chunk = this.chunks.get(ChunkPos.toLong(x >> 4, z >> 4));
+      if (chunk != null) {
+         chunk.update(x, y, z);
+      }
+   }
+
+   public ESPBlock getBlock(int x, int y, int z) {
+      ESPChunk chunk = this.chunks.get(ChunkPos.toLong(x >> 4, z >> 4));
+      return chunk == null ? null : chunk.get(x, y, z);
+   }
+
+   public ESPGroup newGroup(Block block) {
+      synchronized (this.chunks) {
+         ESPGroup group = new ESPGroup(this, block);
+         this.groups.add(group);
+         return group;
+      }
+   }
+
+   public void removeGroup(ESPGroup group) {
+      synchronized (this.chunks) {
+         this.groups.remove(group);
+      }
+   }
+
+   @Override
+   protected void onEnable() {
+      this.lastWorld = EventItemUse.world;
+      this.fullRescan();
+      super.onEnable();
    }
 
    @Override
    protected void onDisable() {
-
-      this.f641.clear();
-      this.f643 = 0;
+      super.onDisable();
+      synchronized (this.chunks) {
+         this.chunks.clear();
+         this.groups.clear();
+      }
    }
 
    @EventTarget
-   public void onRender3D(EventTrace e) {
-      if (EventItemUse.world != null && EventItemUse.player != null) {
-
-         if (!this.f641.isEmpty()) {
-            Immediate v2 = VertexConsumerProvider.immediate(this.f642);
-            Matrix4f v3 = e.getMatrixStack().peek().getPositionMatrix();
-            Vec3d v4 = EventItemUse.gameRenderer.getCamera().getCameraPos();
-            int v5 = Up.fade(1);
-            int v6 = Up.replAlpha(v5, 0.7F);
-            int v7 = Up.replAlpha(v5, 0.0F);
-            VertexConsumer v8 = v2.getBuffer(BOX_LAYER());
-            Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
-
-            for (BlockPos v10 : this.f641) {
-               if (frustum != null && !frustum.isVisible(new Box(v10))) continue;
-               float v11 = (float)((double)v10.getX() - v4.x);
-               float v12 = (float)((double)v10.getY() - v4.y);
-               float v13 = (float)((double)v10.getZ() - v4.z);
-
-               float v17 = v11 + 1.0F;
-               float var10006 = v12 + 1.0F;
-               float var10007 = v13 + 1.0F;
-
-               m675(v8, v3, v11, v12, v13, v17, var10006, var10007, v6, v7);
-            }
-
-            v2.draw();
-            return;
+   public void onTick(EventTick event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) {
+         synchronized (this.chunks) {
+            this.chunks.clear();
+            this.groups.clear();
          }
+         this.lastWorld = null;
+         return;
       }
-   }
-
-   public boolean addBlock(Block block) {
-
-      String v2 = Registries.BLOCK.getId(block).toString();
-      if (this.f640.contains(v2)) {
-         return false;
-      } else {
-         this.f640.add(v2);
-         this.rescan();
-
-         return true;
+      // Dimension switch / relog: rebuild everything.
+      if (this.lastWorld != EventItemUse.world) {
+         this.lastWorld = EventItemUse.world;
+         this.fullRescan();
       }
-   }
-
-   public BlockESP() {
-      this.f642 = new BufferAllocator(262144);
-      this.f643 = 0;
-      instance = this;
-   }
-
-   public static BlockESP getInstance() {
-
-      return instance;
    }
 
    @EventTarget
-   public void onTick(EventRenderModel e) {
-      if (EventItemUse.world != null && EventItemUse.player != null) {
-         Set v2 = this.getTargetBlocks();
-         if (v2.isEmpty()) {
-            this.f641.clear();
-         } else {
+   public void onChunkData(EventChunkData event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      if (event.getChunk() == null) return;
+      Set<Block> targets = this.getTargetBlocks();
+      if (targets.isEmpty()) return;
+      this.searchChunk(event.getChunk(), targets);
+   }
 
-            if (++this.f643 >= 5) {
-               this.f643 = 0;
-               ArrayList v3 = new ArrayList();
-               int v4 = this.radius.getValue().intValue();
-               int v5 = EventItemUse.player.getBlockX();
-               int v6 = EventItemUse.player.getBlockY();
-               int v7 = EventItemUse.player.getBlockZ();
-               int v8 = EventItemUse.world.getBottomY();
-
-               int v9 = EventItemUse.world.getTopYInclusive();
-               Mutable v10 = new Mutable();
-
-               label60:
-               for (int v11 = v5 - v4; v11 <= v5 + v4; v11++) {
-                  for (int v12 = v7 - v4; v12 <= v7 + v4; v12++) {
-                     if (EventItemUse.world.isChunkLoaded(v11 >> 4, v12 >> 4)) {
-                        for (int v13 = Math.max(v8, v6 - v4); v13 <= Math.min(v9, v6 + v4); v13++) {
-                           v10.set(v11, v13, v12);
-                           Block v14 = EventItemUse.world.getBlockState(v10).getBlock();
-                           if (v2.contains(v14)) {
-                              v3.add(v10.toImmutable());
-                              if (v3.size() >= 2000) {
-                                 break label60;
-                              }
-                           }
-                        }
+   @EventTarget
+   public void onBlockUpdate(EventBlockUpdate event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      BlockPos bp = event.getPos();
+      BlockState oldState = event.getOldState();
+      BlockState newState = event.getNewState();
+      if (bp == null || oldState == null || newState == null) return;
+      Set<Block> targets = this.getTargetBlocks();
+      if (targets.isEmpty()) return;
+      Block oldBlock = oldState.getBlock();
+      Block newBlock = newState.getBlock();
+      boolean added = targets.contains(newBlock) && !targets.contains(oldBlock);
+      boolean removed = !added && !targets.contains(newBlock) && targets.contains(oldBlock);
+      if (!added && !removed) return;
+      int bx = bp.getX();
+      int by = bp.getY();
+      int bz = bp.getZ();
+      int chunkX = bx >> 4;
+      int chunkZ = bz >> 4;
+      long key = ChunkPos.toLong(chunkX, chunkZ);
+      this.worker.submit(() -> {
+         try {
+            if (!this.isEnabled() || EventItemUse.world == null || EventItemUse.player == null) return;
+            synchronized (this.chunks) {
+               ESPChunk chunk = this.chunks.get(key);
+               if (chunk == null) {
+                  chunk = new ESPChunk(chunkX, chunkZ);
+                  if (chunk.shouldBeDeleted(EventItemUse.player.getChunkPos(), this.viewDist() + 1)) return;
+                  this.chunks.put(key, chunk);
+               }
+               Mutable cursor = new Mutable();
+               cursor.set(bx, by, bz);
+               if (added) {
+                  chunk.add(cursor);
+               } else {
+                  chunk.remove(cursor);
+               }
+               for (int x = -1; x <= 1; x++) {
+                  for (int z = -1; z <= 1; z++) {
+                     for (int y = -1; y <= 1; y++) {
+                        if (x == 0 && y == 0 && z == 0) continue;
+                        this.updateBlock(bx + x, by + y, bz + z);
                      }
                   }
                }
+            }
+         } catch (Throwable ignored) {
+         }
+      });
+   }
 
-               this.f641.clear();
-               this.f641.addAll(v3);
+   @EventTarget
+   public void onChunkUnload(EventChunkUnload event) {
+      ChunkPos pos = event.getPos();
+      if (pos == null) return;
+      synchronized (this.chunks) {
+         ESPChunk chunk = this.chunks.remove(ChunkPos.toLong(pos.x, pos.z));
+         if (chunk != null && chunk.blocks != null) {
+            for (ESPBlock block : new ArrayList<>(chunk.blocks.values())) {
+               if (block.group != null) {
+                  block.group.remove(block, false);
+               }
+               block.loaded = false;
             }
          }
-      } else {
-         this.f641.clear();
       }
    }
 
-   public boolean removeBlock(Block block) {
-      List result = this.f640;
-
-      Identifier temp1 = Registries.BLOCK.getId(block);
-
-      boolean v2 = result.remove(temp1.toString());
-      if (v2) {
-         this.rescan();
+   @EventTarget
+   public void onRender3D(EventTrace event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
+      Vec3d eye = EventItemUse.gameRenderer.getCamera().getCameraPos();
+      ChunkPos center = EventItemUse.player.getChunkPos();
+      int vd = this.viewDist() + 1;
+      synchronized (this.chunks) {
+         List<ESPChunk> painters = new ArrayList<>();
+         var it = this.chunks.entrySet().iterator();
+         while (it.hasNext()) {
+            ESPChunk chunk = it.next().getValue();
+            if (chunk.shouldBeDeleted(center, vd)) {
+               if (chunk.blocks != null) {
+                  for (ESPBlock block : new ArrayList<>(chunk.blocks.values())) {
+                     if (block.group != null) {
+                        block.group.remove(block, false);
+                     }
+                     block.loaded = false;
+                  }
+               }
+               it.remove();
+            } else {
+               painters.add(chunk);
+            }
+         }
+         painters.sort((a, b) -> Double.compare(b.distanceSq(eye), a.distanceSq(eye)));
+         Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+         Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
+         VertexConsumer fill = immediate.getBuffer(FILL_LAYER());
+         VertexConsumer lines = immediate.getBuffer(LINE_LAYER());
+         for (ESPChunk chunk : painters) {
+            chunk.render(matrix, eye, fill, lines);
+         }
+         immediate.draw();
       }
-
-      return v2;
    }
 
-   
+   @EventTarget
+   public void onRenderTracers(EventReceivePacket event) {
+      if (!this.tracers.getValue() || EventItemUse.world == null || EventItemUse.player == null) return;
+      if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
+      Vec3d eye = EventItemUse.gameRenderer.getCamera().getCameraPos();
+      int tA = this.tracerAlphaEff();
+      synchronized (this.chunks) {
+         List<ESPGroup> ordered = new ArrayList<>(this.groups);
+         ordered.sort((a, b) -> Double.compare(b.distanceSq(eye), a.distanceSq(eye)));
+         for (ESPGroup group : ordered) {
+            ESPBlockData data = this.getBlockData(group.getBlock());
+            if (!data.tracer) continue;
+            int[] c = ESPBlock.rgba(data.tracerRgb, tA);
+            int packed = c[0] << 16 | c[1] << 8 | c[2];
+            if (this.tracerPerBlock.getValue()) {
+               for (ESPBlock b : new ArrayList<>(group.getBlocks())) {
+                  if (this.tracerBlockedByY((double) b.y + 0.5D)) continue;
+                  EspTracerRenderer.draw(event.getDrawContext(),
+                     new Vec3d((double) b.x + 0.5D, (double) b.y + 0.5D, (double) b.z + 0.5D), packed, tA);
+               }
+            } else {
+               if (group.getBlocks().isEmpty() || this.tracerBlockedByY(group.centroidY())) continue;
+               EspTracerRenderer.draw(event.getDrawContext(),
+                  new Vec3d(group.centroidX(), group.centroidY(), group.centroidZ()), packed, tA);
+            }
+         }
+      }
+   }
 }
