@@ -14,7 +14,6 @@ import dev.clutch.command.Command;
 import dev.clutch.command.impl.WayCommand;
 import dev.clutch.command.impl.BaritoneCommand;
 import dev.clutch.command.impl.BindCommand;
-import dev.clutch.command.impl.BlockespCommand;
 import dev.clutch.command.impl.CfgCommand;
 import dev.clutch.command.impl.FriendCommand;
 import dev.clutch.command.impl.GpsCommand;
@@ -123,8 +122,6 @@ public class CommandManager {
    public void init() {
       this.register(new WayCommand());
       this.register(new BindCommand());
-
-      this.register(new BlockespCommand());
 
       this.register(new CfgCommand());
       this.register(new FriendCommand());

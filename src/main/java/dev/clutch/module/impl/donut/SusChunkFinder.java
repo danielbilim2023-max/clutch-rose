@@ -8,6 +8,7 @@ import dev.clutch.event.impl.EventSync;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
 import dev.clutch.utils.render.ChunkFlagRenderer;
+import dev.clutch.utils.render.SusCrazyRenderer;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -74,8 +75,7 @@ public class SusChunkFinder extends Module {
    public final BooleanSetting rotatedDeepslate = new BooleanSetting(this, "Rotated Deepslate", true);
    public final BooleanSetting playerBlocks = new BooleanSetting(this, "Player Blocks", true);
 
-   // Player-only utility blocks. Villages can contain workstations, so each
-   // hit is weighted lightly and the flag streak filters one-off rooms.
+   // Player-only utility blocks, weighted by how certain they are.
    private static final Set<Block> PLAYER_BLOCKS = Set.of(
       Blocks.CRAFTING_TABLE, Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER,
       Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST, Blocks.BARREL,
@@ -91,7 +91,6 @@ public class SusChunkFinder extends Module {
    public final ConcurrentHashMap<ChunkPos, Set<BlockPos>> chunkDeepslateMap = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Integer> chunkGrowthCounts = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Boolean> chunkHasFullyGrown = new ConcurrentHashMap<>();
-   public final ConcurrentHashMap<ChunkPos, Integer> flagStreak = new ConcurrentHashMap<>();
 
    private ExecutorService executor;
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
@@ -173,7 +172,6 @@ public class SusChunkFinder extends Module {
       this.chunkDeepslateMap.clear();
       this.chunkGrowthCounts.clear();
       this.chunkHasFullyGrown.clear();
-      this.flagStreak.clear();
       this.lastVerified.clear();
       this.lastSweepMs = 0L;
    }
@@ -262,7 +260,6 @@ public class SusChunkFinder extends Module {
          this.loadedChunkPositions.remove(pos);
          this.lastVerified.remove(pos);
          this.flaggedChunks.remove(pos);
-         this.flagStreak.remove(pos);
          int simDist = Math.round(this.simulationDistance.getValue());
          int previousGrowth = this.chunkGrowthCounts.getOrDefault(pos, 0);
          boolean previousGrown = Boolean.TRUE.equals(this.chunkHasFullyGrown.get(pos));
@@ -369,8 +366,8 @@ public class SusChunkFinder extends Module {
       }
 
       ScanResult result = this.scanChunkBlocks(chunkPos, chunk);
-      // Composite heat: mature growth + weighted player blocks (capped) +
-      // a bonus for clustered rotated deepslate (never generates rotated).
+      // Extra heat on top of the original growth heat: weighted player
+      // blocks (capped) plus a bonus for clustered rotated deepslate.
       int heat = result.growthCount + Math.min(12, result.playerBlocks) * 2
          + (result.deepslatePositions.size() >= 2 ? 2 : 0);
       this.chunkGrowthCounts.put(chunkPos, heat);
@@ -408,9 +405,6 @@ public class SusChunkFinder extends Module {
          return;
       }
       int minSensitivity = Math.round(this.sensitivity.getValue());
-      boolean strict = this.strictFilter.getValue();
-      int needNeighbors = strict ? 3 : 2;
-      int needStreak = strict ? 3 : 2;
       List<ChunkPos> out = new ArrayList<>();
       for (Entry<ChunkPos, Integer> entry : this.chunkHeatmap.entrySet()) {
          ChunkPos pos = entry.getKey();
@@ -429,21 +423,13 @@ public class SusChunkFinder extends Module {
                }
             }
 
-            if (neighborCount >= needNeighbors) {
+            if (neighborCount >= 3) {
                out.add(pos);
             }
          }
       }
-      // A chunk must repeat to stay flagged: one-off heat spikes fade out.
-      for (ChunkPos p : new ArrayList<>(this.flagStreak.keySet())) {
-         if (!out.contains(p)) this.flagStreak.remove(p);
-      }
-      List<ChunkPos> confirmed = new ArrayList<>();
-      for (ChunkPos p : out) {
-         if (this.flagStreak.merge(p, 1, Integer::sum) >= needStreak) confirmed.add(p);
-      }
       this.flaggedChunks.clear();
-      this.flaggedChunks.addAll(confirmed);
+      this.flaggedChunks.addAll(out);
    }
 
    public void addTrackedChunk(ChunkPos pos) {
@@ -670,6 +656,9 @@ public class SusChunkFinder extends Module {
       }
 
       immediate.draw(RenderLayers.debugFilledBox());
+
+      // Crazy layer: moon circle, beams, shockwave and rising motes over flags.
+      SusCrazyRenderer.render(event, this.flaggedChunks, this.renderY.getValue(), this.chunkColor.getValue(), alphaVal, frustum, cameraPos);
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {
