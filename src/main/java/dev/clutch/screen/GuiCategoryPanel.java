@@ -18,6 +18,7 @@ import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import dev.clutch.ui.DraggableWidget;
+import dev.clutch.ui.icon.GuiIcons;
 import dev.clutch.utils.misc.Up;
 import dev.clutch.auth.StrDec;
 import dev.clutch.alt.AltManager;
@@ -39,6 +40,7 @@ import dev.clutch.utils.discord.An;
 import dev.clutch.utils.misc.To;
 @Environment(EnvType.CLIENT)
 public class GuiCategoryPanel extends Screen implements IMinecraft {
+   private final GuiIcons.Motion importIconMotion = new GuiIcons.Motion();
    private float f1065;
    private float f1048;
    private static final float ROW_GAP = 4.0F;
@@ -691,20 +693,15 @@ public class GuiCategoryPanel extends Screen implements IMinecraft {
                Up.replAlpha(v67, v58),
                v55
             );
-            Hu.icon.drawCentered("o", v46 + v42 / 2.0F, v45 + v43 / 2.0F - 2.7F, 6.0F, v68);
+            GuiIcons.draw(GuiIcons.Icon.STAR, v46 + 3.0F, v45 + 3.0F, 10.0F, v68,
+               v35.favoriteIcon, v50, true);
             vs.ys.rect(v44, v45, v42, v43, Up.getColor(255, v58 * (0.015F + 0.025F * v53)), 3.0F);
-            Hu.icon
-               .drawCentered(
-                  "W",
-                  v44 + v42 / 2.0F + 0.15F,
-                  v45 + 4.6F,
-                  7.0F,
+            GuiIcons.draw(GuiIcons.Icon.TRASH, v44 + 3.0F, v45 + 3.0F, 10.0F,
                   Up.overCol(
                      Up.getColor(255, 255, 255, v58 * 0.5F),
                      Up.getColor(255, 125, 125, v58 * 0.9F),
                      v53
-                  )
-               );
+                  ), v35.deleteIcon, v49, true);
             if (!v36) {
                this.f1066.add(new float[]{v60, v39, v61 - v42 * 2.0F - 16.0F, 20.0F});
                this.f1067.add(new float[]{v44, v45, v42, v43});
@@ -774,7 +771,8 @@ public class GuiCategoryPanel extends Screen implements IMinecraft {
       this.f1025.update();
       float v88 = PacketUtil.clamp(this.f1025.get(), 0.0F, 1.0F);
       vs.ys.rect(this.f1031, this.f1032, this.f1033, this.f1034, Up.getColor(255, v13 * (0.015F + 0.04F * v88)), 4.0F);
-      Hu.icon.draw("l", this.f1031 + 6.25F, this.f1032 + 6.3F, 8.0F, Up.getColor(255, v13 * (0.35F + 0.3F * v88)));
+      GuiIcons.draw(GuiIcons.Icon.UPLOAD, this.f1031 + 4.5F, this.f1032 + 4.0F, 12.0F,
+         Up.getColor(255, v13 * (0.35F + 0.3F * v88)), this.importIconMotion, v88 > 0.5F, true);
       this.f1022.run(PacketUtil.isHovered(this.m1349(), this.m1350(), this.f1054, this.f1055, this.f1056, this.f1057) ? 1.0 : 0.0, 0.18, ap.QUAD_OUT, true);
       this.f1023.run(PacketUtil.isHovered(this.m1349(), this.m1350(), this.f1058, this.f1059, this.f1060, this.f1061) ? 1.0 : 0.0, 0.18, ap.QUAD_OUT, true);
       this.f1022.update();
@@ -813,6 +811,8 @@ public class GuiCategoryPanel extends Screen implements IMinecraft {
 
    @Environment(EnvType.CLIENT)
    private static final class bo {
+      final GuiIcons.Motion favoriteIcon = new GuiIcons.Motion();
+      final GuiIcons.Motion deleteIcon = new GuiIcons.Motion();
       boolean hasOff;
       final Animation fav;
       final Animation del;

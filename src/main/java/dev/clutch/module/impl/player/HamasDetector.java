@@ -10,6 +10,7 @@ import dev.clutch.event.impl.EventStep;
 import dev.clutch.event.impl.EventSync;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
+import dev.clutch.event.impl.EventReceivePacket;
 import dev.clutch.event.impl.EventChunkData;
 import dev.clutch.event.impl.EventChunkUnload;
 import dev.clutch.event.impl.EventBlockUpdate;
@@ -50,8 +51,6 @@ import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.render.Frustum;
-import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.RenderSetup;
 import net.minecraft.client.render.VertexConsumer;
@@ -59,11 +58,11 @@ import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.text.Text;
 import net.minecraft.world.LightType;
 import net.minecraft.util.Identifier;
 import dev.clutch.utils.light.ChunkLightCache;
@@ -73,7 +72,6 @@ import dev.clutch.utils.light.LightSectionStatus;
 import net.minecraft.registry.Registries;
 import dev.clutch.module.impl.misc.ActivityInspector;
 import org.joml.Matrix4f;
-import dev.clutch.module.impl.render.Optimization;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -92,14 +90,11 @@ public final class HamasDetector extends Module {
    private static final long SIGNAL_COOLDOWN_NANOS = 450_000_000L;
    private static final long RETENTION_NANOS = 75_000_000_000L;
 
-   private static RenderPipeline markerPipeline;
-   private static RenderLayer markerLayer;
-   private static RenderLayer markerUnderlayLayer;
    private static RenderPipeline pillarPipeline;
    private static RenderLayer pillarLayer;
    public final SliderSetting scanRadius = new SliderSetting(this, "Scan Radius", 14.0F, 4.0F, 48.0F, 1.0F);
-   public final SliderSetting baseSensitivity = new SliderSetting(this, "Sensitivity", 25.0F, 1.0F, 30.0F, 1.0F);
-   public final SliderSetting scanBudget = new SliderSetting(this, "Scan Budget", 8.0F, 1.0F, 64.0F, 1.0F);
+   public final SliderSetting baseSensitivity = new SliderSetting(this, "Sensitivity", 28.0F, 1.0F, 30.0F, 1.0F);
+   public final SliderSetting scanBudget = new SliderSetting(this, "Scan Budget", 32.0F, 1.0F, 64.0F, 1.0F);
    private final SliderSetting renderAlpha = new SliderSetting("Alpha", 190.0F, 1.0F, 255.0F, 1.0F);
    private final BooleanSetting strictMode = new BooleanSetting("Strict Mode", false);
    private final BooleanSetting amethystAlignment = new BooleanSetting("Amethyst Alignment", true);
@@ -126,7 +121,6 @@ public final class HamasDetector extends Module {
    private final BooleanSetting ignoreTrialChambers = new BooleanSetting("Ignore Trial Chambers", false);
    private final SliderSetting trialChamberThreshold = new SliderSetting("Trial Chamber Threshold", 50.0F, 1.0F, 500.0F, 1.0F);
    private final BooleanSetting bypass = new BooleanSetting("Bypass", true);
-   private final BooleanSetting showLitOnly = new BooleanSetting("Media Chunk +", true);
    private final BooleanSetting activityHighlight = new BooleanSetting("Activity", true);
    private final SliderSetting activityRadius = new SliderSetting("Activity Radius", 64.0F, 16.0F, 256.0F, 1.0F);
    public final Tf activityColor = new Tf(this, "Activity Color", new Color(255, 40, 40, 255).getRGB());
@@ -138,6 +132,7 @@ public final class HamasDetector extends Module {
    private final BooleanSetting forceLoad = new BooleanSetting("Force Load", true);
    public final Tf chunkColor = new Tf(this, "Chunk Color", new Color(255, 45, 95).getRGB());
    public final Sf testPillarButton = new Sf(this, "Test Pillar (60s)", this::startTestPillar);
+   public final Sf rescanBestButton = new Sf(this, "Rescan Best", this::rescanBest);
 
    public final MultiSetting structures = new MultiSetting(this, "Structure Checks",
       this.oneByOneHoles, this.oneByOneShafts, this.threeByThreePockets, this.sealedBases,
@@ -146,7 +141,7 @@ public final class HamasDetector extends Module {
       this.kelp, this.caveVines, this.vines, this.amethyst, this.bamboo, this.cocoa,
       this.beeNest, this.torchLight, this.itemPiles, this.bypass);
    public final MultiSetting behavior = new MultiSetting(this, "Behavior",
-      this.strictMode, this.ignoreTrialChambers, this.showLitOnly, this.activityHighlight,
+      this.strictMode, this.ignoreTrialChambers, this.activityHighlight,
       this.frontPriority, this.autoMarkRaided, this.forceLoad);
    public final MultiSetting alignment = new MultiSetting(this, "Alignment",
       this.amethystAlignment, this.mediaFinderAlignment);
@@ -162,13 +157,19 @@ public final class HamasDetector extends Module {
    private final Map<Long, BaseCandidate> baseCandidates = new HashMap<>();
    private final Map<Long, BaseEvidence> baseEvidence = new HashMap<>();
    private final Map<Long, BaseCluster> clustersByLeader = new HashMap<>();
+   private BaseCluster bestDetection;
+   private boolean bestDetectionLocked;
+   private boolean scanStarted;
+   private boolean rescanPending;
+   private ChunkPos scanCenter;
+   private int scanRadiusChunks;
+   private int detectionsInArea;
+   private int candidateChunksInArea;
    private final Set<Long> activeClusters = ConcurrentHashMap.newKeySet();
    private final Set<Long> raidedChunks = new HashSet<>();
    private final Map<Long, Integer> clusterPeaks = new HashMap<>();
    private final Map<Long, List<Long>> previousClusterMembers = new HashMap<>();
    private final Map<Long, Integer> collapseTicks = new HashMap<>();
-   private final BufferAllocator allocator = new BufferAllocator(131072);
-   private final BufferAllocator underlayAllocator = new BufferAllocator(65536);
    private final BufferAllocator pillarAllocator = new BufferAllocator(65536);
    private long worldKey;
    private long lastRenderStatusLogMs;
@@ -177,7 +178,6 @@ public final class HamasDetector extends Module {
    private double testPillarX;
    private double testPillarZ;
    private static volatile long lastSignalLogNanos;
-   private static volatile boolean pipelineReadyLogged;
    private int baseScanTick;
    private int lastScanCenterX = Integer.MIN_VALUE;
    private int lastScanCenterZ = Integer.MIN_VALUE;
@@ -215,15 +215,21 @@ public final class HamasDetector extends Module {
 
       Object packet = event.getPacket();
       if (this.bypass.getValue()) {
-         if (packet instanceof ChunkDataS2CPacket chunk) {
+         if (!isActivityInspectorEnabled() && packet instanceof ChunkDataS2CPacket chunk) {
             ChunkPacketIntake.offer(chunk.getChunkX(), chunk.getChunkZ(), chunk.getLightData());
-         } else if (packet instanceof LightUpdateS2CPacket light) {
+         } else if (!isActivityInspectorEnabled() && packet instanceof LightUpdateS2CPacket light) {
             ChunkPacketIntake.offer(light.getChunkX(), light.getChunkZ(), light.getData());
+            queueBaseScan(light.getChunkX(), light.getChunkZ());
+         } else if (packet instanceof LightUpdateS2CPacket light) {
             queueBaseScan(light.getChunkX(), light.getChunkZ());
          }
       }
       if (packet instanceof ChunkDataS2CPacket chunkData) {
          queueBaseScan(chunkData.getChunkX(), chunkData.getChunkZ());
+      } else if (packet instanceof ChunkDeltaUpdateS2CPacket delta) {
+         enqueueLocalizedUpdate(delta);
+      } else if (packet instanceof BlockEventS2CPacket blockEvent) {
+         enqueueBlockEvent(blockEvent);
       }
    }
 
@@ -244,6 +250,11 @@ public final class HamasDetector extends Module {
          int chunkZ = pos.getZ() >> 4;
          this.scannedBaseChunks.remove(ChunkPos.toLong(chunkX, chunkZ));
          queueBaseScan(chunkX, chunkZ);
+         BlockState oldState = event.getOldState();
+         BlockState newState = event.getNewState();
+         if (pos.getY() < 48 && oldState != null && newState != null && !oldState.isAir() && newState.isAir()) {
+            enqueue(pos, SignalType.MINING);
+         }
       }
    }
 
@@ -262,9 +273,9 @@ public final class HamasDetector extends Module {
    private void enqueueLocalizedUpdate(ChunkDeltaUpdateS2CPacket packet) {
       List<BlockPos> changed = new ArrayList<>();
       packet.visitUpdates((pos, state) -> {
-         if (changed.size() < 128) changed.add(pos.toImmutable());
+         if (changed.size() < 128 && pos.getY() < 48 && state.isAir()) changed.add(pos.toImmutable());
       });
-      if (changed.size() < 4) return;
+      if (changed.size() < 2) return;
 
       int minX = Integer.MAX_VALUE;
       int minY = Integer.MAX_VALUE;
@@ -280,7 +291,7 @@ public final class HamasDetector extends Module {
          maxY = Math.max(maxY, pos.getY());
          maxZ = Math.max(maxZ, pos.getZ());
       }
-      if (maxX - minX > 8 || maxY - minY > 6 || maxZ - minZ > 8) return;
+      if (maxX - minX > 12 || maxY - minY > 8 || maxZ - minZ > 12) return;
       for (BlockPos pos : changed) enqueue(pos, SignalType.MULTI_BLOCK);
    }
 
@@ -334,18 +345,32 @@ public final class HamasDetector extends Module {
       ChunkPos currentChunk = EventItemUse.player.getChunkPos();
       boolean jumped = this.lastPlayerChunk != null && chebyshev(currentChunk, this.lastPlayerChunk) > 32;
       if (jumped) {
-         clearState();
+         clearState(false);
          queueNearbyLoadedChunks();
       }
       this.lastPlayerChunk = currentChunk;
       int tick = ++this.baseScanTick;
-      if (tick % 100 == 0) unloadFarChunks(currentChunk);
-      if (tick % 200 == 0) {
+      if (tick % 100 == 0 && !this.scanStarted) unloadFarChunks(currentChunk);
+      if (tick % 200 == 0 && !this.scanStarted) {
          if (this.forceLoad.getValue() && this.savedRenderDistance != null) applyLoadBoost();
          queueNearbyLoadedChunks();
       }
+      if (this.bypass.getValue() && !isActivityInspectorEnabled()) {
+         ChunkLightCache.tick(EventItemUse.world);
+      }
+      this.processPendingSignals();
       this.scanQueuedChunks(Math.round(this.scanBudget.getValue()));
+      if (this.scanStarted && this.baseScanQueue.isEmpty() && this.queuedBaseScans.isEmpty()) {
+         this.scanStarted = false;
+         recalcClusters();
+         LOGGER.info("[HamasDetector] SCAN complete center={},{} radius={} scannedChunks={} areaSites={} areaChunks={} locked={}",
+            this.scanCenter == null ? "none" : this.scanCenter.x,
+            this.scanCenter == null ? "none" : this.scanCenter.z,
+            this.scanRadiusChunks, this.scannedBaseChunks.size(), this.detectionsInArea,
+            this.candidateChunksInArea, this.bestDetectionLocked);
+      }
       if (tick % 10 == 0) {
+         this.collectLightCandidates();
          recalcClusters();
          updateActivity();
          autoMarkRaided();
@@ -360,6 +385,29 @@ public final class HamasDetector extends Module {
       if (weakest != null) this.activity.remove(weakest.getKey());
    }
 
+   private void processPendingSignals() {
+      long now = System.nanoTime();
+      for (int processed = 0; processed < 256; processed++) {
+         Signal signal = this.pendingSignals.poll();
+         if (signal == null) break;
+         this.pendingCount.decrementAndGet();
+         ChunkActivity score = this.activity.get(signal.pos());
+         if (score == null) {
+            if (this.activity.size() >= MAX_MARKERS) this.removeWeakest();
+            score = new ChunkActivity(now);
+            this.activity.put(signal.pos(), score);
+         }
+         score.add(signal.type(), now);
+      }
+
+      var iterator = this.activity.entrySet().iterator();
+      while (iterator.hasNext()) {
+         ChunkActivity score = iterator.next().getValue();
+         score.decay(now);
+         if (now - score.lastSeen > RETENTION_NANOS || score.evidence < 0.05) iterator.remove();
+      }
+   }
+
    @EventTarget
    public void onWorldSync(EventSync event) {
       clearState();
@@ -367,6 +415,10 @@ public final class HamasDetector extends Module {
    }
 
    private void clearState() {
+      clearState(true);
+   }
+
+   private void clearState(boolean clearBestDetection) {
       while (this.pendingSignals.poll() != null) this.pendingCount.decrementAndGet();
       this.activity.clear();
       this.lightCandidateChunks.clear();
@@ -386,6 +438,16 @@ public final class HamasDetector extends Module {
       this.lastScanCenterX = Integer.MIN_VALUE;
       this.lastScanCenterZ = Integer.MIN_VALUE;
       this.lastPlayerChunk = null;
+      this.detectionsInArea = 0;
+      this.candidateChunksInArea = 0;
+      this.scanStarted = false;
+      this.scanCenter = null;
+      this.scanRadiusChunks = 0;
+      if (clearBestDetection) {
+         this.bestDetection = null;
+         this.bestDetectionLocked = false;
+         this.rescanPending = false;
+      }
    }
 
    private void unloadFarChunks(ChunkPos center) {
@@ -481,6 +543,51 @@ public final class HamasDetector extends Module {
          this.clustersByLeader.put(leader, new BaseCluster(leader, minX, maxX, minZ, maxZ, clusterScore,
             centroidX, centroidZ, amethystScore, radius + 12.0, deepAmethyst, List.copyOf(members)));
       }
+      this.updateBestDetection();
+   }
+
+   private void updateBestDetection() {
+      ChunkPos center = this.scanCenter != null ? this.scanCenter
+         : EventItemUse.player == null ? null : EventItemUse.player.getChunkPos();
+      if (center == null) return;
+      int radius = this.scanRadiusChunks > 0 ? this.scanRadiusChunks
+         : Math.max(4, Math.round(this.scanRadius.getValue()));
+      this.candidateChunksInArea = 0;
+      for (long key : this.baseCandidates.keySet()) {
+         ChunkPos pos = new ChunkPos(key);
+         if (Math.max(Math.abs(pos.x - center.x), Math.abs(pos.z - center.z)) <= radius) {
+            this.candidateChunksInArea++;
+         }
+      }
+
+      List<BaseCluster> inArea = this.clustersByLeader.values().stream()
+         .filter(cluster -> cluster.members.stream().anyMatch(key -> {
+            ChunkPos pos = new ChunkPos(key);
+            return Math.max(Math.abs(pos.x - center.x), Math.abs(pos.z - center.z)) <= radius;
+         }))
+         .sorted(Comparator.comparingInt((BaseCluster cluster) -> cluster.score).reversed()
+            .thenComparing(Comparator.comparingInt((BaseCluster cluster) -> cluster.members.size()).reversed())
+            .thenComparingLong(cluster -> cluster.leader))
+         .toList();
+      this.detectionsInArea = inArea.size();
+      if (this.scanStarted || (this.bestDetectionLocked && !this.rescanPending)) return;
+      if (inArea.isEmpty()) {
+         if (this.rescanPending) {
+            this.rescanPending = false;
+            this.bestDetectionLocked = this.bestDetection != null;
+            LOGGER.info("[HamasDetector] RESCAN complete result=none retainedPrevious={}", this.bestDetection != null);
+         }
+         return;
+      }
+
+      BaseCluster strongest = inArea.get(0);
+      boolean replacing = this.bestDetection != null;
+      this.bestDetection = strongest;
+      this.bestDetectionLocked = true;
+      this.rescanPending = false;
+      LOGGER.info("[HamasDetector] BEST_DETECTION latched chunk={},{} score={} areaSites={} areaChunks={} replacedPrevious={}",
+         ChunkPos.getPackedX(strongest.leader), ChunkPos.getPackedZ(strongest.leader),
+         strongest.score, this.detectionsInArea, this.candidateChunksInArea, replacing);
    }
 
    private double[] clusterCenter(BaseCluster cluster) {
@@ -611,6 +718,13 @@ public final class HamasDetector extends Module {
       return inspector != null && inspector.isEnabled();
    }
 
+   @EventTarget
+   public void onRenderHud(EventReceivePacket event) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      String label = "HD: " + this.detectionsInArea + " sites / " + this.candidateChunksInArea + " chunks";
+      event.getDrawContext().drawTextWithShadow(EventItemUse.textRenderer, Text.literal(label), 8, 8, 0xFFE9E9EE);
+   }
+
    private void collectLightCandidates() {
       if (EventItemUse.player == null || EventItemUse.world == null) return;
       ActivityInspector inspector = ActivityInspector.getInstance();
@@ -625,8 +739,8 @@ public final class HamasDetector extends Module {
             ChunkLightSnapshot snapshot = ChunkLightCache.SNAPSHOTS.get(key);
             if (snapshot == null || countBaseSignalSections(snapshot, minY, maxY) < minSections) continue;
             current.add(key);
+            enqueue(new BlockPos((cx << 4) + 8, 64, (cz << 4) + 8), SignalType.BASE_LIGHT);
             if (this.lightCandidateChunks.add(key)) {
-               enqueue(new BlockPos((cx << 4) + 8, 64, (cz << 4) + 8), SignalType.BASE_LIGHT);
                LOGGER.info("[HamasDetector] BASE_LIGHT_CANDIDATE chunk={},{} anomalousSections={} confirmed={}",
                   cx, cz, countBaseSignalSections(snapshot, minY, maxY), ChunkLightCache.isActivityAlerted(key));
             }
@@ -648,17 +762,31 @@ public final class HamasDetector extends Module {
 
    private void queueBaseScan(int chunkX, int chunkZ) {
       if (EventItemUse.player == null) return;
-      ChunkPos center = EventItemUse.player.getChunkPos();
-      int radius = Math.max(4, Math.round(this.scanRadius.getValue()));
+      if (this.bestDetectionLocked && !this.rescanPending) return;
+      if (!this.scanStarted) {
+         this.scanCenter = EventItemUse.player.getChunkPos();
+         this.scanRadiusChunks = Math.max(4, Math.round(this.scanRadius.getValue()));
+      }
+      ChunkPos center = this.scanCenter;
+      int radius = this.scanRadiusChunks;
       if (Math.max(Math.abs(chunkX - center.x), Math.abs(chunkZ - center.z)) > radius) return;
       long key = ChunkPos.toLong(chunkX, chunkZ);
-      if (this.queuedBaseScans.add(key)) this.baseScanQueue.offer(key);
+      if (this.scannedBaseChunks.contains(key)) return;
+      if (this.queuedBaseScans.add(key)) {
+         this.scanStarted = true;
+         this.baseScanQueue.offer(key);
+      }
    }
 
    private void queueNearbyLoadedChunks() {
       if (EventItemUse.player == null || EventItemUse.world == null) return;
+      if (this.bestDetectionLocked && !this.rescanPending) return;
+      if (this.scanStarted) return;
       ChunkPos center = EventItemUse.player.getChunkPos();
       int radius = Math.max(4, Math.round(this.scanRadius.getValue()));
+      this.scanCenter = center;
+      this.scanRadiusChunks = radius;
+      this.scanStarted = true;
       this.baseCandidates.keySet().removeIf(key -> {
          ChunkPos pos = new ChunkPos(key);
          return Math.max(Math.abs(pos.x - center.x), Math.abs(pos.z - center.z)) > radius + 2;
@@ -700,6 +828,19 @@ public final class HamasDetector extends Module {
          loaded.sort(Comparator.comparingInt(pos -> Math.max(Math.abs(pos.x - center.x), Math.abs(pos.z - center.z))));
       }
       for (ChunkPos pos : loaded) queueBaseScan(pos.x, pos.z);
+   }
+
+   private void rescanBest() {
+      if (EventItemUse.player == null || EventItemUse.world == null) {
+         LOGGER.info("[HamasDetector] RESCAN skipped reason=world_not_ready");
+         return;
+      }
+      clearState(false);
+      this.bestDetectionLocked = false;
+      this.rescanPending = true;
+      queueNearbyLoadedChunks();
+      LOGGER.info("[HamasDetector] RESCAN started center={},{} radius={} queuedChunks={}",
+         this.scanCenter.x, this.scanCenter.z, this.scanRadiusChunks, this.baseScanQueue.size());
    }
 
    private static double scanPriority(ChunkPos pos, ChunkPos center, double lookX, double lookZ, double cosHalfAngle) {
@@ -967,9 +1108,11 @@ public final class HamasDetector extends Module {
       ChunkLightSnapshot light = ChunkLightCache.SNAPSHOTS.get(ChunkPos.toLong(pos.x, pos.z));
       int bypassScore = this.bypass.getValue() ? scoreLight(light) : 0;
       if (bypassScore > score) { score = bypassScore; strongestReason = "light anomaly"; }
-      int floor = this.strictMode.getValue() ? 70 : 50;
-      int scoreThreshold = Math.max(this.strictMode.getValue() ? 150 : 90,
-         Math.round(this.baseSensitivity.getValue()) * (this.strictMode.getValue() ? 9 : 6));
+      int sensitivity = Math.round(this.baseSensitivity.getValue());
+      int floor = this.strictMode.getValue() ? 55 : 35;
+      int scoreThreshold = this.strictMode.getValue()
+         ? Math.max(140, 270 - sensitivity * 4)
+         : Math.max(70, 135 - sensitivity * 2);
       int confidence = Math.min(100, Math.round(score * 100.0F / scoreThreshold));
       if (confidence >= floor && !this.raidedChunks.contains(key)) {
          this.baseCandidates.put(key, new BaseCandidate(score, confidence, strongestReason));
@@ -1250,152 +1393,44 @@ public final class HamasDetector extends Module {
 
       long statusNow = System.currentTimeMillis();
       boolean logStatus = statusNow - this.lastRenderStatusLogMs >= 5_000L;
-      ChunkPos playerChunk = EventItemUse.player.getChunkPos();
       boolean testPillarActive = this.testPillarExpiresAtMs > statusNow;
       if (!testPillarActive && this.testPillarExpiresAtMs != 0L) {
          this.testPillarExpiresAtMs = 0L;
          LOGGER.info("[HamasDetector] TEST_PILLAR expired");
       }
-      if (this.baseCandidates.isEmpty() && !testPillarActive) {
+      if (this.bestDetection == null && !testPillarActive) {
          if (logStatus) {
             this.lastRenderStatusLogMs = statusNow;
-            LOGGER.info("[HamasDetector] RENDER status=no_activity pendingSignals={} worldReady=true playerReady=true",
-               this.pendingCount.get());
+            LOGGER.info("[HamasDetector] RENDER status=no_detection areaSites={} areaChunks={} pendingSignals={} worldReady=true playerReady=true",
+               this.detectionsInArea, this.candidateChunksInArea, this.pendingCount.get());
          }
          return;
       }
 
-      try {
-         ensureMarkerLayer();
-      } catch (RuntimeException error) {
-         this.logRenderError("pipeline_init_failed", error);
-         return;
-      }
-      MatrixStack matrices = event.getMatrixStack();
-      Matrix4f matrix = matrices.peek().getPositionMatrix();
       Vec3d camera = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      Frustum frustum = null;
-      try {
-         if (Optimization.optFrustum) frustum = Optimization.buildFrustum();
-      } catch (Exception ignored) {
-      }
-
-      double threshold = 0.6 + (100.0 - this.baseSensitivity.getValue() * (100.0F / 30.0F)) * 0.012;
-      Immediate immediate = VertexConsumerProvider.immediate(this.allocator);
-      Immediate underlayImmediate = VertexConsumerProvider.immediate(this.underlayAllocator);
-      VertexConsumer consumer = immediate.getBuffer(markerLayer);
-      VertexConsumer underlay = underlayImmediate.getBuffer(markerUnderlayLayer);
-      float phase = (System.nanoTime() % 4_000_000_000L) / 4_000_000_000.0F;
-      long now = System.nanoTime();
-      List<Map.Entry<BlockPos, ChunkActivity>> candidates = new ArrayList<>(this.activity.entrySet());
-      candidates.sort((a, b) -> Double.compare(b.getValue().effectiveEvidence(), a.getValue().effectiveEvidence()));
-      int rendered = 0;
-      int qualified = 0;
-      int unloaded = 0;
-      int frustumCulled = 0;
-
-      for (Map.Entry<BlockPos, ChunkActivity> entry : candidates) {
-         BlockPos pos = entry.getKey();
-         ChunkActivity score = entry.getValue();
-         double normalized = score.effectiveEvidence() / threshold;
-         if (normalized < 1.0 || rendered >= MAX_MARKERS) continue;
-         qualified++;
-         if (!score.loggedMarker) {
-            score.loggedMarker = true;
-            LOGGER.info("[HamasDetector] MARKER_FOUND block={},{},{} score={} threshold={}",
-               pos.getX(), pos.getY(), pos.getZ(),
-               String.format(java.util.Locale.ROOT, "%.2f", score.effectiveEvidence()),
-               String.format(java.util.Locale.ROOT, "%.2f", threshold));
-         }
-         int chunkX = pos.getX() >> 4;
-         int chunkZ = pos.getZ() >> 4;
-         if (Math.abs(chunkX - playerChunk.x) > 24 || Math.abs(chunkZ - playerChunk.z) > 24) continue;
-
-         int x = pos.getX();
-         int y = pos.getY();
-         int z = pos.getZ();
-         if (!EventItemUse.world.getChunkManager().isChunkLoaded(chunkX, chunkZ)) {
-            unloaded++;
-            continue;
-         }
-
-         Box bounds = new Box(x, y, z, x + 1.0, y + 1.0, z + 1.0);
-         if (frustum != null && !frustum.isVisible(bounds)) {
-            frustumCulled++;
-            continue;
-         }
-
-         float x0 = (float)(x - camera.x);
-         float x1 = x0 + 1.0F;
-         float y0 = (float)(y - camera.y);
-         float y1 = y0 + 1.0F;
-         float z0 = (float)(z - camera.z);
-         float z1 = z0 + 1.0F;
-         float confidence = (float)Math.max(0.0, Math.min(1.0, normalized - 1.0));
-         float ageFade = (float)Math.max(0.25, Math.min(1.0, 1.0 - (now - score.lastSeen) / (double)RETENTION_NANOS));
-         int alpha = Math.round((140.0F + confidence * 60.0F) * ageFade);
-         int seed = (int)(mix64(pos.asLong()) & 255L);
-         int red = Math.round(phase * 255.0F);
-
-         emitAespirahBox(underlay, matrix, x0, y0, z0, x1, y1, z1, 180, 100, 255, alpha);
-         emitAnimatedBox(consumer, matrix, x0, y0, z0, x1, y1, z1,
-            red, Math.round(confidence * 255.0F), seed, alpha);
-         rendered++;
-      }
-
-      recalcClusters();
-      List<BaseCluster> rankedClusters = new ArrayList<>(this.clustersByLeader.values());
-      rankedClusters.sort((a, b) -> Integer.compare(b.score, a.score));
-      List<ChunkFlagRenderer.ChunkRect> topRects = new ArrayList<>();
-      List<ChunkFlagRenderer.ChunkRect> otherRects = new ArrayList<>();
-      List<ChunkFlagRenderer.ChunkRect> activeRects = new ArrayList<>();
-      List<double[]> drawnBoxes = new ArrayList<>();
-      for (BaseCluster cluster : rankedClusters) {
-         if (cluster.members.stream().anyMatch(this.raidedChunks::contains)) continue;
-         double[] center = clusterCenter(cluster);
-         double halfSize = clusterHalfSize(cluster);
-         double[] bounds = {center[0] - halfSize, center[1] - halfSize,
-            center[0] + halfSize, center[1] + halfSize};
-         ChunkFlagRenderer.ChunkRect rect = new ChunkFlagRenderer.ChunkRect(bounds[0], bounds[1], bounds[2], bounds[3]);
-         if (cluster.leader == (rankedClusters.isEmpty() ? Long.MIN_VALUE : rankedClusters.get(0).leader)) {
-            if (this.activeClusters.contains(cluster.leader)) activeRects.add(rect);
-            else topRects.add(rect);
-            drawnBoxes.add(bounds);
-         } else if (!this.showLitOnly.getValue() && otherRects.size() < 19
-            && drawnBoxes.stream().noneMatch(other -> overlaps(bounds, other))) {
-            if (this.activeClusters.contains(cluster.leader)) activeRects.add(rect);
-            else otherRects.add(rect);
-            drawnBoxes.add(bounds);
-         }
-         if (this.showLitOnly.getValue() && (!topRects.isEmpty() || !activeRects.isEmpty())) break;
-      }
-      List<PillarMarker> pillars = new ArrayList<>(otherRects.size() + topRects.size() + activeRects.size());
+      List<PillarMarker> pillars = new ArrayList<>(2);
       int regularColor = (this.chunkColor.getValue() & 0x00FFFFFF) | (Math.round(this.renderAlpha.getValue()) << 24);
-      for (ChunkFlagRenderer.ChunkRect rect : otherRects) pillars.add(new PillarMarker(rect, regularColor));
-      for (ChunkFlagRenderer.ChunkRect rect : topRects) pillars.add(new PillarMarker(rect, regularColor));
-      for (ChunkFlagRenderer.ChunkRect rect : activeRects) pillars.add(new PillarMarker(rect, this.activityColor.getValue()));
       if (testPillarActive) {
          pillars.add(new PillarMarker(new ChunkFlagRenderer.ChunkRect(
             this.testPillarX - 3.0, this.testPillarZ - 3.0,
             this.testPillarX + 3.0, this.testPillarZ + 3.0), this.chunkColor.getValue()));
+      } else if (this.bestDetection != null) {
+         double[] center = clusterCenter(this.bestDetection);
+         double halfSize = clusterHalfSize(this.bestDetection);
+         ChunkFlagRenderer.ChunkRect rect = new ChunkFlagRenderer.ChunkRect(
+            center[0] - halfSize, center[1] - halfSize, center[0] + halfSize, center[1] + halfSize);
+         int color = this.activeClusters.contains(this.bestDetection.leader) ? this.activityColor.getValue() : regularColor;
+         pillars.add(new PillarMarker(rect, color));
       }
       int renderedPillars = this.renderPillars(event, pillars, camera);
 
-      try {
-      underlayImmediate.draw(markerUnderlayLayer);
-         immediate.draw(markerLayer);
-      } catch (RuntimeException error) {
-         this.logRenderError("draw_failed markers=" + rendered + " qualified=" + qualified, error);
-         return;
-      }
       if (logStatus) {
          this.lastRenderStatusLogMs = statusNow;
-         double topScore = candidates.isEmpty() ? 0.0 : candidates.get(0).getValue().effectiveEvidence();
-      LOGGER.info("[HamasDetector] RENDER status=ok trackedPoints={} baseCandidates={} clusters={} candidatePillars={} renderedPillars={} testPillar={} topScore={} threshold={} qualifiedPoints={} unloaded={} frustumCulled={} drawnActivityMarkers={}",
-            this.activity.size(), this.baseCandidates.size(), this.clustersByLeader.size(),
-            pillars.size(), renderedPillars, testPillarActive,
-            String.format(java.util.Locale.ROOT, "%.2f", topScore),
-            String.format(java.util.Locale.ROOT, "%.2f", threshold), qualified, unloaded, frustumCulled, rendered);
+         LOGGER.info("[HamasDetector] RENDER status=ok areaSites={} areaChunks={} bestChunk={},{} bestScore={} renderedPillars={} testPillar={}",
+            this.detectionsInArea, this.candidateChunksInArea,
+            this.bestDetection == null ? "none" : ChunkPos.getPackedX(this.bestDetection.leader),
+            this.bestDetection == null ? "none" : ChunkPos.getPackedZ(this.bestDetection.leader),
+            this.bestDetection == null ? 0 : this.bestDetection.score, renderedPillars, testPillarActive);
       }
    }
 
@@ -1505,88 +1540,11 @@ public final class HamasDetector extends Module {
       out.vertex(matrix, x, y, z).color(red, green, blue, alpha);
    }
 
-   private static boolean overlaps(double[] a, double[] b) {
-      return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
-   }
-
    private void logRenderError(String status, RuntimeException error) {
       long now = System.currentTimeMillis();
       if (now - this.lastRenderErrorLogMs < 5_000L) return;
       this.lastRenderErrorLogMs = now;
       LOGGER.error("[HamasDetector] RENDER status={}", status, error);
-   }
-
-   private static void emitAespirahBox(VertexConsumer out, Matrix4f matrix,
-                                       float x0, float y0, float z0, float x1, float y1, float z1,
-                                       int red, int green, int blue, int alpha) {
-      out.vertex(matrix, x0, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y0, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y0, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y0, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x0, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z0).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y1, z1).color(red, green, blue, alpha);
-      out.vertex(matrix, x1, y0, z1).color(red, green, blue, alpha);
-   }
-
-   private static void emitAnimatedBox(VertexConsumer out, Matrix4f m,
-                                       float x0, float y0, float z0, float x1, float y1, float z1,
-                                       int phase, int confidence, int seed, int alpha) {
-      emitAnimatedFace(out, m, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, phase, confidence, seed, alpha);
-      emitAnimatedFace(out, m, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, phase, confidence, seed, alpha);
-      emitAnimatedFace(out, m, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0, phase, confidence, seed, alpha);
-      emitAnimatedFace(out, m, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, phase, confidence, seed, alpha);
-      emitAnimatedFace(out, m, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, phase, confidence, seed, alpha);
-      emitAnimatedFace(out, m, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, phase, confidence, seed, alpha);
-   }
-
-   private static void emitAnimatedFace(VertexConsumer out, Matrix4f m,
-                                        float ax, float ay, float az, float bx, float by, float bz,
-                                        float cx, float cy, float cz, float dx, float dy, float dz,
-                                        int phase, int confidence, int seed, int alpha) {
-      out.vertex(m, ax, ay, az).texture(0.0F, 0.0F).color(phase, confidence, seed, alpha);
-      out.vertex(m, bx, by, bz).texture(1.0F, 0.0F).color(phase, confidence, seed, alpha);
-      out.vertex(m, cx, cy, cz).texture(1.0F, 1.0F).color(phase, confidence, seed, alpha);
-      out.vertex(m, dx, dy, dz).texture(0.0F, 1.0F).color(phase, confidence, seed, alpha);
-   }
-
-   private static synchronized void ensureMarkerLayer() {
-      if (markerLayer != null) return;
-      markerUnderlayLayer = RenderLayers.debugFilledBox();
-      Identifier shader = Identifier.of("client", "core/movement_debug_v2");
-      markerPipeline = RenderPipelines.register(
-         RenderPipeline.builder(new Snippet[]{RenderPipelines.TRANSFORMS_AND_PROJECTION_SNIPPET})
-            .withLocation(Identifier.of("client", "pipeline/movement_debug_v2"))
-            .withVertexShader(shader)
-            .withFragmentShader(shader)
-            .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, DrawMode.QUADS)
-            .withBlend(BlendFunction.TRANSLUCENT)
-            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-            .withDepthWrite(false)
-            .withCull(false)
-            .build()
-      );
-      markerLayer = RenderLayer.of("movement_debug_v2", RenderSetup.builder(markerPipeline).expectedBufferSize(4096).build());
-      if (!pipelineReadyLogged) {
-         pipelineReadyLogged = true;
-         LOGGER.info("[HamasDetector] RENDER pipeline_ready underlay=minecraft:debug_filled_box shader=client:core/movement_debug_v2");
-      }
    }
 
    private static synchronized void ensurePillarLayer() {

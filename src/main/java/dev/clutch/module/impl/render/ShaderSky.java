@@ -29,11 +29,19 @@ public class ShaderSky extends Module {
    public Tf color1;
    private static ShaderSky instance;
    public SliderSetting stars;
+   public SliderSetting starAlpha;
+   public SliderSetting twinkle;
+   public SliderSetting parallax;
    public BooleanSetting vanillaSky;
+   public BooleanSetting hideSunMoon;
+   public BooleanSetting hideClouds;
+   public BooleanSetting renderInEnd;
    public ModeSetting typeColor;
    public Tf color2;
    public ModeSetting mode;
    public SliderSetting intensity;
+   public SliderSetting density;
+   public SliderSetting brightness;
 
    public static int geteColor1() {
       if (getInstance().typeColor.is("Theme")) {
@@ -57,18 +65,29 @@ public class ShaderSky extends Module {
    }
 
    public ShaderSky() {
-      String[] temp5 = new String[6];
+      String[] temp5 = new String[9];
       temp5[0] = "Aurora";
       temp5[1] = "Night";
       temp5[2] = "Snow";
       temp5[3] = "Sky";
       temp5[4] = "Star";
       temp5[5] = "Glow";
+      temp5[6] = "Blur";
+      temp5[7] = "Nebula";
+      temp5[8] = "Stratus";
       this.mode = new ModeSetting(this, "Mode", temp5);
       this.intensity = new SliderSetting(this, "Strength", 1.0F, 0.1F, 1.0F, 0.05F);
       this.speed = new SliderSetting(this, "Speed", 1.0F, 0.1F, 3.0F, 0.1F);
       this.scale = new SliderSetting(this, "Scale", 1.1F, 0.45F, 3.0F, 0.05F);
+      this.density = new SliderSetting(this, "Density", 1.0F, 0.2F, 2.0F, 0.05F)
+         .setVisible(() -> !this.mode.is("Blur"));
+      this.brightness = new SliderSetting(this, "Brightness", 1.0F, 0.2F, 2.0F, 0.05F)
+         .setVisible(() -> !this.mode.is("Blur"));
       this.stars = new SliderSetting(this, "Stars", 0.75F, 0.0F, 1.0F, 0.05F);
+      this.starAlpha = new SliderSetting(this, "Star alpha", 1.0F, 0.0F, 1.0F, 0.05F);
+      this.twinkle = new SliderSetting(this, "Twinkle", 1.0F, 0.0F, 2.0F, 0.05F);
+      // 1 keeps the sky fixed in the world; 0 locks the pattern to the camera.
+      this.parallax = new SliderSetting(this, "Parallax", 1.0F, 0.0F, 1.0F, 0.05F);
       this.typeColor = new ModeSetting(this, "Color Mode", "Theme", "Custom");
       this.color1 = new Tf(this, "Color 1", -8788225).setVisible(() -> {
          boolean result = this.typeColor.is("Custom");
@@ -81,6 +100,9 @@ public class ShaderSky extends Module {
          return result;
       });
       this.vanillaSky = new BooleanSetting(this, "Vanilla sky", false);
+      this.hideSunMoon = new BooleanSetting(this, "Hide sun and moon", false);
+      this.hideClouds = new BooleanSetting(this, "Hide clouds", false);
+      this.renderInEnd = new BooleanSetting(this, "Render in End", false);
       instance = this;
    }
 

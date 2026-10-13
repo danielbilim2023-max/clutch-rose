@@ -17,6 +17,7 @@ import org.joml.Matrix3x2fStack;
 import dev.clutch.utils.misc.Up;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
+import dev.clutch.ui.icon.GuiIcons;
 import dev.clutch.utils.animation.Animation;
 import dev.clutch.utils.animation.ap;
 import dev.clutch.utils.animation.satoshi.cp;
@@ -33,6 +34,7 @@ import dev.clutch.utils.system.Yt;
 
 @Environment(EnvType.CLIENT)
 public final class GuiModeButton extends Screen implements IMinecraft {
+   private final Map<String, GuiIcons.Motion> deleteIconMotions = new HashMap<>();
    private static final float TEXT = 6.5F;
    private final Animation f1128;
    private float f1134;
@@ -102,7 +104,7 @@ public final class GuiModeButton extends Screen implements IMinecraft {
       vs.ys.outline(this.f1134, this.f1135, 400.0F, 250.0F, 0.5F, Up.replAlpha(Up.client(), v9 * 0.35F), 8.0F);
       Yt v10 = Hu.sf_regular;
       vs.ys.rect(this.f1134 + 160.0F, this.f1135 + 8.0F, 0.5F, 234.0F, Up.getColor(255, 0.05F * v9), 1.0F);
-      Hu.icon.draw("P", this.f1134 + 10.0F, this.f1135 + 12.5F, 7.0F, Up.multAlpha(Up.client(), v9));
+      GuiIcons.drawStill(GuiIcons.Icon.GRID, this.f1134 + 9.0F, this.f1135 + 9.0F, 11.0F, Up.multAlpha(Up.client(), v9));
       v10.draw(
          "Inventory presets",
          this.f1134 + 22.0F,
@@ -154,16 +156,11 @@ public final class GuiModeButton extends Screen implements IMinecraft {
             v22.name(), v11 + 6.0F, v20 + 5.5F, v12 - 26.0F, Up.getColor(255, v9 * (0.5F + 0.5F * Math.max(v25, v27))), 6.5F
          );
          boolean v28 = m1390(this.f1136, this.f1137, v11 + v12 - 18.0F, v20, 18.0F, 18.0F);
-         Hu.icon
-            .drawCentered(
-               "Q",
-               v11 + v12 - 9.0F,
-               v20 + 7.0F,
-               4.0F,
+         GuiIcons.draw(GuiIcons.Icon.TRASH, v11 + v12 - 14.0F, v20 + 4.0F, 10.0F,
                v28
                   ? Up.getColor(235, 70, 70, v9)
-                  : Up.getColor(255, v9 * 0.35F)
-            );
+                  : Up.getColor(255, v9 * 0.35F),
+               this.deleteIconMotions.computeIfAbsent(v22.name(), name -> new GuiIcons.Motion()), v28, true);
          this.f1126.add(new GuiModeButton.Jo(v22, v11, v20, v12, 18.0F));
          v20 += 21.0F;
       }

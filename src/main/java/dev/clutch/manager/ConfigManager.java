@@ -7,17 +7,18 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.clutch.event.EventManager;
@@ -50,35 +51,91 @@ public class ConfigManager {
    private static final Path CONFIG_DIR = Path.of("clutch/client1_21_11/config");
    private int f5 = 0;
 
-   public void save(String name) {
-      JsonObject v2 = new JsonObject();
-      JsonObject v3 = new JsonObject();
-      Iterator v4 = Client.get().moduleManager().values().iterator();
-
-      while (v4.hasNext()) {
-
-         Module v5 = (Module)v4.next();
-
-         JsonObject v6 = new JsonObject();
-         v6.addProperty("enabled", v5.isEnabled());
-         v6.addProperty("key", v5.getKey());
-         JsonObject v7 = new JsonObject();
-
-         for (Setting v9 : v5.getSettings()) {
-            this.m43(v7, v9);
-         }
-
-         v6.add("settings", v7);
-         v3.add(v5.getName(), v6);
+   public boolean save(String name) {
+      Path path = this.configPath(name);
+      if (path == null) {
+         return false;
       }
 
-      v2.add("modules", v3);
-      Path v16 = CONFIG_DIR.resolve(name + ".json");
+      try {
+         JsonObject v2 = new JsonObject();
+         JsonObject v3 = new JsonObject();
+         Iterator v4 = Client.get().moduleManager().values().iterator();
 
-      try (OutputStreamWriter v17 = new OutputStreamWriter(new FileOutputStream(v16.toFile()), StandardCharsets.UTF_8)) {
-         GSON.toJson(v2, v17);
-      } catch (IOException v15) {
-         v15.printStackTrace();
+         while (v4.hasNext()) {
+
+            Module v5 = (Module)v4.next();
+
+            JsonObject v6 = new JsonObject();
+            v6.addProperty("enabled", v5.isEnabled());
+            v6.addProperty("key", v5.getKey());
+            JsonObject v7 = new JsonObject();
+
+            for (Setting v9 : v5.getSettings()) {
+               this.m43(v7, v9);
+            }
+
+            v6.add("settings", v7);
+            v3.add(v5.getName(), v6);
+         }
+
+         v2.add("modules", v3);
+         return this.writeAtomically(path, GSON.toJson(v2));
+      } catch (RuntimeException e) {
+         return false;
+      }
+   }
+
+   /** Returns a validated config as JSON for clipboard or file export, or null on failure. */
+   public String exportConfig(String name) {
+      Path path = this.configPath(name);
+      if (path == null || !Files.isRegularFile(path)) {
+         return null;
+      }
+
+      try {
+         String json = Files.readString(path, StandardCharsets.UTF_8);
+         JsonObject config = this.parseConfig(json);
+         return config == null ? null : GSON.toJson(config);
+      } catch (IOException | RuntimeException e) {
+         return null;
+      }
+   }
+
+   /** Validates and atomically stores imported config JSON under the supplied name. */
+   public boolean importConfig(String name, String json) {
+      Path path = this.configPath(name);
+      if (path == null || this.isAutoConfig(name) || json == null) {
+         return false;
+      }
+
+      JsonObject config = this.parseConfig(json);
+      return config != null && this.writeAtomically(path, GSON.toJson(config));
+   }
+
+   /** Renames a saved config without allowing the reserved autosave to be moved. */
+   public boolean renameConfig(String oldName, String newName) {
+      Path source = this.configPath(oldName);
+      Path target = this.configPath(newName);
+      if (source == null || target == null || this.isAutoConfig(oldName) || this.isAutoConfig(newName)) {
+         return false;
+      }
+      if (oldName.equals(newName)) {
+         return Files.isRegularFile(source);
+      }
+      if (!Files.isRegularFile(source) || Files.exists(target)) {
+         return false;
+      }
+
+      try {
+         try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+         } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target);
+         }
+         return true;
+      } catch (IOException e) {
+         return false;
       }
    }
 
@@ -169,15 +226,17 @@ public class ConfigManager {
    }
 
    public boolean load(String name) {
-      Path v2 = CONFIG_DIR.resolve(name + ".json");
-      if (!Files.exists(v2)) {
+      Path v2 = this.configPath(name);
+      if (v2 == null || !Files.isRegularFile(v2)) {
          return false;
       } else {
          try {
             boolean v19;
             try (InputStreamReader v3 = new InputStreamReader(new FileInputStream(v2.toFile()), StandardCharsets.UTF_8)) {
-               JsonObject v4 = JsonParser.parseReader(v3).getAsJsonObject();
-
+               JsonObject v4 = this.parseConfig(JsonParser.parseReader(v3));
+               if (v4 == null) {
+                  return false;
+               }
                JsonObject v5 = v4.getAsJsonObject("modules");
 
                for (Module v7 : Client.get().moduleManager().values()) {
@@ -215,8 +274,7 @@ public class ConfigManager {
             }
 
             return v19;
-         } catch (IOException v18) {
-            v18.printStackTrace();
+         } catch (IOException | RuntimeException v18) {
             return false;
          }
       }
@@ -312,12 +370,129 @@ public class ConfigManager {
    }
 
    public boolean deleteConfig(String name) {
-      try {
-         return Files.deleteIfExists(CONFIG_DIR.resolve(name + ".json"));
-      } catch (IOException e) {
-         e.printStackTrace();
+      Path path = this.configPath(name);
+      if (path == null || this.isAutoConfig(name)) {
          return false;
       }
+      try {
+         return Files.deleteIfExists(path);
+      } catch (IOException e) {
+         return false;
+      }
+   }
+
+   public ConfigInfo getInfo(String name) {
+      Path path = this.configPath(name);
+      if (path == null || !Files.isRegularFile(path)) {
+         return null;
+      }
+
+      try {
+         JsonObject config = this.parseConfig(Files.readString(path, StandardCharsets.UTF_8));
+         if (config == null) return null;
+
+         JsonObject modules = config.getAsJsonObject("modules");
+         int moduleCount = 0;
+         int enabledCount = 0;
+         int settingCount = 0;
+         for (var entry : modules.entrySet()) {
+            JsonElement value = entry.getValue();
+            if (!value.isJsonObject()) continue;
+            JsonObject module = value.getAsJsonObject();
+            moduleCount++;
+            JsonElement enabled = module.get("enabled");
+            if (enabled != null && enabled.isJsonPrimitive() && enabled.getAsJsonPrimitive().isBoolean()
+                  && enabled.getAsBoolean()) {
+               enabledCount++;
+            }
+            JsonElement settings = module.get("settings");
+            if (settings != null && settings.isJsonObject()) {
+               settingCount += settings.getAsJsonObject().size();
+            }
+         }
+         return new ConfigInfo(moduleCount, enabledCount, settingCount, Files.size(path));
+      } catch (IOException | RuntimeException e) {
+         return null;
+      }
+   }
+
+   private JsonObject parseConfig(String json) {
+      if (json == null) {
+         return null;
+      }
+      try {
+         return this.parseConfig(JsonParser.parseString(json));
+      } catch (RuntimeException e) {
+         return null;
+      }
+   }
+
+   private JsonObject parseConfig(JsonElement root) {
+      if (root == null || !root.isJsonObject()) {
+         return null;
+      }
+      JsonObject config = root.getAsJsonObject();
+      JsonElement modules = config.get("modules");
+      return modules != null && modules.isJsonObject() ? config : null;
+   }
+
+   private boolean writeAtomically(Path target, String contents) {
+      Path temp = null;
+      try {
+         Files.createDirectories(target.getParent());
+         temp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+         Files.writeString(temp, contents, StandardCharsets.UTF_8);
+         try {
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+         } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+         }
+         return true;
+      } catch (IOException | RuntimeException e) {
+         return false;
+      } finally {
+         if (temp != null) {
+            try {
+               Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+            }
+         }
+      }
+   }
+
+   private Path configPath(String name) {
+      if (!this.isValidConfigName(name)) {
+         return null;
+      }
+      Path directory = CONFIG_DIR.toAbsolutePath().normalize();
+      Path path = directory.resolve(name + ".json").normalize();
+      return path.startsWith(directory) ? path : null;
+   }
+
+   private boolean isValidConfigName(String name) {
+      if (name == null || name.isEmpty() || name.length() > 64 || !name.equals(name.trim())
+            || name.startsWith(".") || name.endsWith(".")) {
+         return false;
+      }
+      for (int i = 0; i < name.length(); i++) {
+         char c = name.charAt(i);
+         if (!(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z')
+               && !(c >= '0' && c <= '9') && c != ' ' && c != '_' && c != '-' && c != '.') {
+            return false;
+         }
+      }
+
+      String deviceName = name.toUpperCase(Locale.ROOT);
+      int dot = deviceName.indexOf('.');
+      if (dot >= 0) {
+         deviceName = deviceName.substring(0, dot);
+      }
+      return !deviceName.equals("CON") && !deviceName.equals("PRN") && !deviceName.equals("AUX")
+            && !deviceName.equals("NUL") && !deviceName.matches("COM[1-9]") && !deviceName.matches("LPT[1-9]");
+   }
+
+   private boolean isAutoConfig(String name) {
+      return AUTO_CONFIG.equalsIgnoreCase(name);
    }
 
    public List<String> listConfigs() {
@@ -339,6 +514,8 @@ public class ConfigManager {
 
       return v1;
    }
+
+   public record ConfigInfo(int moduleCount, int enabledModules, int settingCount, long sizeBytes) {}
 
    
 }

@@ -54,6 +54,12 @@ public final class nu {
 
    public static String getSource(Identifier id, ShaderType type) {
       if (id != null && "client".equals(id.getNamespace())) {
+         if (id.getPath().equals("core/shader_sky")) {
+            String extension = type == ShaderType.VERTEX ? "vsh" : "fsh";
+            Identifier resource = Identifier.of("client", "shaders/core/shader_sky." + extension);
+            String source = m1992(resource);
+            return source == null ? null : m1988(m1990(source, resource, new HashSet<>()));
+         }
          if (id.getPath().equals("core/jump_wave")) {
             String v16;
             if (type == ShaderType.VERTEX) {

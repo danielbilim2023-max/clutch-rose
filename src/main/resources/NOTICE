@@ -1,0 +1,10 @@
+This distribution includes an adaptation of Meteor Client's StorageESP behavior.
+
+Meteor Client
+Copyright (c) Meteor Development
+Source: https://github.com/MeteorDevelopment/meteor-client
+Reference revision: 48030717dc0d4898a195a713fb048bf597fc5b54
+License: GNU General Public License version 3 (GPL-3.0-only)
+
+The Clutch adaptation retains Clutch's existing Israeli per-block color palette.
+The full GPL-3.0 license text is provided in LICENSE and in the packaged mod resources.

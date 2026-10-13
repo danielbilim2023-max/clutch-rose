@@ -3,12 +3,13 @@ package dev.clutch.utils.misc;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import dev.clutch.auth.StrDec;
-import dev.clutch.utils.ClientUtil;
+import dev.clutch.Client;
+import dev.clutch.module.impl.render.ClickGui;
+import dev.clutch.ui.menu.MenuPreferences;
 
-import dev.clutch.module.Category;
 @Environment(EnvType.CLIENT)
 public class Tq {
-   private static final String DIR = "gui/";
+   private static final String DIR = "ui/";
    private static long f1280;
    private static long f1281;
 
@@ -108,9 +109,8 @@ public class Tq {
    }
 
    private static void m1616(String name, float volume, float pitch) {
-      StringBuilder result = new StringBuilder();
-
-      ClientUtil.playSound_wav(result.append("gui/").append((Object)name).toString(), volume, pitch);
+      if (!soundsEnabled()) return;
+      GuiAudio.play(DIR + name, volume * soundVolume(), pitch);
    }
 
    public static void colorTick(float percent) {
@@ -165,9 +165,8 @@ public class Tq {
    }
 
    private static void m1615(String name, float volume) {
-      StringBuilder v7 = new StringBuilder().append("gui/").append((Object)name);
-
-      ClientUtil.playSound_wav(v7.toString(), volume);
+      if (!soundsEnabled()) return;
+      GuiAudio.play(DIR + name, volume * soundVolume());
    }
 
    public static void chipMulti(boolean value) {
@@ -184,7 +183,26 @@ public class Tq {
    }
 
    public static void deny() {
-      ClientUtil.playSound_wav("tone_disable", 0.55F);
+      if (soundsEnabled()) GuiAudio.play(DIR + "gui_deny", 0.55F * soundVolume());
+   }
+
+   private static boolean soundsEnabled() {
+      try {
+         if (!MenuPreferences.sounds()) return false;
+         ClickGui module = Client.get().moduleManager().get(ClickGui.class);
+         return module == null || module.sound == null || module.sound.getValue();
+      } catch (Exception ignored) {
+         return true;
+      }
+   }
+
+   private static float soundVolume() {
+      try {
+         ClickGui module = Client.get().moduleManager().get(ClickGui.class);
+         return module == null || module.soundVolume == null ? 1.0F : module.soundVolume.getValue() / 100.0F;
+      } catch (Exception ignored) {
+         return 1.0F;
+      }
    }
 
    public static void type() {
@@ -212,7 +230,7 @@ public class Tq {
 
    public static void editor() {
 
-      m1615("gui_anime", 0.4F);
+      m1615("gui_module_open", 0.4F);
    }
 
    public static void picker(boolean opened) {

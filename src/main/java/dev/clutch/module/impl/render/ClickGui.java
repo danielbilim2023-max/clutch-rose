@@ -34,7 +34,9 @@ import dev.clutch.module.setting.Setting;
 public class ClickGui extends Module {
    public ModeSetting guiType = new ModeSetting(this, "Menu style", "Normal");
    public ModeSetting moduleLayout = new ModeSetting(this, "Module layout", "Compact", "Expanded");
+   public ModeSetting guiFont = new ModeSetting(this, "GUI font", "Inter", "SF Pro", "Aeonik");
    public Sf openThemeEditor;
+   public Sf menuAppearance;
    public SliderSetting size;
    public SliderSetting blurStrength;
    public MultiSetting effect;
@@ -43,6 +45,7 @@ public class ClickGui extends Module {
    public SliderSetting glowIntensity;
    public BooleanSetting distortion;
    public BooleanSetting sound;
+   public SliderSetting soundVolume;
 
    @EventTarget
    public void onMouseButton(EventMouseButton event) {
@@ -71,6 +74,8 @@ public class ClickGui extends Module {
       this.effect = new MultiSetting(this, "Effects", temp5);
       this.size = new SliderSetting(this, "Size", 1.0F, 0.5F, 1.5F, 0.05F);
       this.sound = new BooleanSetting(this, "Interface sounds", true);
+      this.soundVolume = new SliderSetting(this, "Sound volume", 65.0F, 0.0F, 100.0F, 1.0F)
+         .setVisible(() -> this.sound.getValue());
       this.blurStrength = new SliderSetting(this, "Blur strength", 15.0F, 5.0F, 30.0F, 1.0F);
       this.glowIntensity = new SliderSetting(this, "Glow brightness", 1.0F, 0.0F, 2.0F, 0.1F);
       this.distortion = new BooleanSetting(this, "Glass distortion", false);
@@ -83,6 +88,10 @@ public class ClickGui extends Module {
             }
          }
       );
+      this.menuAppearance = new Sf(this, "Menus & wallpapers", () -> {
+         SpatialGui.close();
+         EventItemUse.setScreen(new dev.clutch.ui.menu.MenuAppearanceScreen(Client.get().getClickGuiScreen()));
+      });
       this.blurStrength.onAction(() -> {
          try {
             float result = this.blurStrength.getValue();

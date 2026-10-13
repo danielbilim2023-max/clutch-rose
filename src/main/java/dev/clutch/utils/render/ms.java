@@ -333,6 +333,8 @@ public class ms {
    }
 
    private void m1820() {
+      this.f1504 = 0;
+      this.f1505 = 0;
       if (this.f1503 != null) {
          this.f1503.close();
          this.f1503 = null;
