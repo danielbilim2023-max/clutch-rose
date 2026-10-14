@@ -10,6 +10,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import dev.clutch.event.EventTarget;
+import dev.clutch.Client;
 import dev.clutch.event.impl.EventKeyInput;
 import dev.clutch.event.impl.EventMouseButton;
 import dev.clutch.event.impl.EventMouseScroll;
@@ -22,6 +23,7 @@ import dev.clutch.mixin.MinecraftClientAccessor;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
+import dev.clutch.module.impl.misc.FakePlayer;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
 
@@ -36,6 +38,7 @@ public class Freecam extends Module {
    public final BooleanSetting continueWalking = new BooleanSetting(this, "Continue Walking", true);
    public final BooleanSetting smooth = new BooleanSetting(this, "Smooth", false);
    public final BooleanSetting keepCullingOff = new BooleanSetting(this, "Keep Culling Off", false);
+   public final BooleanSetting fakePlayer = new BooleanSetting(this, "Fake Player", true);
 
    public static Freecam INSTANCE;
 
@@ -69,6 +72,7 @@ public class Freecam extends Module {
    private boolean walkUp;
    private boolean walkDown;
    private boolean cullingHeldOff;
+   private boolean fakePlayerOwned;
 
    public Freecam() {
       super();
@@ -130,6 +134,17 @@ public class Freecam extends Module {
       this.velX = 0.0D;
       this.velY = 0.0D;
       this.velZ = 0.0D;
+      this.fakePlayerOwned = false;
+      if (this.fakePlayer.getValue()) {
+         try {
+            FakePlayer fp = Client.get().moduleManager().get(FakePlayer.class);
+            if (fp != null && !fp.isEnabled()) {
+               fp.setEnabled(true, false);
+               this.fakePlayerOwned = true;
+            }
+         } catch (Throwable ignored) {
+         }
+      }
 
       super.onEnable();
    }
@@ -151,6 +166,16 @@ public class Freecam extends Module {
          this.prevYaw = this.yaw;
          this.prevPitch = this.pitch;
          this.cullingHeldOff = true;
+         if (this.fakePlayerOwned) {
+            this.fakePlayerOwned = false;
+            try {
+               FakePlayer fp = Client.get().moduleManager().get(FakePlayer.class);
+               if (fp != null && fp.isEnabled()) {
+                  fp.setEnabled(false, false);
+               }
+            } catch (Throwable ignored) {
+            }
+         }
          super.onDisable();
       }
       if (EventItemUse.options != null) {

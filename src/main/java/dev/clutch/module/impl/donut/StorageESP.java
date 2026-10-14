@@ -39,7 +39,7 @@ public class StorageESP extends Module {
       Blocks.BLACK_SHULKER_BOX, Blocks.BARREL, Blocks.FURNACE, Blocks.BLAST_FURNACE,
       Blocks.SMOKER, Blocks.SPAWNER, Blocks.ENCHANTING_TABLE, Blocks.PISTON,
       Blocks.STICKY_PISTON, Blocks.HOPPER, Blocks.DROPPER, Blocks.DISPENSER,
-      Blocks.BREWING_STAND
+      Blocks.BREWING_STAND, Blocks.OBSERVER
    );
 
    public final SliderSetting alpha = new SliderSetting(this, "Alpha", 125.0F, 1.0F, 255.0F, 1.0F);

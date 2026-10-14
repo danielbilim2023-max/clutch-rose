@@ -54,3 +54,4 @@ accessible	method	net/minecraft/client/render/WorldRenderer	getEntityOutlinesFra
 accessible	method	net/minecraft/client/render/entity/LivingEntityRenderer	addFeature	(Lnet/minecraft/client/render/entity/feature/FeatureRenderer;)Z
 accessible	field	net/minecraft/client/render/state/SkyRenderState	skyColor	I
 accessible	field	net/minecraft/client/render/state/SkyRenderState	starBrightness	F
+accessible	method	net/minecraft/block/spawner/MobSpawnerLogic	getSpawnEntry	(Lnet/minecraft/world/World;Lnet/minecraft/util/math/random/Random;Lnet/minecraft/util/math/BlockPos;)Lnet/minecraft/block/spawner/MobSpawnerEntry;
