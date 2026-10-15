@@ -1,152 +1,307 @@
 package dev.clutch.module.impl.player;
 
 import java.awt.Color;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import dev.clutch.event.EventTarget;
-import dev.clutch.event.impl.EventTick;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.world.chunk.WorldChunk;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.utils.render.Render3DUtils;
 
-@ModuleAnnotation(name = "Block Entity Debug", category = Category.PLAYER, desc = "Highlights loaded underground block entities")
+@ModuleAnnotation(name = "Block Entity Debug", category = Category.PLAYER, desc = "Highlights suspicious blocks below Y -10")
 @Environment(EnvType.CLIENT)
 public class BlockEntityDebug extends Module {
    private static final int MIN_Y = -10;
-   private static final long SCAN_INTERVAL_TICKS = 10L;
-   private static final long NOTIFICATION_COOLDOWN_TICKS = 100L;
+   private static final Set<Block> SUSPICIOUS = Set.of(
+      Blocks.SPAWNER, Blocks.OBSERVER, Blocks.REDSTONE_WIRE, Blocks.REPEATER,
+      Blocks.COMPARATOR, Blocks.REDSTONE_TORCH, Blocks.REDSTONE_WALL_TORCH,
+      Blocks.REDSTONE_LAMP, Blocks.STICKY_PISTON, Blocks.PISTON, Blocks.DETECTOR_RAIL,
+      Blocks.ACTIVATOR_RAIL, Blocks.POWERED_RAIL, Blocks.CHEST, Blocks.HOPPER,
+      Blocks.BARREL, Blocks.DROPPER, Blocks.DISPENSER, Blocks.SMOKER, Blocks.BLAST_FURNACE,
+      Blocks.FURNACE, Blocks.BEACON, Blocks.GILDED_BLACKSTONE, Blocks.NETHERITE_BLOCK,
+      Blocks.ANCIENT_DEBRIS, Blocks.TNT, Blocks.NETHER_PORTAL, Blocks.END_PORTAL_FRAME,
+      Blocks.GLASS, Blocks.TINTED_GLASS,
+      Blocks.WHITE_STAINED_GLASS, Blocks.ORANGE_STAINED_GLASS, Blocks.MAGENTA_STAINED_GLASS,
+      Blocks.LIGHT_BLUE_STAINED_GLASS, Blocks.YELLOW_STAINED_GLASS, Blocks.LIME_STAINED_GLASS,
+      Blocks.PINK_STAINED_GLASS, Blocks.GRAY_STAINED_GLASS, Blocks.LIGHT_GRAY_STAINED_GLASS,
+      Blocks.CYAN_STAINED_GLASS, Blocks.PURPLE_STAINED_GLASS, Blocks.BLUE_STAINED_GLASS,
+      Blocks.BROWN_STAINED_GLASS, Blocks.GREEN_STAINED_GLASS, Blocks.RED_STAINED_GLASS,
+      Blocks.BLACK_STAINED_GLASS
+   );
+
    public static BlockEntityDebug INSTANCE;
 
    public final BooleanSetting showNBT = new BooleanSetting(this, "Show NBT", true);
    public final BooleanSetting deduplicate = new BooleanSetting(this, "Deduplicate", true);
    public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", true);
-   public final BooleanSetting storageColors = new BooleanSetting(this, "Colors", true);
-   public final SliderSetting alpha = new SliderSetting(this, "Alpha", 125.0F, 1.0F, 255.0F, 1.0F);
-   public final SliderSetting tracerAlpha = new SliderSetting(this, "Tracer Alpha", 230.0F, 1.0F, 255.0F, 1.0F);
-   public final SliderSetting tracerWidth = new SliderSetting(this, "Tracer Width", 0.035F, 0.005F, 0.12F, 0.005F);
+   public final SliderSetting alpha = new SliderSetting(this, "Alpha", 60.0F, 0.0F, 220.0F, 5.0F);
 
-   private Map<BlockPos, String> foundBlockEntities = Map.of();
-   private final Map<BlockPos, Long> lastReportedTick = new HashMap<>();
-   private Object scannedWorld;
-   private long tickCount;
+   private final ConcurrentHashMap<Long, Set<Long>> chunkBlocks = new ConcurrentHashMap<>();
+   private final ConcurrentHashMap<BlockPos, String> allBlocks = new ConcurrentHashMap<>();
+   private volatile int[][] renderSnapshot = new int[0][];
+   private volatile int snapshotSize = -1;
+   private volatile int snapshotAlpha = -1;
+   private volatile ExecutorService worker = newWorker();
 
    public BlockEntityDebug() {
       super();
       INSTANCE = this;
    }
 
+   private static ExecutorService newWorker() {
+      return Executors.newSingleThreadExecutor(task -> {
+         Thread thread = new Thread(task, "bed-scan");
+         thread.setDaemon(true);
+         return thread;
+      });
+   }
+
    @Override
    protected void onEnable() {
-      this.foundBlockEntities = Map.of();
-      this.lastReportedTick.clear();
-      this.scannedWorld = null;
-      this.tickCount = 0L;
-      this.refreshBlockEntities();
+      ExecutorService current = this.worker;
+      if (current.isShutdown()) this.worker = newWorker();
+      this.allBlocks.clear();
+      this.chunkBlocks.clear();
+      this.renderSnapshot = new int[0][];
+      this.snapshotSize = -1;
+
+      if (EventItemUse.world != null && EventItemUse.player != null) {
+         int distance = EventItemUse.options.getClampedViewDistance();
+         ChunkPos center = EventItemUse.player.getChunkPos();
+         for (int dx = -distance; dx <= distance; dx++) {
+            for (int dz = -distance; dz <= distance; dz++) {
+               this.submitScan(center.x + dx, center.z + dz);
+            }
+         }
+      }
       super.onEnable();
    }
 
    @Override
    protected void onDisable() {
-      this.foundBlockEntities = Map.of();
-      this.lastReportedTick.clear();
-      this.scannedWorld = null;
+      this.worker.shutdownNow();
+      this.allBlocks.clear();
+      this.chunkBlocks.clear();
+      this.renderSnapshot = new int[0][];
+      this.snapshotSize = -1;
       super.onDisable();
    }
 
-   @EventTarget
-   public void onTick(EventTick event) {
-      if (++this.tickCount % SCAN_INTERVAL_TICKS == 0L) this.refreshBlockEntities();
+   public void onBlockEntityUpdate(BlockEntityUpdateS2CPacket packet) {
+      BlockPos pos = packet.getPos();
+      if (pos.getY() >= MIN_Y) return;
+      Identifier type = Registries.BLOCK_ENTITY_TYPE.getId(packet.getBlockEntityType());
+      String typeId = type == null ? "unknown" : type.toString();
+      boolean added = this.allBlocks.putIfAbsent(pos.toImmutable(), typeId) == null;
+      if (added) {
+         long chunkKey = ChunkPos.toLong(pos.getX() >> 4, pos.getZ() >> 4);
+         this.chunkBlocks.computeIfAbsent(chunkKey, ignored -> ConcurrentHashMap.newKeySet()).add(pos.asLong());
+         this.snapshotSize = -1;
+         if (this.showNBT.getValue()) {
+            String message = typeId + " (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")";
+            MinecraftClient.getInstance().execute(() -> this.report(message));
+         }
+      }
    }
 
-   private void refreshBlockEntities() {
-      if (EventItemUse.world == null || EventItemUse.player == null) {
-         this.foundBlockEntities = Map.of();
-         this.scannedWorld = null;
-         this.lastReportedTick.clear();
-         return;
-      }
-      if (this.scannedWorld != EventItemUse.world) {
-         this.foundBlockEntities = Map.of();
-         this.lastReportedTick.clear();
-         this.scannedWorld = EventItemUse.world;
-      }
-
-      int radius = Math.max(2, EventItemUse.options.getViewDistance().getValue()) + 3;
-      ChunkPos center = EventItemUse.player.getChunkPos();
-      Map<BlockPos, String> found = new LinkedHashMap<>();
-      for (BlockEntity entity : EventItemUse.world.getBlockEntities()) {
-         BlockPos pos = entity.getPos();
-         if (pos.getY() >= MIN_Y || Math.abs((pos.getX() >> 4) - center.x) > radius
-            || Math.abs((pos.getZ() >> 4) - center.z) > radius) continue;
-         Identifier id = Registries.BLOCK_ENTITY_TYPE.getId(entity.getType());
-         String typeId = id == null ? "unknown" : id.toString();
-         if (typeId.contains("sculk")) continue;
-         BlockPos immutablePos = pos.toImmutable();
-         found.put(immutablePos, typeId);
-         this.report(immutablePos, typeId, entity);
-      }
-      this.foundBlockEntities = Map.copyOf(found);
-      this.lastReportedTick.keySet().retainAll(found.keySet());
+   public void onChunkDataPost(int chunkX, int chunkZ) {
+      this.submitScan(chunkX, chunkZ);
    }
 
-   private void report(BlockPos pos, String typeId, BlockEntity entity) {
-      if (!this.showNBT.getValue()) return;
-      Long lastReport = this.lastReportedTick.get(pos);
-      if (this.deduplicate.getValue() && lastReport != null) return;
-      if (!this.deduplicate.getValue() && lastReport != null && this.tickCount - lastReport < NOTIFICATION_COOLDOWN_TICKS) return;
+   private void submitScan(int chunkX, int chunkZ) {
+      ClientWorld world = EventItemUse.world;
+      if (world == null) return;
+      WorldChunk chunk = world.getChunkManager().getWorldChunk(chunkX, chunkZ, false);
+      if (chunk == null) return;
+      ExecutorService current = this.worker;
+      if (current.isShutdown()) return;
+      current.submit(() -> this.scanChunk(chunk, chunkX, chunkZ));
+   }
 
-      this.lastReportedTick.put(pos, this.tickCount);
+   private void scanChunk(WorldChunk chunk, int chunkX, int chunkZ) {
+      long chunkKey = ChunkPos.toLong(chunkX, chunkZ);
+      Set<Long> found = ConcurrentHashMap.newKeySet();
+      ChunkSection[] sections = chunk.getSectionArray();
+      int bottomSectionY = chunk.getBottomSectionCoord();
+
+      for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+         ChunkSection section = sections[sectionIndex];
+         if (section == null || section.isEmpty()) continue;
+         int sectionY = (bottomSectionY + sectionIndex) << 4;
+         if (sectionY > MIN_Y) break;
+         int maxLocalY = Math.min(15, MIN_Y - 1 - sectionY);
+         for (int localX = 0; localX < 16; localX++) {
+            for (int localZ = 0; localZ < 16; localZ++) {
+               for (int localY = 0; localY <= maxLocalY; localY++) {
+                  BlockState state = section.getBlockState(localX, localY, localZ);
+                  Block block = state.getBlock();
+                  if (state.isAir() || !SUSPICIOUS.contains(block)) continue;
+                  BlockPos pos = new BlockPos((chunkX << 4) + localX, sectionY + localY, (chunkZ << 4) + localZ);
+                  String typeId = Registries.BLOCK.getId(block).toString();
+                  found.add(pos.asLong());
+                  if (this.allBlocks.putIfAbsent(pos, typeId) == null && this.showNBT.getValue()) {
+                     String message = typeId + " (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ")";
+                     MinecraftClient.getInstance().execute(() -> this.report(message));
+                  }
+               }
+            }
+         }
+      }
+
+      Set<Long> previous = this.chunkBlocks.put(chunkKey, found);
+      if (previous != null) {
+         for (long packedPos : previous) {
+            if (!found.contains(packedPos)) {
+               BlockPos stale = BlockPos.fromLong(packedPos);
+               this.allBlocks.remove(stale);
+            }
+         }
+      }
+      this.snapshotSize = -1;
+   }
+
+   private void report(String message) {
       MinecraftClient client = MinecraftClient.getInstance();
-      if (client.player == null || client.world == null) return;
-      String nbt = entity.createNbtWithIdentifyingData(client.world.getRegistryManager()).toString();
-      String message = typeId + " (" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + ") " + nbt;
+      if (client.player == null) return;
       client.player.sendMessage(Text.literal(message), false);
    }
 
    public Map<BlockPos, String> getTargetSnapshot() {
-      return this.foundBlockEntities;
+      return this.allBlocks;
+   }
+
+   private void rebuildSnapshot(int alphaValue) {
+      ArrayList<int[]> snapshot = new ArrayList<>(this.allBlocks.size());
+      BlockPos.Mutable mutable = new BlockPos.Mutable();
+      int whiteArgb = 0x64FFFFFF;
+      for (Map.Entry<BlockPos, String> entry : this.allBlocks.entrySet()) {
+         BlockPos pos = entry.getKey();
+         int neighborMask = 0;
+         mutable.set(pos.getX(), pos.getY() - 1, pos.getZ());
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 1;
+         mutable.set(pos.getX(), pos.getY() + 1, pos.getZ());
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 2;
+         mutable.set(pos.getX(), pos.getY(), pos.getZ() - 1);
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 4;
+         mutable.set(pos.getX(), pos.getY(), pos.getZ() + 1);
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 8;
+         mutable.set(pos.getX() - 1, pos.getY(), pos.getZ());
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 16;
+         mutable.set(pos.getX() + 1, pos.getY(), pos.getZ());
+         if (this.allBlocks.containsKey(mutable)) neighborMask |= 32;
+         snapshot.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), accentArgb(entry.getValue()), whiteArgb, neighborMask});
+      }
+      this.renderSnapshot = snapshot.toArray(int[][]::new);
+      this.snapshotSize = this.allBlocks.size();
+      this.snapshotAlpha = alphaValue;
+   }
+
+   public void render(MatrixStack matrices, Vec3d camera, Vec3d tracerOrigin) {
+      int alphaValue = Math.round(this.alpha.getValue());
+      if (this.allBlocks.isEmpty()) {
+         this.renderSnapshot = new int[0][];
+         return;
+      }
+      if (this.allBlocks.size() != this.snapshotSize || alphaValue != this.snapshotAlpha) {
+         this.rebuildSnapshot(alphaValue);
+      }
+
+      int[][] snapshot = this.renderSnapshot;
+      if (snapshot.length == 0) return;
+
+      boolean drawTracers = this.tracers.getValue();
+      int tracerArgb = 0xC8FFFFFF;
+      double cameraX = camera.x;
+      double cameraY = camera.y;
+      double cameraZ = camera.z;
+      Render3DUtils renderer = Render3DUtils.getFrame();
+      boolean localRenderer = renderer == null;
+      if (localRenderer) renderer = new Render3DUtils(matrices);
+
+      for (int[] target : snapshot) {
+         int x = target[0];
+         int y = target[1];
+         int z = target[2];
+         double x1 = x - cameraX;
+         double y1 = y - cameraY;
+         double z1 = z - cameraZ;
+         double x2 = x + 1.0 - cameraX;
+         double y2 = y + 1.0 - cameraY;
+         double z2 = z + 1.0 - cameraZ;
+         renderer.renderFilledBox(x1, y1, z1, x2, y2, z2, target[3], target[5]);
+         renderer.renderFilledBox(x1, y1, z1, x2, y2, z2, target[4], target[5]);
+         if (drawTracers) {
+            renderer.renderLine(tracerArgb, tracerOrigin.x, tracerOrigin.y, tracerOrigin.z,
+               x + 0.5 - cameraX, y + 0.5 - cameraY, z + 0.5 - cameraZ, 1.5F);
+         }
+      }
+
+      if (localRenderer) renderer.flush();
+   }
+
+   public int getFaceSkipMask(BlockPos pos) {
+      int mask = 0;
+      if (this.allBlocks.containsKey(pos.down())) mask |= 1;
+      if (this.allBlocks.containsKey(pos.up())) mask |= 2;
+      if (this.allBlocks.containsKey(pos.north())) mask |= 4;
+      if (this.allBlocks.containsKey(pos.south())) mask |= 8;
+      if (this.allBlocks.containsKey(pos.west())) mask |= 16;
+      if (this.allBlocks.containsKey(pos.east())) mask |= 32;
+      return mask;
    }
 
    public Color colorFor(BlockPos pos, String typeId) {
-      if (this.storageColors.getValue() && StorageESP.INSTANCE != null && EventItemUse.world != null) {
-         Block block = EventItemUse.world.getBlockState(pos).getBlock();
-         Color configured = StorageESP.INSTANCE.configuredColor(block);
-         if (configured != null) return configured;
-      }
-      return fallbackColor(typeId);
+      return new Color(accentArgb(typeId), true);
    }
 
-   private static Color fallbackColor(String typeId) {
-      return switch (typeId) {
-         case "minecraft:mob_spawner" -> new Color(138, 126, 166);
-         case "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker" -> new Color(125, 125, 125);
-         case "minecraft:barrel" -> new Color(255, 140, 140);
-         case "minecraft:enchanting_table" -> new Color(80, 80, 255);
-         case "minecraft:piston", "minecraft:sticky_piston" -> new Color(35, 226, 0);
-         case "minecraft:shulker_box", "minecraft:white_shulker_box", "minecraft:orange_shulker_box",
-              "minecraft:magenta_shulker_box", "minecraft:light_blue_shulker_box", "minecraft:yellow_shulker_box",
-              "minecraft:lime_shulker_box", "minecraft:pink_shulker_box", "minecraft:gray_shulker_box",
-              "minecraft:light_gray_shulker_box", "minecraft:cyan_shulker_box", "minecraft:purple_shulker_box",
-              "minecraft:blue_shulker_box", "minecraft:brown_shulker_box", "minecraft:green_shulker_box",
-              "minecraft:red_shulker_box", "minecraft:black_shulker_box" -> new Color(134, 0, 158);
-         case "minecraft:chest" -> new Color(156, 91, 0);
-         case "minecraft:trapped_chest" -> new Color(200, 91, 0);
-         case "minecraft:ender_chest" -> new Color(117, 0, 255);
-         default -> new Color(255, 255, 255);
+   private static int accentArgb(String id) {
+      int color = switch (id) {
+         case "minecraft:trapped_chest" -> 0x00FF3200;
+         case "minecraft:chest" -> 0x00FF8200;
+         case "minecraft:ender_chest" -> 0x00A000FF;
+         case "minecraft:spawner", "minecraft:mob_spawner" -> 0x00FF0000;
+         case "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker" -> 0x00FFC832;
+         case "minecraft:barrel" -> 0x00FF6400;
+         case "minecraft:enchanting_table" -> 0x00FF00C8;
+         case "minecraft:hopper" -> 0x0032FF32;
+         case "minecraft:beacon" -> 0x0000FFD0;
+         case "minecraft:dispenser", "minecraft:dropper" -> 0x0050A0FF;
+         case "minecraft:shulker_box" -> 0x0086009E;
+         case "minecraft:redstone_wire", "minecraft:repeater", "minecraft:comparator",
+              "minecraft:redstone_torch", "minecraft:redstone_wall_torch", "minecraft:redstone_lamp",
+              "minecraft:observer", "minecraft:detector_rail", "minecraft:activator_rail", "minecraft:powered_rail" -> 0x00FF3C3C;
+         case "minecraft:sticky_piston", "minecraft:piston" -> 0x00B4B43C;
+         case "minecraft:ancient_debris" -> 0x00B45028;
+         case "minecraft:netherite_block" -> 0x00645A64;
+         case "minecraft:gilded_blackstone" -> 0x00C8A014;
+         case "minecraft:tnt" -> 0x00FF2828;
+         case "minecraft:nether_portal" -> 0x007800C8;
+         case "minecraft:end_portal_frame" -> 0x003CC878;
+         default -> id.contains("glass") ? 0x0050C8FF : 0x00B4B4B4;
       };
+      return 0x96000000 | color;
    }
 }

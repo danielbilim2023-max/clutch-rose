@@ -2,7 +2,6 @@ package dev.clutch.module.impl.display.interfaceimpl;
 
 import dev.redstones.mediaplayerinfo.IMediaSession;
 import dev.redstones.mediaplayerinfo.MediaInfo;
-import dev.redstones.mediaplayerinfo.MediaPlayerInfo;
 import java.awt.Color;
 import java.util.Comparator;
 import java.util.List;
@@ -15,6 +14,7 @@ import net.minecraft.util.math.MathHelper;
 import dev.clutch.utils.helper.Wu;
 import dev.clutch.utils.misc.Vf;
 import dev.clutch.utils.misc.Up;
+import dev.clutch.utils.misc.MediaSessionAccess;
 import dev.clutch.auth.StrDec;
 import dev.clutch.module.impl.render.InterFace;
 import dev.clutch.theme.wo;
@@ -253,10 +253,10 @@ public class mh implements element {
    public void onTick() {
       if (EventItemUse.player != null && EventItemUse.world != null) {
 
-         if (EventItemUse.player.age % 5 == 0) {
+         if (EventItemUse.player.age % 5 == 0 && MediaSessionAccess.isSupported()) {
             this.m485().submit(() -> {
                try {
-                  List<IMediaSession> v1x = MediaPlayerInfo.Instance.getMediaSessions();
+                  List<IMediaSession> v1x = MediaSessionAccess.getMediaSessions();
                   if (v1x == null || v1x.isEmpty()) {
                      return;
                   }

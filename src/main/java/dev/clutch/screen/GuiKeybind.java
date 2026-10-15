@@ -2,7 +2,6 @@ package dev.clutch.screen;
 
 import dev.redstones.mediaplayerinfo.IMediaSession;
 import dev.redstones.mediaplayerinfo.MediaInfo;
-import dev.redstones.mediaplayerinfo.MediaPlayerInfo;
 import java.awt.Color;
 import java.util.Comparator;
 import java.util.List;
@@ -15,8 +14,10 @@ import dev.clutch.utils.misc.To;
 import dev.clutch.utils.misc.Tq;
 import dev.clutch.module.Category;
 import dev.clutch.utils.misc.Up;
+import dev.clutch.utils.misc.MediaSessionAccess;
 import dev.clutch.auth.StrDec;
 import dev.clutch.Client;
+import dev.clutch.ui.icon.GuiIcons;
 import dev.clutch.theme.Theme;
 import dev.clutch.theme.xo;
 import dev.clutch.utils.animation.Animation;
@@ -27,11 +28,17 @@ import dev.clutch.utils.render.vs;
 import dev.clutch.utils.IMinecraft;
 import dev.clutch.utils.PacketUtil;
 import dev.clutch.utils.system.Hu;
+import dev.clutch.utils.system.GuiFonts;
 import dev.clutch.utils.system.Yt;
 
 import dev.clutch.notification.Notification;
 @Environment(EnvType.CLIENT)
 public final class GuiKeybind implements Ro, IMinecraft {
+   private final GuiIcons.Motion saveIconMotion = new GuiIcons.Motion();
+   private final GuiIcons.Motion applyIconMotion = new GuiIcons.Motion();
+   private final GuiIcons.Motion resetIconMotion = new GuiIcons.Motion();
+   private final GuiIcons.Motion categoryIconMotion = new GuiIcons.Motion();
+   private final GuiIcons.Motion studioIconMotion = new GuiIcons.Motion();
    private static final GuiKeybind INSTANCE = new GuiKeybind();
    private int f1211;
    private int f1208;
@@ -44,6 +51,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
    private float f1216;
    private int f1209;
    private boolean active;
+   private Theme editingTheme;
    private int f1207;
    private boolean f1214;
    private long f1215;
@@ -71,7 +79,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
       } else {
          float v3 = mouseX;
          float v4 = mouseY;
-         Theme v5 = xo.get().getCustomTheme();
+         Theme v5 = this.editingTheme();
          if (this.f1209 != -1) {
 
             this.m1462(v3, this.f1209, v5);
@@ -139,7 +147,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1459(float x, float y, float w, float h, float mouseX, float mouseY, float alpha, Theme theme, int colorIndex) {
-      Yt v10 = Hu.sf_bold;
+      Yt v10 = GuiFonts.bold();
       int v11 = theme.get(colorIndex);
       float[] v12 = Color.RGBtoHSB(
          v11 >> 16 & 255,
@@ -212,8 +220,8 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1460(float rx, float ry, float rw, float rh, float mouseX, float mouseY, float alpha, Theme theme) {
-      Yt v9 = Hu.sf_bold;
-      Yt v10 = Hu.sf_regular;
+      Yt v9 = GuiFonts.bold();
+      Yt v10 = GuiFonts.regular();
       int v11 = theme.get(0);
       int v12 = theme.get(5);
       int v13 = theme.get(1);
@@ -260,7 +268,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
       float v26 = 22.0F;
       vs.ys.rect(v23, v24, v25, v26, Up.multAlpha(v14, alpha), 5.0F);
       vs.ys.outline(v23, v24, v25, v26, 0.5F, Up.multAlpha(v15, alpha), 5.0F);
-      Hu.mainmenuicons.draw("e", v23 + 6.0F, v24 + 7.0F, 8.0F, Up.multAlpha(v11, alpha));
+      GuiIcons.drawStill(GuiIcons.Icon.HOME, v23 + 5.0F, v24 + 5.0F, 11.0F, Up.multAlpha(v11, alpha));
       v9.draw("Clutch", v23 + 18.0F, v24 + 6.5F, 7.5F, Up.multAlpha(v17, alpha));
       v10.draw("Solution", v23 + 41.0F, v24 + 6.5F, 7.5F, Up.multAlpha(v11, alpha));
       v10.draw("240 FPS", v23 + 80.0F, v24 + 7.0F, 6.0F, Up.multAlpha(v18, alpha));
@@ -279,7 +287,8 @@ public final class GuiKeybind implements Ro, IMinecraft {
       boolean v33 = PacketUtil.isHovered(mouseX, mouseY, v29 + 4.0F, v30 + 4.0F, v31 - 8.0F, 12.0F);
       String v60 = v28.getName();
       v9.draw("Binds · " + v60, v29 + 7.0F, v30 + 5.5F, 7.0F, v33 ? Up.multAlpha(v11, alpha) : Up.multAlpha(v17, alpha));
-      Hu.nightix_2.draw(v28.getIcon(), v29 + v31 - 13.0F, v30 + 5.8F, 6.5F, Up.multAlpha(v12, alpha));
+      GuiIcons.draw(GuiIcons.category(v28), v29 + v31 - 15.0F, v30 + 3.0F, 11.0F,
+         Up.multAlpha(v12, alpha), this.categoryIconMotion, v33, true);
       vs.ys.rect(v29 + 5.0F, v30 + 16.0F, v31 - 10.0F, 0.4F, Up.multAlpha(v16, alpha), 0.2F);
       v10.draw("Aura", v29 + 7.0F, v30 + 21.0F, 6.2F, Up.multAlpha(v17, alpha));
       v9.draw("R", v29 + v31 - 14.0F, v30 + 21.0F, 6.2F, Up.multAlpha(v12, alpha));
@@ -337,14 +346,8 @@ public final class GuiKeybind implements Ro, IMinecraft {
          );
       } else {
          vr.rect(v39 + 6.0F, v40 + 6.0F, 24.0F, 24.0F, Up.multAlpha(v11, alpha), 4.0F);
-         Hu.icon
-            .draw(
-               "M",
-               v39 + 13.5F,
-               v40 + 13.5F,
-               9.0F,
-               Up.getColor(255, 255, 255, (int)(255.0F * alpha))
-            );
+         GuiIcons.drawStill(GuiIcons.Icon.SOUND, v39 + 10.0F, v40 + 10.0F, 16.0F,
+            Up.getColor(255, 255, 255, (int)(255.0F * alpha)));
       }
 
       float v43 = v41 - 75.0F;
@@ -450,7 +453,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1461(float sx, float sy, float sw, float sh, float mouseX, float mouseY, float alpha, Theme theme) {
-      Yt v9 = Hu.sf_bold;
+      Yt v9 = GuiFonts.bold();
       int v10 = theme.get(0);
       vs.ys.rect(
          sx + 8.0F, sy, sw - 16.0F, 0.5F, Up.getColor(255, 255, 255, (int)(20.0F * alpha)), 0.25F
@@ -466,14 +469,8 @@ public final class GuiKeybind implements Ro, IMinecraft {
       boolean v19 = PacketUtil.isHovered(mouseX, mouseY, v17, v18, v13, v11);
       vs.ys.glow(v17, v18, v13, v11, Up.multAlpha(v10, (v19 ? 0.45F : 0.2F) * alpha), 4.0F, 8.0F, 1.0F);
       vs.ys.rect(v17, v18, v13, v11, Up.multAlpha(v10, (v19 ? 1.0F : 0.88F) * alpha), 4.0F);
-      Hu.icon
-         .draw(
-            "S",
-            v17 + 10.0F,
-            v18 + 5.5F,
-            7.5F,
-            Up.getColor(20, 20, 20, (int)(240.0F * alpha))
-         );
+      GuiIcons.draw(GuiIcons.Icon.SAVE, v17 + 8.0F, v18 + 3.5F, 12.0F,
+         Up.getColor(20, 20, 20, (int)(240.0F * alpha)), this.saveIconMotion, v19, true);
       v9.draw(
          "Save and exit",
          v17 + 22.0F,
@@ -492,8 +489,10 @@ public final class GuiKeybind implements Ro, IMinecraft {
          4.0F
       );
       vs.ys.outline(v20, v18, v14, v11, 0.5F, v21 ? Up.multAlpha(v10, alpha) : Up.getColor(255, (int)(30.0F * alpha)), 4.0F);
+      GuiIcons.draw(GuiIcons.Icon.CHECK, v20 + 6.0F, v18 + 4.0F, 12.0F,
+         Up.getColor(235, (int)(240.0F * alpha)), this.applyIconMotion, v21, true);
       v9.drawCentered(
-         "⚡ Apply theme",
+         "Apply theme",
          v20 + v14 / 2.0F,
          v18 + 5.5F,
          6.8F,
@@ -521,8 +520,10 @@ public final class GuiKeybind implements Ro, IMinecraft {
          v23 ? Up.getColor(255, (int)(60.0F * alpha)) : Up.getColor(255, (int)(30.0F * alpha)),
          4.0F
       );
+      GuiIcons.draw(GuiIcons.Icon.REFRESH, v22 + 6.0F, v18 + 4.0F, 12.0F,
+         Up.getColor(220, (int)(220.0F * alpha)), this.resetIconMotion, v23, true);
       v9.drawCentered(
-         "🔄 Reset settings",
+         "Reset settings",
          v22 + v15 / 2.0F,
          v18 + 5.5F,
          6.8F,
@@ -535,7 +536,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
       if (!this.active) {
          return false;
       } else {
-         Theme result = xo.get().getCustomTheme();
+         Theme result = this.editingTheme();
 
          Theme v4 = result;
          float v5 = Math.min(this.f1216 - 32.0F, 530.0F);
@@ -723,7 +724,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
          float v6 = this.f1205.get() * parentAlpha;
          if (!(v6 <= 0.01F)) {
             this.m1456();
-            Theme v7 = xo.get().getCustomTheme();
+            Theme v7 = this.editingTheme();
             vs.ys.rect(0.0F, 0.0F, width, height, Up.getColor(0, 0, 0, (int)(185.0F * v6)));
             float result = width - 32.0F;
 
@@ -764,6 +765,11 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    public void open() {
+      this.open(xo.get().getCustomTheme());
+   }
+
+   public void open(Theme theme) {
+      this.editingTheme = theme == null ? xo.get().getCustomTheme() : theme;
       if (!this.active) {
          this.active = true;
          this.f1206 = 0;
@@ -778,8 +784,8 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1458(float lx, float ly, float lw, float lh, float mouseX, float mouseY, float alpha, Theme theme) {
-      Yt v9 = Hu.sf_bold;
-      Yt v10 = Hu.sf_regular;
+      Yt v9 = GuiFonts.bold();
+      Yt v10 = GuiFonts.regular();
       int result = theme.get(0);
 
       int v11 = result;
@@ -930,11 +936,13 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1457(float sx, float sy, float sw, float mouseX, float mouseY, float alpha, Theme theme) {
-      Yt v8 = Hu.sf_bold;
-      Yt v9 = Hu.sf_regular;
+      Yt v8 = GuiFonts.bold();
+      Yt v9 = GuiFonts.regular();
       int v10 = theme.get(0);
       int v11 = theme.get(3);
-      Hu.icon.draw("S", sx + 12.0F, sy + 11.0F, 10.0F, Up.multAlpha(v10, alpha));
+      GuiIcons.draw(GuiIcons.Icon.THEMES, sx + 10.0F, sy + 8.0F, 15.0F,
+         Up.multAlpha(v10, alpha), this.studioIconMotion,
+         PacketUtil.isHovered(mouseX, mouseY, sx + 8.0F, sy + 6.0F, 20.0F, 20.0F), true);
       v8.draw("THEME STUDIO", sx + 28.0F, sy + 10.0F, 9.5F, Up.multAlpha(v11, alpha));
       v9.draw(
          "Custom style setup",
@@ -1013,16 +1021,21 @@ public final class GuiKeybind implements Ro, IMinecraft {
    @Override
    public void saveAndExit() {
       if (this.active) {
-         Theme v1 = xo.get().getCustomTheme();
+         Theme v1 = this.editingTheme();
          xo.get().saveTheme(v1);
          if (ClickGuiScreen.selectedTheme == dev.clutch.manager.Theme.CUSTOM) {
             xo.get().setActive(v1);
          }
 
          this.active = false;
+         this.editingTheme = null;
          this.f1208 = 0;
          this.f1209 = -1;
       }
+   }
+
+   private Theme editingTheme() {
+      return this.editingTheme == null ? xo.get().getCustomTheme() : this.editingTheme;
    }
 
    static {
@@ -1079,6 +1092,13 @@ public final class GuiKeybind implements Ro, IMinecraft {
    }
 
    private void m1456() {
+      if (!MediaSessionAccess.isSupported()) {
+         this.f1212 = "No track";
+         this.f1213 = "No music playing";
+         this.f1214 = false;
+         return;
+      }
+
       long result = System.currentTimeMillis();
 
       long v1 = result;
@@ -1087,7 +1107,7 @@ public final class GuiKeybind implements Ro, IMinecraft {
          CompletableFuture.runAsync(
             () -> {
                try {
-                  List<IMediaSession> v1x = MediaPlayerInfo.Instance.getMediaSessions();
+                  List<IMediaSession> v1x = MediaSessionAccess.getMediaSessions();
                   if (v1x != null) {
                      IMediaSession v2 = v1x.stream().filter(s -> {
                         if (s.getMedia() != null) {

@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import dev.clutch.module.impl.render.Optimization;
+import dev.clutch.module.impl.combat.CrystalOptimizer;
 
 @Environment(EnvType.CLIENT)
 @Mixin({EntityRenderManager.class})
@@ -21,6 +22,10 @@ public class EntityCullingMixin {
       cancellable = true
    )
    private void clutch$perfCull(Entity entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
+      if (CrystalOptimizer.shouldHide(entity)) {
+         cir.setReturnValue(false);
+         return;
+      }
       if (!Optimization.performanceMode) return;
       MinecraftClient mc = MinecraftClient.getInstance();
       if (mc == null || mc.player == null || entity == null || entity == mc.player) return;

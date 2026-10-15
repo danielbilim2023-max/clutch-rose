@@ -2,7 +2,6 @@ package dev.clutch.module.impl.display.interfaceimpl;
 
 import dev.redstones.mediaplayerinfo.IMediaSession;
 import dev.redstones.mediaplayerinfo.MediaInfo;
-import dev.redstones.mediaplayerinfo.MediaPlayerInfo;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -20,6 +19,7 @@ import dev.clutch.utils.helper.Wu;
 import dev.clutch.utils.misc.Vf;
 import dev.clutch.utils.misc.Vq;
 import dev.clutch.utils.misc.Up;
+import dev.clutch.utils.misc.MediaSessionAccess;
 import dev.clutch.auth.StrDec;
 import dev.clutch.module.impl.render.InterFace;
 import dev.clutch.utils.animation.Animation;
@@ -1056,13 +1056,13 @@ public class jh implements element {
             this.f478 = false;
          }
 
-         if (EventItemUse.player.age % 4 == 0) {
+         if (EventItemUse.player.age % 4 == 0 && MediaSessionAccess.isSupported()) {
             if (this.f422.compareAndSet(false, true)) {
                this.m463()
                   .submit(
                      () -> {
                         try {
-                           List<IMediaSession> v1x = MediaPlayerInfo.Instance.getMediaSessions();
+                           List<IMediaSession> v1x = MediaSessionAccess.getMediaSessions();
                            if (v1x != null && !v1x.isEmpty()) {
                               IMediaSession v2 = v1x.stream()
                                  .filter(s -> {

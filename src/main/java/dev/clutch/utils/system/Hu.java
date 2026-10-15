@@ -12,6 +12,8 @@ public class Hu {
    private static final Map<String, String> FONT_REGISTRY = new LinkedHashMap<>();
    public static final Yt gui = m1975("icongui", "icongui");
    public static final Yt sf_regular = m1975("sf_regular", "sf_regular");
+   public static final Yt inter_regular = m1975("inter_regular", "inter_regular");
+   public static final Yt inter_semibold = m1975("inter_semibold", "inter_semibold");
    public static final Yt icons5 = m1975("icons5", "icons5");
    public static final Yt icons2 = m1975("icons2", "icons2");
    public static final Yt category = m1975("category", "category");

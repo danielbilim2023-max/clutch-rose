@@ -11,11 +11,13 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.client.util.math.MatrixStack;
 import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import dev.clutch.event.EventManager;
 import dev.clutch.event.impl.EventTrace;
 import dev.clutch.utils.ClientUtil;
 import dev.clutch.ui.DraggableWidget;
 import dev.clutch.ui.WindowTitle;
+import dev.clutch.ui.icon.GuiIcons;
 import dev.clutch.manager.ModuleManager;
 import dev.clutch.auth.Guard;
 import dev.clutch.auth.StrDec;
@@ -40,6 +42,7 @@ public class Client implements ClientModInitializer {
    private static volatile Vec3d worldRenderCameraPos = Vec3d.ZERO;
    private static volatile float worldRenderCameraYaw;
    private static volatile float worldRenderCameraPitch;
+   private static boolean worldRenderOriginValidated;
    private ConfigManager configManager;
    private ModuleManager moduleManager;
    private RotationManager componentManager;
@@ -112,6 +115,7 @@ public class Client implements ClientModInitializer {
       get = this;
       DraggableWidget.init();
       WindowTitle.register();
+      GuiIcons.initialize();
       this.start();
       WorldRenderEvents.END_MAIN.register(context -> {
          MatrixStack matrices = context.matrices();
@@ -173,12 +177,47 @@ public class Client implements ClientModInitializer {
 
    public static void captureWorldRenderContext(net.minecraft.client.render.RenderTickCounter tickCounter,
                                                 net.minecraft.client.render.Camera camera,
-                                                Matrix4f projection) {
+                                                 Matrix4f activeProjection) {
       worldRenderTickDelta = tickCounter.getTickProgress(true);
-      worldRenderProjection = new Matrix4f(projection);
+      worldRenderProjection = new Matrix4f(activeProjection);
       worldRenderCameraPos = camera.getCameraPos();
       worldRenderCameraYaw = camera.getYaw();
       worldRenderCameraPitch = camera.getPitch();
+   }
+
+   public static Matrix4f getWorldRenderClipTransform(Matrix4f modelViewMatrix, Matrix4f vertexMatrix) {
+      return new Matrix4f(worldRenderProjection).mul(modelViewMatrix).mul(vertexMatrix);
+   }
+
+   public static Vec3d getWorldRenderCrosshairOrigin(float distance, Matrix4f vertexTransform) {
+      Matrix4f projection = new Matrix4f(worldRenderProjection);
+      Matrix4f vertexTransformInverse = new Matrix4f(vertexTransform).invert();
+
+      // Use a point in view space to choose a stable depth, then unproject through the live vertex transform.
+      Vector4f clipPoint = new Vector4f(0.0F, 0.0F, -distance, 1.0F);
+      projection.transform(clipPoint);
+      if (!Float.isFinite(clipPoint.w) || Math.abs(clipPoint.w) < 1.0E-6F) return Vec3d.ZERO;
+
+      float ndcDepth = clipPoint.z / clipPoint.w;
+      Vector4f crosshairPoint = new Vector4f(0.0F, 0.0F, ndcDepth, 1.0F);
+      vertexTransformInverse.transform(crosshairPoint);
+      if (!Float.isFinite(crosshairPoint.w) || Math.abs(crosshairPoint.w) < 1.0E-6F) return Vec3d.ZERO;
+
+      crosshairPoint.div(crosshairPoint.w);
+      if (!Float.isFinite(crosshairPoint.x) || !Float.isFinite(crosshairPoint.y)
+         || !Float.isFinite(crosshairPoint.z)) return Vec3d.ZERO;
+
+      if (!worldRenderOriginValidated) {
+         Vector4f projectedOrigin = new Vector4f(crosshairPoint);
+         vertexTransform.transform(projectedOrigin);
+         if (Float.isFinite(projectedOrigin.w) && Math.abs(projectedOrigin.w) >= 1.0E-6F) {
+            worldRenderOriginValidated = true;
+            System.out.println("[ClutchWorldOverlay] crosshairOriginNdc="
+               + projectedOrigin.x / projectedOrigin.w + "," + projectedOrigin.y / projectedOrigin.w
+               + " coordinateSpace=camera-relative");
+         }
+      }
+      return new Vec3d(crosshairPoint.x, crosshairPoint.y, crosshairPoint.z);
    }
 
    public void unload() {

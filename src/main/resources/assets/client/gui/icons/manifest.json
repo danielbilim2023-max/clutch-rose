@@ -1,0 +1,268 @@
+{
+  "library": "Tabler Icons",
+  "revision": "v3.49.0",
+  "license": "MIT",
+  "animationStyle": "shared-theme-icon-motion-v1",
+  "customSources": {
+    "MISC": "user-supplied cubes.png"
+  },
+  "tile": 64,
+  "frames": 32,
+  "frameMillis": 30,
+  "width": 2048,
+  "height": 2688,
+  "icons": [
+    {
+      "name": "COMBAT",
+      "slug": "swords",
+      "motion": "palette",
+      "row": 0
+    },
+    {
+      "name": "MOVEMENT",
+      "slug": "run",
+      "motion": "palette",
+      "row": 1
+    },
+    {
+      "name": "DONUT",
+      "slug": "circle-dashed",
+      "motion": "palette",
+      "row": 2
+    },
+    {
+      "name": "PLAYER",
+      "slug": "user",
+      "motion": "palette",
+      "row": 3
+    },
+    {
+      "name": "RENDER",
+      "slug": "eye",
+      "motion": "palette",
+      "row": 4
+    },
+    {
+      "name": "MISC",
+      "slug": "cubes",
+      "motion": "palette",
+      "row": 5
+    },
+    {
+      "name": "OPTIMIZATION",
+      "slug": "bolt",
+      "motion": "palette",
+      "row": 6
+    },
+    {
+      "name": "SETTINGS",
+      "slug": "settings",
+      "motion": "palette",
+      "row": 7
+    },
+    {
+      "name": "CONFIGS",
+      "slug": "folder",
+      "motion": "palette",
+      "row": 8
+    },
+    {
+      "name": "THEMES",
+      "slug": "palette",
+      "motion": "palette",
+      "row": 9
+    },
+    {
+      "name": "KEYBINDS",
+      "slug": "keyboard",
+      "motion": "palette",
+      "row": 10
+    },
+    {
+      "name": "SEARCH",
+      "slug": "search",
+      "motion": "palette",
+      "row": 11
+    },
+    {
+      "name": "CLOSE",
+      "slug": "x",
+      "motion": "palette",
+      "row": 12
+    },
+    {
+      "name": "CHEVRON_LEFT",
+      "slug": "chevron-left",
+      "motion": "palette",
+      "row": 13
+    },
+    {
+      "name": "CHEVRON_RIGHT",
+      "slug": "chevron-right",
+      "motion": "palette",
+      "row": 14
+    },
+    {
+      "name": "CHEVRON_DOWN",
+      "slug": "chevron-down",
+      "motion": "palette",
+      "row": 15
+    },
+    {
+      "name": "PLUS",
+      "slug": "plus",
+      "motion": "palette",
+      "row": 16
+    },
+    {
+      "name": "CHECK",
+      "slug": "check",
+      "motion": "palette",
+      "row": 17
+    },
+    {
+      "name": "TRASH",
+      "slug": "trash",
+      "motion": "palette",
+      "row": 18
+    },
+    {
+      "name": "EDIT",
+      "slug": "pencil",
+      "motion": "palette",
+      "row": 19
+    },
+    {
+      "name": "SAVE",
+      "slug": "device-floppy",
+      "motion": "palette",
+      "row": 20
+    },
+    {
+      "name": "DOWNLOAD",
+      "slug": "download",
+      "motion": "palette",
+      "row": 21
+    },
+    {
+      "name": "UPLOAD",
+      "slug": "upload",
+      "motion": "palette",
+      "row": 22
+    },
+    {
+      "name": "WORLD",
+      "slug": "world",
+      "motion": "palette",
+      "row": 23
+    },
+    {
+      "name": "SERVERS",
+      "slug": "server",
+      "motion": "palette",
+      "row": 24
+    },
+    {
+      "name": "REALMS",
+      "slug": "planet",
+      "motion": "palette",
+      "row": 25
+    },
+    {
+      "name": "LANGUAGE",
+      "slug": "language",
+      "motion": "palette",
+      "row": 26
+    },
+    {
+      "name": "ACCESSIBILITY",
+      "slug": "accessible",
+      "motion": "palette",
+      "row": 27
+    },
+    {
+      "name": "LOGOUT",
+      "slug": "logout",
+      "motion": "palette",
+      "row": 28
+    },
+    {
+      "name": "REFRESH",
+      "slug": "refresh",
+      "motion": "palette",
+      "row": 29
+    },
+    {
+      "name": "INFO",
+      "slug": "info-circle",
+      "motion": "palette",
+      "row": 30
+    },
+    {
+      "name": "PLAY",
+      "slug": "player-play",
+      "motion": "palette",
+      "row": 31
+    },
+    {
+      "name": "HOME",
+      "slug": "home",
+      "motion": "palette",
+      "row": 32
+    },
+    {
+      "name": "SOUND",
+      "slug": "volume",
+      "motion": "palette",
+      "row": 33
+    },
+    {
+      "name": "MUTE",
+      "slug": "volume-off",
+      "motion": "palette",
+      "row": 34
+    },
+    {
+      "name": "LOCK",
+      "slug": "lock",
+      "motion": "palette",
+      "row": 35
+    },
+    {
+      "name": "LINK",
+      "slug": "external-link",
+      "motion": "palette",
+      "row": 36
+    },
+    {
+      "name": "COPY",
+      "slug": "copy",
+      "motion": "palette",
+      "row": 37
+    },
+    {
+      "name": "GRID",
+      "slug": "layout-grid",
+      "motion": "palette",
+      "row": 38
+    },
+    {
+      "name": "LIST",
+      "slug": "layout-list",
+      "motion": "palette",
+      "row": 39
+    },
+    {
+      "name": "STAR",
+      "slug": "star",
+      "motion": "palette",
+      "row": 40
+    },
+    {
+      "name": "MINUS",
+      "slug": "minus",
+      "motion": "palette",
+      "row": 41
+    }
+  ]
+}
