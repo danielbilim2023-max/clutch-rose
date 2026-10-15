@@ -129,6 +129,11 @@ public class StorageESP extends Module {
       return this.targetSnapshot;
    }
 
+   public void clearPositions() {
+      this.targetSnapshot = List.of();
+      this.scannedWorld = null;
+   }
+
    public Color configuredColor(Block block) {
       if (block == Blocks.CHEST) return new Color(this.chestColor.getValue(), true);
       if (block == Blocks.TRAPPED_CHEST) return new Color(this.trappedChestColor.getValue(), true);
