@@ -29,6 +29,7 @@ import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
 import dev.clutch.utils.misc.Tf;
+import dev.clutch.utils.misc.Uq;
 import dev.clutch.utils.misc.Sf;
 import java.awt.Color;
 import java.util.ArrayDeque;
@@ -610,6 +611,35 @@ public class AespirahFinder extends Module {
       return false;
    }
 
+   private boolean hasNeighbourSupport(ChunkPos pos, int own, int reqHits) {
+      int total = own;
+      for (int dx = -1; dx <= 1; dx++) {
+         for (int dz = -1; dz <= 1; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            Integer h = this.geodeChunkHits.get(new ChunkPos(pos.x + dx, pos.z + dz));
+            if (h != null) {
+               total += h;
+               if (total >= reqHits) return true;
+            }
+         }
+      }
+      return total >= reqHits || this.hasHamasSupport(pos);
+   }
+
+   private boolean hasHamasSupport(ChunkPos pos) {
+      try {
+         HamasDetector hamas = Uq.get(HamasDetector.class);
+         if (hamas == null || !hamas.isEnabled()) return false;
+         for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+               if (hamas.hasBaseCandidate(pos.x + dx, pos.z + dz)) return true;
+            }
+         }
+      } catch (Throwable ignored) {
+      }
+      return false;
+   }
+
    private int countShellBlocks(World world, int cx, int cy, int cz, int range) {
       int r = Math.max(2, Math.min(9, range));
       BlockPos.Mutable m = new BlockPos.Mutable();
@@ -771,6 +801,7 @@ public class AespirahFinder extends Module {
       int reqHits = Math.max(6, Math.round(this.threshold.getValue()));
       List<BlockPos> list = new ArrayList<>(clusterPositions);
       List<Set<BlockPos>> connectedClusters = new ArrayList<>();
+      int bestSmallSize = 0;
       boolean[] visited = new boolean[list.size()];
       for (int i = 0; i < list.size(); ++i) {
          if (visited[i]) continue;
@@ -788,7 +819,10 @@ public class AespirahFinder extends Module {
                queue.add(j);
             }
          }
-         if (cluster.size() < reqHits) continue;
+         if (cluster.size() < reqHits) {
+            bestSmallSize = Math.max(bestSmallSize, cluster.size());
+            continue;
+         }
          connectedClusters.add(cluster);
       }
 
@@ -817,12 +851,30 @@ public class AespirahFinder extends Module {
             this.notifiedChunks.add(pos);
          }
       } else if (!this.confirmedGrownChunks.contains(pos)) {
-         this.confirmStreak.remove(pos);
-         this.geodeChunkHits.put(pos, 0);
-         this.visibleBuddingHits.put(pos, Math.max(1, buddingPositions.size()));
-         this.ungrownChunks.add(pos);
-         this.foundPositions.remove(pos);
-         this.notifiedChunks.add(pos);
+         // Border-straddler rescue (additive only): a geode split across
+         // chunk borders leaves weak mass everywhere. Pool with neighbours,
+         // or accept HamasDetector corroboration, before giving up.
+         if (bestSmallSize * 5 >= reqHits * 2 && this.hasNeighbourSupport(pos, bestSmallSize, reqHits)) {
+            this.geodeChunkHits.put(pos, bestSmallSize);
+            this.visibleBuddingHits.put(pos, buddingPositions.size());
+            boolean shelled = this.countShellBlocks(world, center.getX(), center.getY(), center.getZ(), 8) >= 6;
+            if (shelled && this.bumpStreak(pos)) {
+               this.confirmedGrownChunks.add(pos);
+               this.ungrownChunks.remove(pos);
+               this.notifiedChunks.add(pos);
+            } else {
+               if (!shelled) this.confirmStreak.remove(pos);
+               this.ungrownChunks.add(pos);
+               this.notifiedChunks.add(pos);
+            }
+         } else {
+            this.confirmStreak.remove(pos);
+            this.geodeChunkHits.put(pos, 0);
+            this.visibleBuddingHits.put(pos, Math.max(1, buddingPositions.size()));
+            this.ungrownChunks.add(pos);
+            this.foundPositions.remove(pos);
+            this.notifiedChunks.add(pos);
+         }
       }
    }
 

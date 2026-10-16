@@ -17,6 +17,7 @@ import dev.clutch.event.impl.EventBlockUpdate;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.MultiSetting;
 import dev.clutch.utils.render.ChunkFlagRenderer;
+import dev.clutch.module.impl.donut.SpawnerFinder;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -155,6 +156,10 @@ public final class HamasDetector extends Module {
    private final Set<Long> scannedBaseChunks = ConcurrentHashMap.newKeySet();
    private final Map<Long, Integer> scanRetries = new HashMap<>();
    private final Map<Long, BaseCandidate> baseCandidates = new HashMap<>();
+
+   public boolean hasBaseCandidate(int cx, int cz) {
+      return this.baseCandidates.containsKey(ChunkPos.toLong(cx, cz));
+   }
    private final Map<Long, BaseEvidence> baseEvidence = new HashMap<>();
    private final Map<Long, BaseCluster> clustersByLeader = new HashMap<>();
    private BaseCluster bestDetection;
@@ -997,7 +1002,21 @@ public final class HamasDetector extends Module {
          return;
       }
       long key = ChunkPos.toLong(pos.x, pos.z);
+      // Nearby spawners (vanilla dungeons) corroborate a base/loot spot.
+      int spawnerNear = 0;
+      try {
+         SpawnerFinder spawnerFinder = SpawnerFinder.getInstance();
+         if (spawnerFinder != null && spawnerFinder.isEnabled()) {
+            for (BlockPos sp : spawnerFinder.getSpawners()) {
+               if (Math.max(Math.abs((sp.getX() >> 4) - pos.x), Math.abs((sp.getZ() >> 4) - pos.z)) <= 1) spawnerNear++;
+            }
+         }
+      } catch (Throwable ignored) {
+      }
       boolean suspiciousEvidence = (this.amethyst.getValue() && budding == 0 && amethyst >= 4)
+         || (this.amethyst.getValue() && budding > 0 && amethyst >= 4)
+         || chests >= Math.round(this.chestThreshold.getValue())
+         || spawnerNear >= 1
          || this.kelp.getValue() && kelp >= 480 || this.caveVines.getValue() && caveVines >= 320
          || this.vines.getValue() && vines >= 480 || this.bamboo.getValue() && bamboo >= 480
          || this.cocoa.getValue() && cocoa >= 60 || this.beeNest.getValue() && beeNests >= 1
@@ -1025,6 +1044,11 @@ public final class HamasDetector extends Module {
             }
             if (value > score) { score = value; strongestReason = geodeMaxY < 0 ? "amethyst deep" : "amethyst"; }
          }
+      }
+      // Live geodes (budding rock + grown buds/clusters) score on their own.
+      if (this.amethyst.getValue() && budding > 0 && amethyst >= 4) {
+         value = 22 + Math.min(40, (int) (budding * strictScale) * 8 + (int) (amethyst * strictScale) / 2);
+         if (value > score) { score = value; strongestReason = "live geode"; }
       }
       value = maxReason(score, (int) (kelp * strictScale) / 48, "kelp");
       if (value > score) strongestReason = "kelp";
@@ -1071,6 +1095,14 @@ public final class HamasDetector extends Module {
       value = maxReason(score, (int) (fixtures * strictScale) / 3, "fixtures");
       if (value > score) strongestReason = "fixtures";
       score = value;
+      // Stashed storage below y-1 is never natural at these counts.
+      value = maxReason(score, chests * 8, "stash");
+      if (value > score) { score = value; strongestReason = "stash"; }
+      // A vanilla dungeon next door corroborates loot/activity.
+      if (spawnerNear > 0) {
+         value = maxReason(score, 20 + Math.min(40, spawnerNear * 15), "dungeon");
+         if (value > score) { score = value; strongestReason = "dungeon"; }
+      }
       boolean allowedStructures = structuralTotal >= 1 && structuralTotal <= Math.round(this.maxHoles.getValue());
       if (this.oneByOneHoles.getValue() && allowedStructures && holes > 0) {
          value = Math.min(85, (int) (holes * strictScale) * 20);
