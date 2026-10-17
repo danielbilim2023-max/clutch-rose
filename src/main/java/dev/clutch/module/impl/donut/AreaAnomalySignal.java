@@ -71,7 +71,7 @@ public class AreaAnomalySignal extends Module {
       if (EventItemUse.player == null) return;
       try {
          if (this.chatNotify.getValue()) {
-            EventItemUse.player.sendMessage(Text.literal("(Anomaly) " + msg), false);
+            // chat output disabled
          }
       } catch (Throwable ignored) {
       }

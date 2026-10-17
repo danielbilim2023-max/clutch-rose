@@ -39,7 +39,7 @@ public class DiscordRPC extends Module {
       if (v3 != null) {
          if (enabled) {
             v3.init();
-            if (EventItemUse().inGameHud != null && EventItemUse().player != null && notification) {
+            if (false) { // chat output disabled
 
                if (v3.isInitialized()) {
                   EventItemUse().inGameHud
@@ -57,13 +57,6 @@ public class DiscordRPC extends Module {
             }
          } else {
             v3.stopRPC();
-            if (EventItemUse().inGameHud != null && EventItemUse().player != null && notification) {
-               EventItemUse().inGameHud
-                  .getChatHud()
-                  .addMessage(
-                     Text.literal("Discord RPC » Disabled").formatted(Formatting.RED)
-                  );
-            }
          }
       }
    }

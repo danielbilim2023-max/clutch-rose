@@ -219,7 +219,7 @@ public class Animation {
       if (this.check(safe, valueTo)) {
 
          if (this.isDebug()) {
-            System.out.println("Animate cancelled due to target val equals from val");
+            // log output disabled
          }
       } else {
          Animation v15 = this.setEasing(easing).setDuration(duration * 1000.0).setStart(System.currentTimeMillis());

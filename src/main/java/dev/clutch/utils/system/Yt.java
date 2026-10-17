@@ -11,6 +11,17 @@ import dev.clutch.utils.render.us;
 @Environment(EnvType.CLIENT)
 public class Yt {
    private final String name;
+   /** Resolved once; the renderer and its font table are stable for the client's lifetime. */
+   private Gu gu;
+
+   private Gu gu() {
+      Gu cached = this.gu;
+      if (cached == null) {
+         cached = Client.get().render2D().getFontRenderer();
+         this.gu = cached;
+      }
+      return cached;
+   }
 
    public void drawGradient(String text, float x, float y, int color1, int color2, float size, int speed) {
       StringBuilder v8 = new StringBuilder(text.length() * (12));
@@ -114,7 +125,7 @@ public class Yt {
    }
 
    public void drawRightAlignFadeLeft(String text, float rightX, float y, float fadeStartX, int color, float size) {
-      Gu result = Client.get().render2D().getFontRenderer();
+      Gu result = this.gu();
 
       result.drawTextRightAlignFadeLeft(this.name, text, rightX, y, size, fadeStartX, color);
    }
@@ -157,14 +168,14 @@ public class Yt {
    }
 
    public void drawCentered(String text, float x, float y, float size, int color) {
-      Gu result = Client.get().render2D().getFontRenderer();
+      Gu result = this.gu();
       int v6 = -1079468372;
 
       result.drawCenteredText(this.name, text, x, y, size, color);
    }
 
    public float getWidth(String text, float size) {
-      float result = Client.get().render2D().getFontRenderer().getTextWidth(this.name, text, size);
+      float result = this.gu().getTextWidth(this.name, text, size);
 
       return result;
    }
@@ -182,7 +193,7 @@ public class Yt {
    }
 
    public void drawFadingTextReverse(String text, float x, float y, float maxWidth, int color, float size) {
-      Client.get().render2D().getFontRenderer().drawTextFadingReverse(this.name, text, x, y, size, maxWidth, color);
+      this.gu().drawTextFadingReverse(this.name, text, x, y, size, maxWidth, color);
 
       int v8 = -61435085;
       int v10 = v8 * (v8 + 1);
@@ -195,15 +206,13 @@ public class Yt {
    }
 
    public float getHeight(float size) {
-      float result = Client.get().render2D().getFontRenderer().getLineHeight(this.name, size);
+      float result = this.gu().getLineHeight(this.name, size);
 
       return result;
    }
 
    public void drawFadingText(String text, float x, float y, float maxWidth, int color, float size) {
-      us result = Client.get().render2D();
-
-      result.getFontRenderer().drawTextFading(this.name, text, x, y, size, maxWidth, color);
+      this.gu().drawTextFading(this.name, text, x, y, size, maxWidth, color);
    }
 
    public float getWrappedHeight(String text, float maxWidth, float size) {

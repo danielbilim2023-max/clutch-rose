@@ -12,6 +12,7 @@ public final class GuiFonts {
       return switch (selection()) {
          case "Aeonik" -> Hu.aeonik;
          case "SF Pro" -> Hu.sf_regular;
+         case "Inter SemiBold" -> Hu.inter_semibold;
          default -> Hu.inter_regular;
       };
    }
@@ -20,6 +21,7 @@ public final class GuiFonts {
       return switch (selection()) {
          case "Aeonik" -> Hu.aeonik;
          case "SF Pro" -> Hu.sf_bold;
+         case "Inter SemiBold" -> Hu.inter_semibold;
          default -> Hu.inter_semibold;
       };
    }

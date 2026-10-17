@@ -65,7 +65,7 @@ public class Shader {
          int v12 = GL20.glGetProgrami(this.program, 35714);
          if (v12 == 0) {
             String v13 = GL20.glGetProgramInfoLog(this.program);
-            System.err.println("[Shader] link failed for " + name + ": " + v13);
+            // log output disabled
             GL20.glDeleteProgram(this.program);
             this.program = 0;
          } else {
@@ -77,7 +77,7 @@ public class Shader {
       } catch (Exception v27) {
          PrintStream result = System.err;
          String v20 = v27.getMessage();
-         result.println("[Shader] failed to load " + group + "/" + name + ": " + v20);
+         // log output disabled
          v27.printStackTrace();
          if (this.program != 0) {
             GL20.glDeleteProgram(this.program);

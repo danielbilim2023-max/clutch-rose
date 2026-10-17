@@ -14,7 +14,7 @@ import org.slf4j.LoggerFactory;
 /** Small shared menu preferences, persisted independently from module configs. */
 public final class MenuPreferences {
     private static final Logger LOGGER = LoggerFactory.getLogger("Clutch/MenuPreferences");
-    private static boolean loaded;
+    private static volatile boolean loaded;
     private static boolean reducedMotion;
     private static boolean ambientMotion = true;
     private static boolean sounds = true;
@@ -37,21 +37,26 @@ public final class MenuPreferences {
         return MinecraftClient.getInstance().runDirectory.toPath().resolve("config/clutch-menu.properties");
     }
 
-    private static synchronized void load() {
+    private static void load() {
+        // Fast, lock-free path: every icon/rect draw queries these values each
+        // frame, so avoid taking the class monitor on the hot path.
         if (loaded) return;
-        loaded = true;
-        Path file = path();
-        if (!Files.isRegularFile(file)) return;
-        Properties values = new Properties();
-        try (InputStream stream = Files.newInputStream(file)) {
-            values.load(stream);
-            reducedMotion = Boolean.parseBoolean(values.getProperty("reducedMotion", "false"));
-            ambientMotion = Boolean.parseBoolean(values.getProperty("ambientMotion", "true"));
-            sounds = Boolean.parseBoolean(values.getProperty("sounds", "true"));
-            blur = Boolean.parseBoolean(values.getProperty("blur", "true"));
-            shaderSky = Boolean.parseBoolean(values.getProperty("shaderSky", "true"));
-        } catch (Exception error) {
-            LOGGER.warn("Could not read menu preferences; using defaults", error);
+        synchronized (MenuPreferences.class) {
+            if (loaded) return;
+            loaded = true;
+            Path file = path();
+            if (!Files.isRegularFile(file)) return;
+            Properties values = new Properties();
+            try (InputStream stream = Files.newInputStream(file)) {
+                values.load(stream);
+                reducedMotion = Boolean.parseBoolean(values.getProperty("reducedMotion", "false"));
+                ambientMotion = Boolean.parseBoolean(values.getProperty("ambientMotion", "true"));
+                sounds = Boolean.parseBoolean(values.getProperty("sounds", "true"));
+                blur = Boolean.parseBoolean(values.getProperty("blur", "true"));
+                shaderSky = Boolean.parseBoolean(values.getProperty("shaderSky", "true"));
+            } catch (Exception error) {
+                LOGGER.warn("Could not read menu preferences; using defaults", error);
+            }
         }
     }
 

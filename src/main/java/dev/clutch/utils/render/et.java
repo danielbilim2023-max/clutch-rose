@@ -18,6 +18,15 @@ public class et {
    private static int f1543 = 0;
    private static final ms pipeline = new ms();
    private static int f1542 = 0;
+   private static double f1546;
+   private static double f1547;
+   private static double f1548;
+   private static float f1549;
+   private static float f1550;
+   private static boolean f1551 = false;
+   private static int f1552 = 0;
+   private static int f1553 = -1;
+   private static float f1554 = -1.0F;
 
    private static void m1871(int iterations, float offset) {
       MinecraftClient v2 = MinecraftClient.getInstance();
@@ -73,7 +82,37 @@ public class et {
 
          int v2 = MathHelper.clamp(result, 1, 5);
          float v3 = MathHelper.clamp((float)v1 / 7.5F, 0.8F, 4.0F);
-         m1871(v2, v3);
+
+         // While the camera is still (typical with a GUI open) the full-screen blur does not
+         // need recomputing every frame; refresh at most every third frame to save GPU work.
+         boolean sceneMoved = true;
+         MinecraftClient v4 = MinecraftClient.getInstance();
+         if (v4 != null && v4.player != null) {
+            double px = v4.player.getX();
+            double py = v4.player.getY();
+            double pz = v4.player.getZ();
+            float yaw = v4.player.getYaw();
+            float pitch = v4.player.getPitch();
+            sceneMoved = !f1551
+               || Math.abs(px - f1546) > 1.0E-4 || Math.abs(py - f1547) > 1.0E-4 || Math.abs(pz - f1548) > 1.0E-4
+               || Math.abs(yaw - f1549) > 1.0E-3F || Math.abs(pitch - f1550) > 1.0E-3F
+               || v2 != f1553 || v3 != f1554;
+            f1546 = px;
+            f1547 = py;
+            f1548 = pz;
+            f1549 = yaw;
+            f1550 = pitch;
+            f1551 = true;
+            f1553 = v2;
+            f1554 = v3;
+         }
+
+         if (sceneMoved || f1541 == null || f1552 >= 2) {
+            m1871(v2, v3);
+            f1552 = 0;
+         } else {
+            f1552++;
+         }
       }
    }
 

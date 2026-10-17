@@ -75,7 +75,7 @@ public final class ChunkLightCache {
       try {
          LightDataClassifier.apply(p.data(), snap, p.arrivalNanos());
       } catch (Throwable t) {
-         System.err.println("[Clutch] ActivityInspector light classifier crashed on chunk " + p.chunkX() + "," + p.chunkZ() + ": " + t);
+         // log output disabled
          return;
       }
       maybeAlertActivity(p.chunkX(), p.chunkZ(), key, snap);

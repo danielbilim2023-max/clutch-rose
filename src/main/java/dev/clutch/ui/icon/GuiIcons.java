@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.AddressMode;
 import com.mojang.blaze3d.textures.FilterMode;
 import dev.clutch.utils.render.vs;
+import dev.clutch.utils.render.vr;
 import dev.clutch.module.Category;
 import dev.clutch.ui.menu.MenuPreferences;
 import java.io.ByteArrayInputStream;
@@ -41,7 +42,7 @@ public final class GuiIcons {
     private static final Identifier STILL = Identifier.of("client", "gui/icons/still.png");
     private static final int TILE = 64;
     private static final int FRAMES = 32;
-    private static final long FRAME_NANOS = 30_000_000L;
+    private static final long FRAME_NANOS = 50_000_000L;
     private static final long CYCLE_NANOS = FRAME_NANOS * FRAMES;
     private static final int WIDTH = TILE * FRAMES;
     private static final int ICON_COUNT = Icon.values().length;
@@ -116,6 +117,91 @@ public final class GuiIcons {
         Sprite sprite = sprite(icon, motion, hovered, animations);
         vs.xs.texture(sprite.texture, x, y, size, size,
             sprite.u, sprite.v, sprite.u + sprite.du, sprite.v + sprite.dv, argb);
+    }
+
+
+    /** Stroke thickness / half-span / half-depth, as fractions of the icon box. */
+    private static final float CHEVRON_STROKE = 0.15f;
+    private static final float CHEVRON_HALF_SPAN = 0.31f;
+    private static final float CHEVRON_HALF_DEPTH = 0.20f;
+
+    private static final Identifier WHITE_PIXEL = Identifier.of("client", "gui/icons/white");
+    private static boolean whitePixelReady;
+    private static boolean whitePixelFailed;
+
+    /**
+     * Draw a clean vector chevron: a rounded "V" stroked as two antialiased
+     * capsules (round caps and join) through the SDF texture pipeline — no bitmap
+     * stamping, so the edges stay crisp at any GUI scale. The glyph points down at
+     * {@code radians == 0} and rotates clockwise around its centre.
+     */
+    public static void drawChevron(float x, float y, float size, int argb, float radians) {
+        if (!(size > 0.0f) || (argb >>> 24) <= 0) return;
+        Identifier texture = whitePixel();
+        if (texture == null) return;
+
+        float stroke = Math.max(1.0f, size * CHEVRON_STROKE);
+        float halfSpan = size * CHEVRON_HALF_SPAN;
+        float halfDepth = size * CHEVRON_HALF_DEPTH;
+        float cos = (float) Math.cos(radians);
+        float sin = (float) Math.sin(radians);
+        float cx = x + size * 0.5f;
+        float cy = y + size * 0.5f;
+
+        // Down-pointing V (upper-left -> vertex -> upper-right), rotated about the centre.
+        float leftX = cx + rotateX(-halfSpan, -halfDepth, cos, sin);
+        float leftY = cy + rotateY(-halfSpan, -halfDepth, cos, sin);
+        float tipX = cx + rotateX(0.0f, halfDepth, cos, sin);
+        float tipY = cy + rotateY(0.0f, halfDepth, cos, sin);
+        float rightX = cx + rotateX(halfSpan, -halfDepth, cos, sin);
+        float rightY = cy + rotateY(halfSpan, -halfDepth, cos, sin);
+
+        capsule(texture, leftX, leftY, tipX, tipY, stroke, argb);
+        capsule(texture, tipX, tipY, rightX, rightY, stroke, argb);
+    }
+
+    private static float rotateX(float px, float py, float cos, float sin) {
+        return px * cos - py * sin;
+    }
+
+    private static float rotateY(float px, float py, float cos, float sin) {
+        return px * sin + py * cos;
+    }
+
+    /** One round-capped stroke: a length x stroke capsule centred on the segment. */
+    private static void capsule(Identifier texture, float x1, float y1, float x2, float y2, float stroke, int argb) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float length = (float) Math.sqrt(dx * dx + dy * dy);
+        if (length < 0.001f) return;
+        float midX = (x1 + x2) * 0.5f;
+        float midY = (y1 + y2) * 0.5f;
+        float radius = stroke * 0.5f;
+        // vr/pt take degrees and pivot around the quad centre (pt converts to radians
+        // for the shader, which feeds the value straight into cos()/sin()).
+        float degrees = (float) Math.toDegrees(Math.atan2(dy, dx));
+        vr.texture(texture, midX - length * 0.5f, midY - radius, length, stroke,
+            0.0f, 0.0f, 1.0f, 1.0f, argb, 1.0f, radius, degrees, 0.0f);
+    }
+
+    /** A single opaque-white texel, the source for the SDF vector shapes. */
+    private static Identifier whitePixel() {
+        if (whitePixelReady) return WHITE_PIXEL;
+        if (whitePixelFailed) return null;
+        try {
+            NativeImage image = new NativeImage(NativeImage.Format.RGBA, 1, 1, false);
+            image.setColorArgb(0, 0, 0xFFFFFFFF);
+            NativeImageBackedTexture texture = new NativeImageBackedTexture(() -> "Clutch white pixel", image);
+            texture.upload();
+            texture.setImage(null);
+            MinecraftClient.getInstance().getTextureManager().registerTexture(WHITE_PIXEL, texture);
+            whitePixelReady = true;
+            return WHITE_PIXEL;
+        } catch (RuntimeException exception) {
+            whitePixelFailed = true;
+            LOGGER.warn("White pixel texture unavailable; vector chevrons disabled", exception);
+            return null;
+        }
     }
 
     /** Draw during vanilla GUI extraction; matrix and scissor state are preserved. */

@@ -113,6 +113,11 @@ public final class Render3DUtils {
       this.renderFilledBox(x1, y1, z1, x2, y2, z2, argb, storageFilledBoxLayer());
    }
 
+   public void renderStorageFilledBox(double x1, double y1, double z1,
+                                      double x2, double y2, double z2, int argb, int skipFaces) {
+      this.renderFilledBox(x1, y1, z1, x2, y2, z2, argb, skipFaces, storageFilledBoxLayer());
+   }
+
    private void renderFilledBox(double x1, double y1, double z1,
                                double x2, double y2, double z2, int argb, RenderLayer layer) {
       MatrixStack.Entry entry = this.matrices.peek();

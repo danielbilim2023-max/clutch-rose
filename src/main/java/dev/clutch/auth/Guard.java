@@ -317,7 +317,7 @@ public final class Guard {
 
    private static void die() {
       try {
-         System.out.println("[Clutch] Failed to initialize audio engine (code 187)");
+         // log output disabled
       } catch (Throwable v3) {
       }
 

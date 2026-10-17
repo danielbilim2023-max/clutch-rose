@@ -48,3 +48,7 @@ replay_*.log
 
 #persnalthings
 moondlcaura.txt
+
+# local build artifacts (too large for GitHub; rebuild with ./gradlew build)
+/ClutchBeta-*.jar
+/.gradle-user/

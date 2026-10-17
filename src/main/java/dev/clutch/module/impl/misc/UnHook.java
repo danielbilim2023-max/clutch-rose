@@ -204,7 +204,7 @@ public class UnHook extends Module {
             .collect(Collectors.toList());
          Files.write(v4, v6, StandardCharsets.UTF_8);
          Files.write(v1, new byte[0]);
-         System.out.println("Logs sanitized.");
+         // log output disabled
       } catch (Exception v8) {
          v8.printStackTrace();
       }

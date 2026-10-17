@@ -28,7 +28,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
-import net.minecraft.util.math.RotationAxis;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -78,31 +77,38 @@ public class ItemInspect extends Module {
                .withCull(false)
                .withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
                .withDepthWrite(true)
-               .withBlend(BlendFunction.LIGHTNING)
+               .withBlend(BlendFunction.TRANSLUCENT)
                .build()
          );
          meshLayerCache = RenderLayer.of("knife_mesh", RenderSetup.builder(pipeline).expectedBufferSize(8192).build());
       }
       return meshLayerCache;
    }
+
    private long animStart = -1L;
    private long lastAuto = 0L;
    private long lastMeshLog = -2L;
    private static boolean hookSeen = false;
    private int lastSlot = -1;
-   private static final long DURATION_MS = 1600L;
-   private static final long DELTA_DURATION_MS = 3800L;
+
+   private static final long KARAMBIT_DURATION_MS = 3000L;
+   private static final long BUTTERFLY_DURATION_MS = 5000L;
+   private static final long DELTA_DURATION_MS     = 3800L;
+   private static final long DEFAULT_DURATION_MS   = 1600L;
 
    private long durationMs() {
       try {
          if (this.knifeModel.is("Delta Karambit")) return DELTA_DURATION_MS;
-      } catch (Exception ignored) {
-      }
-      return DURATION_MS;
+         if (this.knifeModel.is("Karambit"))       return KARAMBIT_DURATION_MS;
+         if (this.knifeModel.is("Butterfly"))      return BUTTERFLY_DURATION_MS;
+      } catch (Exception ignored) {}
+      return DEFAULT_DURATION_MS;
    }
 
+   // ── DELTA KARAMBIT ──────────────────────────────────────────────────────
    private void drawDeltaKarambit(MatrixStack matrices, float t) {
       float s = this.modelScale.getValue();
+      matrices.translate(0.30F, -0.26F, -0.38F);
       matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(this.modelRotX.getValue())));
       matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(this.modelRotY.getValue())));
       matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(this.modelRotZ.getValue())));
@@ -130,6 +136,111 @@ public class ItemInspect extends Module {
          matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * smooth)));
       }
       this.emitTris(DeltaKarambitMesh.get(), matrices);
+   }
+
+   // ── KARAMBIT ─────────────────────────────────────────────────────────────
+   // karambit.bin is pre-scaled to MC world units (blade Y span ~1.1)
+   // and pre-rotated so blade along +Y, matching DeltaKarambit pipeline exactly.
+   private void drawKarambit(MatrixStack matrices, float t) {
+      float s = this.modelScale.getValue();
+      matrices.translate(0.30F, -0.26F, -0.38F);
+      matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(this.modelRotX.getValue())));
+      matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(this.modelRotY.getValue())));
+      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(this.modelRotZ.getValue())));
+      matrices.scale(s, s, s);
+      float arc = (float) Math.sin(t * Math.PI);
+      matrices.translate(0.0F, arc * 0.10F, arc * -0.06F);
+      try {
+         int n = KarambitAnim.ROT.length;
+         float f = t * (n - 1);
+         int i0 = (int) Math.floor(f);
+         int i1 = Math.min(n - 1, i0 + 1);
+         float k = f - i0;
+         float rx = KarambitAnim.ROT[i0][0] + (KarambitAnim.ROT[i1][0] - KarambitAnim.ROT[i0][0]) * k;
+         float ry = KarambitAnim.ROT[i0][1] + (KarambitAnim.ROT[i1][1] - KarambitAnim.ROT[i0][1]) * k;
+         float rz = KarambitAnim.ROT[i0][2] + (KarambitAnim.ROT[i1][2] - KarambitAnim.ROT[i0][2]) * k;
+         float px = KarambitAnim.POS[i0][0] + (KarambitAnim.POS[i1][0] - KarambitAnim.POS[i0][0]) * k;
+         float py = KarambitAnim.POS[i0][1] + (KarambitAnim.POS[i1][1] - KarambitAnim.POS[i0][1]) * k;
+         float pz = KarambitAnim.POS[i0][2] + (KarambitAnim.POS[i1][2] - KarambitAnim.POS[i0][2]) * k;
+         matrices.translate(px / 16.0F, py / 16.0F, pz / 16.0F);
+         matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(rx)));
+         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(ry)));
+         matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(rz)));
+      } catch (Throwable ignored) {
+         float smooth = t * t * (3.0F - 2.0F * t);
+         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * smooth)));
+      }
+      this.emitTris(KarambitMesh.get(), matrices);
+   }
+
+   // ── BUTTERFLY ────────────────────────────────────────────────────────────
+   // butterfly.bin blade is pre-scaled to MC world units (blade Y span ~1.1)
+   // and pre-rotated to +Y orientation. Pipeline matches DeltaKarambit.
+   private void drawButterfly(MatrixStack matrices, float t) {
+      float s = this.modelScale.getValue();
+      matrices.translate(0.28F, -0.26F, -0.38F);
+      matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(this.modelRotX.getValue())));
+      matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(this.modelRotY.getValue())));
+      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(this.modelRotZ.getValue())));
+      matrices.scale(s, s, s);
+
+      float arc = (float) Math.sin(t * Math.PI);
+      try {
+         int n = ButterflyAnim.POS.length;
+         float f = t * (n - 1);
+         int i0 = (int) Math.floor(f);
+         int i1 = Math.min(n - 1, i0 + 1);
+         float k = f - i0;
+         float px = ButterflyAnim.POS[i0][0] + (ButterflyAnim.POS[i1][0] - ButterflyAnim.POS[i0][0]) * k;
+         float py = ButterflyAnim.POS[i0][1] + (ButterflyAnim.POS[i1][1] - ButterflyAnim.POS[i0][1]) * k;
+         float pz = ButterflyAnim.POS[i0][2] + (ButterflyAnim.POS[i1][2] - ButterflyAnim.POS[i0][2]) * k;
+         matrices.translate(px / 16.0F, py / 16.0F, pz / 16.0F);
+         float rx = ButterflyAnim.ROT[i0][0] + (ButterflyAnim.ROT[i1][0] - ButterflyAnim.ROT[i0][0]) * k;
+         float ry = ButterflyAnim.ROT[i0][1] + (ButterflyAnim.ROT[i1][1] - ButterflyAnim.ROT[i0][1]) * k;
+         float rz = ButterflyAnim.ROT[i0][2] + (ButterflyAnim.ROT[i1][2] - ButterflyAnim.ROT[i0][2]) * k;
+         matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(rx)));
+         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(ry)));
+         matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(rz)));
+      } catch (Throwable ignored) {
+         matrices.translate(0.0F, arc * 0.16F, arc * -0.10F);
+         float smooth = t * t * (3.0F - 2.0F * t);
+         matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * smooth)));
+         matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(18.0F * arc)));
+      }
+
+      this.emitTris(ButterflyMesh.get(), matrices);
+
+      float angA = 0.0F;
+      float angB = 0.0F;
+      try {
+         int n = ButterflyAnim.BF_HANDLE_A.length;
+         float f = t * (n - 1);
+         int i0 = (int) Math.floor(f);
+         int i1 = Math.min(n - 1, i0 + 1);
+         float kk = f - i0;
+         angA = ButterflyAnim.BF_HANDLE_A[i0] + (ButterflyAnim.BF_HANDLE_A[i1] - ButterflyAnim.BF_HANDLE_A[i0]) * kk;
+         angB = ButterflyAnim.BF_HANDLE_B[i0] + (ButterflyAnim.BF_HANDLE_B[i1] - ButterflyAnim.BF_HANDLE_B[i0]) * kk;
+      } catch (Throwable ignored) {
+         float open = seg(t, 0.12F, 0.30F);
+         angA = -165.0F * open;
+         angB =  165.0F * open;
+      }
+
+      matrices.push();
+      matrices.translate(-0.045F, -0.01F, 0.0F);
+      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(angA)));
+      this.emitTris(KnifeMeshes.BF_HANDLE_A, matrices);
+      matrices.pop();
+
+      matrices.push();
+      matrices.translate(0.045F, -0.01F, 0.0F);
+      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(angB)));
+      this.emitTris(KnifeMeshes.BF_HANDLE_B, matrices);
+      float latch = 25.0F * (float) Math.sin(seg(t, 0.40F, 0.70F) * (float) Math.PI * 6.0F);
+      matrices.translate(0.0F, -0.55F, 0.0F);
+      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(latch)));
+      this.emitTris(KnifeMeshes.BF_LATCH, matrices);
+      matrices.pop();
    }
 
    public ItemInspect() {
@@ -172,22 +283,21 @@ public class ItemInspect extends Module {
          this.lastMeshLog = this.animStart;
          this.log("mesh draw start, model=" + this.knifeModel.getValue());
       }
-      float s = this.modelScale.getValue();
-      matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(this.modelRotX.getValue())));
-      matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(this.modelRotY.getValue())));
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(this.modelRotZ.getValue())));
-      matrices.scale(s, s, s);
       if (this.knifeModel.is("Butterfly")) {
          this.drawButterfly(matrices, t);
       } else if (this.knifeModel.is("Delta Karambit")) {
          this.drawDeltaKarambit(matrices, t);
+      } else if (this.knifeModel.is("Karambit")) {
+         this.drawKarambit(matrices, t);
       } else {
+         float s = this.modelScale.getValue();
+         matrices.scale(s, s, s);
          float smooth = t * t * (3.0F - 2.0F * t);
          float arc = (float) Math.sin(t * Math.PI);
          matrices.translate(0.0F, arc * 0.22F, arc * -0.12F);
          matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * smooth)));
          matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(30.0F * arc)));
-         this.emitTris(KnifeMeshes.KARAMBIT, matrices);
+         this.emitTris(KarambitMesh.get(), matrices);
       }
    }
 
@@ -239,38 +349,6 @@ public class ItemInspect extends Module {
       return x * x * (3.0F - 2.0F * x);
    }
 
-   private void drawButterfly(MatrixStack matrices, float t) {
-      float arc = (float) Math.sin(t * Math.PI);
-      matrices.translate(0.0F, arc * 0.16F, arc * -0.10F);
-      float airT = seg(t, 0.60F, 0.90F);
-      matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * airT)));
-      matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(18.0F * arc)));
-
-      float open = seg(t, 0.12F, 0.30F);
-      float altPhase = seg(t, 0.35F, 0.65F) * (1.0F - seg(t, 0.65F, 0.80F));
-      float alt = (float) Math.sin(altPhase * Math.PI * 4.0F) * 38.0F * altPhase;
-      float angA = -165.0F * open + alt;
-      float angB = 165.0F * open - alt;
-
-      this.emitTris(KnifeMeshes.BF_BLADE, matrices);
-
-      matrices.push();
-      matrices.translate(-0.045F, -0.01F, 0.0F);
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(angA)));
-      this.emitTris(KnifeMeshes.BF_HANDLE_A, matrices);
-      matrices.pop();
-
-      matrices.push();
-      matrices.translate(0.045F, -0.01F, 0.0F);
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(angB)));
-      this.emitTris(KnifeMeshes.BF_HANDLE_B, matrices);
-      float latch = 25.0F * (float) Math.sin(seg(t, 0.40F, 0.70F) * Math.PI * 6.0F);
-      matrices.translate(0.0F, -0.55F, 0.0F);
-      matrices.multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.toRadians(latch)));
-      this.emitTris(KnifeMeshes.BF_LATCH, matrices);
-      matrices.pop();
-   }
-
    public static boolean isWeapon(ItemStack stack) {
       if (stack == null || stack.isEmpty()) return false;
       Item item = stack.getItem();
@@ -294,19 +372,17 @@ public class ItemInspect extends Module {
             self.log(msg);
             return;
          }
-      } catch (Exception ignored) {
-      }
-      System.out.println("[ItemInspect] " + msg);
+      } catch (Exception ignored) {}
+      // log output disabled
    }
 
    public void log(String msg) {
       try {
          if (this.debug.getValue()) {
-            ChatUtil.addChatMessage("\u00a7d[Inspect] \u00a77" + msg);
+            ChatUtil.addChatMessage("§d[Inspect] §7" + msg);
          }
-      } catch (Exception ignored) {
-      }
-      System.out.println("[ItemInspect] " + msg);
+      } catch (Exception ignored) {}
+      // log output disabled
    }
 
    public void tick(PlayerEntity player) {
@@ -315,8 +391,7 @@ public class ItemInspect extends Module {
       if (this.testFire.getValue()) {
          try {
             this.testFire.set(false);
-         } catch (Exception ignored) {
-         }
+         } catch (Exception ignored) {}
          this.animStart = now;
          this.lastAuto = now;
          this.log("test-fire: animation started");
@@ -360,20 +435,7 @@ public class ItemInspect extends Module {
       return t;
    }
 
+   // apply() is a no-op: each draw* handles its own full transform pipeline.
    public static void apply(MatrixStack matrices, Hand hand, ItemStack item) {
-      ItemInspect self = instance;
-      if (self == null || !self.isEnabled()) return;
-      if (hand != Hand.MAIN_HAND) return;
-      if (EventItemUse.player == null || EventItemUse.player.isUsingItem()) return;
-      float t = self.progress();
-      if (t < 0.0F) return;
-      if (!self.wantsInspect(item)) {
-         return;
-      }
-      float smooth = t * t * (3.0F - 2.0F * t);
-      float arc = (float) Math.sin(t * Math.PI);
-      matrices.translate(0.0F, arc * 0.22F, arc * -0.12F);
-      matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) Math.toRadians(360.0F * smooth)));
-      matrices.multiply(RotationAxis.POSITIVE_X.rotation((float) Math.toRadians(30.0F * arc)));
    }
 }

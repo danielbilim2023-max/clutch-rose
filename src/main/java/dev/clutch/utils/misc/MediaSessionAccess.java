@@ -18,7 +18,7 @@ public final class MediaSessionAccess {
    public static boolean isSupported() {
       if (WINDOWS) {
          if (WINDOWS_WARNING_REPORTED.compareAndSet(false, true)) {
-            System.err.println("[Clutch Media] Windows media-session polling is disabled to prevent a native crash.");
+            // log output disabled
          }
          return false;
       }

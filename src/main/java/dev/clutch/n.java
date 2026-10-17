@@ -84,7 +84,7 @@ public class n {
 
          try {
             if (v5.awaitTermination(-8609937271138771357L + -613434765716004452L, TimeUnit.NANOSECONDS)) {
-               System.out.println("Process finished.");
+               // log output disabled
             }
          } catch (InterruptedException v16) {
             PrintStream v19 = System.err;

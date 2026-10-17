@@ -156,6 +156,13 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private final Animation f1164;
    public static Animation animation1 = new ep(300, 1.0);
    private static String f1162 = "";
+   private String matchCacheQuery;
+   private Category matchCacheCategory;
+   private List<Module> matchCache;
+   private String keybindFilterCacheKey;
+   private List<Module> keybindFilterCache;
+   private int paletteCacheSize = -1;
+   private List<dev.clutch.theme.Theme> paletteCache;
    private static final long THEME_WAVE_MS = 650L;
    private static final float GUI_BASE_WIDTH = 740.0F;
    private static final float GUI_BASE_HEIGHT = 450.0F;
@@ -185,6 +192,14 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private String pageTooltip;
    private float pageScrollTop = Float.NaN;
    private float pageScrollHeight;
+   private final Map<String, Float> pageHoverAnim = new HashMap<>();
+   private static final float PAGE_HEADER_H = 40.0F;
+   // Cached page geometry: written each frame by the render pass, consumed by the click handlers.
+   private float optListTop, optCardH, optCardGap;
+   private float cfgSearchY, cfgSearchH, cfgNameY, cfgNameH, cfgActionsY, cfgActionH, cfgActionW, cfgActionGap, cfgListY, cfgRowH;
+   private float kbSearchY, kbSearchH, kbTargetY, kbKeysY, kbKeyH, kbKeyGap, kbListY, kbRowH;
+   private float thNameY, thNameH, thNewX, thNewW, thEditX, thEditW, thStylesY, thCardW, thCardH, thCardGap;
+   private float thPalY, thPalW, thPalH, thPalGap;
    private static final String[][] SETTINGS_SECTION_KEYS = {
       {"Menu style", "Module layout", "GUI font", "Size", "Single category"},
       {"Smooth animations", "Effects"},
@@ -478,6 +493,42 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       animation14.reset();
    }
 
+   /**
+    * Draws a module name, colouring the searched substring with the client accent so matches
+    * stand out. Falls back to the normal (optionally fading) draw when there is no active match.
+    */
+   private void drawModuleName(Module f, Yt draw, float x, float y, float maxWidth, int color, float size, boolean fade) {
+      String name = f.getBigName();
+      if (name == null) {
+         return;
+      }
+      String needle = this.m1424();
+      int index = needle.isEmpty() ? -1 : name.toLowerCase(java.util.Locale.ROOT).indexOf(needle);
+      if (index < 0) {
+         if (fade && maxWidth > 0.0F) {
+            draw.drawFadingText(name, x, y, maxWidth, color, size);
+         } else {
+            draw.draw(name, x, y, size, color);
+         }
+         return;
+      }
+      int alpha = color >>> 24;
+      int accent = (alpha << 24) | (Up.client() & 0x00FFFFFF);
+      String before = name.substring(0, index);
+      String match = name.substring(index, index + needle.length());
+      String after = name.substring(index + needle.length());
+      float cursor = x;
+      if (!before.isEmpty()) {
+         draw.draw(before, cursor, y, size, color);
+         cursor += draw.getWidth(before, size);
+      }
+      draw.draw(match, cursor, y, size, accent);
+      cursor += draw.getWidth(match, size);
+      if (!after.isEmpty()) {
+         draw.draw(after, cursor, y, size, color);
+      }
+   }
+
    private void m1416(Module f, float cx, float cy, float colW, float globalAnim, Yt draw, Yt regular, float clipTop, float clipBottom) {
       float v10 = this.m1414(f, colW, draw);
       float moduleRowH = (this.isExpandedModuleLayout() ? 34.0F : 22.0F) * S;
@@ -514,20 +565,16 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       }
 
       float v47 = cx + colW - 8.0F * S;
-      float v22 = this.m1401(f) ? this.m1404(f) : 0.0F;
-      if (this.m1401(f)) {
-         float v23 = (v22 > 0.5F ? 1.0F - v22 : v22) * 1.5F * S;
-         GuiIcons.Icon expandIcon = v22 > 0.5F ? GuiIcons.Icon.CHEVRON_LEFT : GuiIcons.Icon.CHEVRON_DOWN;
-         float expandX = v47 - 7.0F * S;
-         float expandY = cy + 7.0F * S + contentOffset + v23;
-         boolean expandHover = v13 && PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY,
-            expandX, expandY, 8.0F * S, 8.0F * S);
-         ClickGui guiSettings = Client.get().moduleManager().get(ClickGui.class);
-         GuiIcons.draw(expandIcon, expandX, expandY, 8.0F * S,
-            Up.getColor(255, (0.35F + 0.4F * v22) * globalAnim),
-            this.moduleExpandIconMotions.computeIfAbsent(f, ignored -> new GuiIcons.Motion()), expandHover,
-            guiSettings == null || guiSettings.smoothAnimations.getValue());
-      }
+      // The chevron is drawn on every row for a consistent look; it only rotates
+      // (and the settings panel only opens) when the module actually has settings.
+      float v22 = this.m1404(f);
+      // Smooth rotation: 0 = pointing right (collapsed), π/2 = pointing down (expanded)
+      // v22 goes 0→1 as the panel opens, so angle sweeps 0→90°
+      float expandChevronAngle = v22 * (float)(Math.PI / 2.0);
+      float expandX = v47 - 7.0F * S;
+      float expandY = cy + 7.0F * S + contentOffset;
+      GuiIcons.drawChevron(expandX, expandY, 8.0F * S,
+         Up.getColor(255, (0.35F + 0.4F * v22) * globalAnim), expandChevronAngle - (float)(Math.PI / 2.0));
 
       v47 -= 12.0F * S;
       float v51 = 22.0F * S;
@@ -575,19 +622,11 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          v30 = v33 - (cx + 8.0F * S) - 4.0F * S;
       }
 
+      int nameColor = Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14)));
       if (v30 > 20.0F * S) {
-         draw.drawFadingText(
-            f.getBigName(),
-            cx + 8.0F * S,
-            cy + 6.5F * S + contentOffset,
-            v30,
-            Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14))),
-            7.0F * S
-         );
+         this.drawModuleName(f, draw, cx + 8.0F * S, cy + 6.5F * S + contentOffset, v30, nameColor, 7.0F * S, true);
       } else {
-         draw.draw(
-            f.getBigName(), cx + 8.0F * S, cy + 6.5F * S + contentOffset, 7.0F * S, Up.getColor(255, globalAnim * (0.55F + 0.37F * Math.max(v11, v14)))
-         );
+         this.drawModuleName(f, draw, cx + 8.0F * S, cy + 6.5F * S + contentOffset, 0.0F, nameColor, 7.0F * S, false);
       }
 
       if (!(v22 <= 0.005F)) {
@@ -1383,13 +1422,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          dt.enable(var129 - 2.0F * S, v78 - 2.0F * S, v79 + 4.0F * S, v80 + 4.0F * S, 2.0F);
 
          this.f1147 = this.f1147 + (this.f1146 - this.f1147) * 0.2F;
-         ArrayList<Module> v84 = new ArrayList<>();
-
-         for (Module v86 : Client.get().moduleManager().values()) {
-            if (this.m1426(v86)) {
-               v84.add(v86);
-            }
-         }
+         ArrayList<Module> v84 = new ArrayList<>(this.matchedModules());
 
          this.pageTooltip = null;
          this.pageScrollTop = Float.NaN;
@@ -1662,12 +1695,64 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
    private boolean m1426(Module f) {
       String v2 = this.m1424();
-      return v2.isEmpty()
-         ? f.getCategory() == this.active
-         : f.getName().toLowerCase().contains(v2)
-            || f.getBigName().toLowerCase().contains(v2)
-            || f.getDesc().toLowerCase().contains(v2)
-            || f.getCategory().getName().toLowerCase().contains(v2);
+      return v2.isEmpty() ? f.getCategory() == this.active : f.getSearchKey().contains(v2);
+   }
+
+   /**
+    * Ranked, cached result list for the current query + category. Rebuilt only when the query
+    * or category changes, so the module grid is not re-filtered and re-sorted every frame.
+    */
+   private List<Module> matchedModules() {
+      String needle = this.m1424();
+      Category category = this.active;
+      List<Module> cached = this.matchCache;
+      if (cached != null && needle.equals(this.matchCacheQuery) && category == this.matchCacheCategory) {
+         return cached;
+      }
+      List<Module> list = new ArrayList<>();
+      if (needle.isEmpty()) {
+         for (Module module : Client.get().moduleManager().values()) {
+            if (module.getCategory() == category) list.add(module);
+         }
+      } else {
+         Map<Module, Integer> scores = new HashMap<>();
+         for (Module module : Client.get().moduleManager().values()) {
+            int score = this.searchScore(module, needle);
+            if (score >= 0) {
+               list.add(module);
+               scores.put(module, score);
+            }
+         }
+         list.sort((a, b) -> Integer.compare(scores.get(b), scores.get(a)));
+      }
+      this.matchCacheQuery = needle;
+      this.matchCacheCategory = category;
+      this.matchCache = list;
+      return list;
+   }
+
+   /** Exact &gt; prefix &gt; word start &gt; substring (earlier wins) &gt; other fields &gt; fuzzy. */
+   private int searchScore(Module module, String needle) {
+      String display = module.getBigName() == null ? module.getName() : module.getBigName();
+      String lower = display == null ? "" : display.toLowerCase(java.util.Locale.ROOT);
+      if (lower.equals(needle)) return 10000;
+      if (lower.startsWith(needle)) return 9000;
+      if (lower.contains(" " + needle)) return 8000;
+      int index = lower.indexOf(needle);
+      if (index >= 0) return 7000 - Math.min(999, index);
+      String key = module.getSearchKey();
+      if (key.contains(" " + needle)) return 5000;
+      if (key.contains(needle)) return 4000;
+      if (fuzzyMatch(key, needle)) return 2000;
+      return -1;
+   }
+
+   private static boolean fuzzyMatch(String haystack, String needle) {
+      int i = 0;
+      for (int j = 0; j < haystack.length() && i < needle.length(); j++) {
+         if (haystack.charAt(j) == needle.charAt(i)) i++;
+      }
+      return i == needle.length();
    }
 
    private float m1408(Yt draw, float cx, float cy, float size, float globalAnim) {
@@ -2257,13 +2342,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                      this.handlePageClick(this.activeConfig, v3, v4, v64, v65, v66, v38, click.button());
                      return true;
                   }
-                  ArrayList<Module> v43 = new ArrayList<>();
-
-                  for (Module v45 : Client.get().moduleManager().values()) {
-                     if (this.m1426(v45)) {
-                        v43.add(v45);
-                     }
-                  }
+                  ArrayList<Module> v43 = new ArrayList<>(this.matchedModules());
 
                   int v67 = (v43.size() + 1) / 2;
                   float moduleRowH = (this.isExpandedModuleLayout() ? 34.0F : 22.0F) * S;
@@ -2434,17 +2513,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private int m1427() {
-      Iterator v2 = Client.get().moduleManager().values().iterator();
-      int v1 = 0;
-
-      while (v2.hasNext()) {
-         Module v3 = (Module)v2.next();
-         if (this.m1426(v3)) {
-            v1++;
-         }
-      }
-
-      return v1;
+      return this.matchedModules().size();
    }
 
    public void openPreviewEditor(Module target) {
@@ -2831,7 +2900,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          : Up.getColor(255, alpha * hover * 0.06F), 7.0F * S);
       if (selected) vr.rect(x + 1.0F * S, y + 7.0F * S, 2.0F * S, 8.0F * S, Up.replAlpha(Up.client(), alpha), 1.0F * S);
       this.icon(NAV_ICONS[index], x + 13.0F * S, y + 4.5F * S, 13.0F * S,
-         selected ? Up.replAlpha(Up.client(), alpha) : Up.getColor(255, alpha * (0.52F + hover * 0.36F)), hovered);
+         selected ? Up.replAlpha(Up.client(), alpha) : Up.getColor(255, alpha * (0.52F + hover * 0.36F)), selected);
       if (labels > 0.005F) {
          font.draw(name, x + (40.0F + 4.0F * (1.0F - this.sidebarExpansion)) * S, y + 6.0F * S,
             7.5F * S, Up.getColor(255, labels * (selected ? 0.98F : 0.62F + 0.28F * hover)));
@@ -3125,40 +3194,121 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       return false;
    }
 
+   private float pageHover(String key, boolean hovered) {
+      float current = this.pageHoverAnim.getOrDefault(key, 0.0F);
+      float target = hovered ? 1.0F : 0.0F;
+      float delta = Math.min(0.05F, Math.max(this.sidebarDelta, 0.001F));
+      current += (target - current) * (float)(1.0D - Math.exp(-16.0D * delta));
+      this.pageHoverAnim.put(key, current);
+      return current;
+   }
+
+   private boolean smoothAnimationsEnabled() {
+      ClickGui settings = Client.get().moduleManager().get(ClickGui.class);
+      return settings == null || settings.smoothAnimations.getValue();
+   }
+
+   private float drawPageHeader(Yt draw, GuiIcons.Icon icon, String title, String subtitle,
+      float gx, float gy, float gw, float globalAnim) {
+      float chip = 26.0F * S;
+      float top = gy + 3.0F * S;
+      boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, top, chip, chip);
+      float hover = this.pageHover("pagehdr", hovered);
+      int accent = Up.client();
+      vr.glow(gx, top, chip, chip, Up.replAlpha(accent, (0.18F + 0.22F * hover) * globalAnim), chip * 0.34F, 9.0F * S, 0.8F);
+      vr.rect(gx, top, chip, chip, Up.replAlpha(accent, (0.14F + 0.08F * hover) * globalAnim), chip * 0.34F);
+      vr.outline(gx, top, chip, chip, 0.6F * S, Up.replAlpha(accent, (0.38F + 0.4F * hover) * globalAnim), chip * 0.34F);
+      GuiIcons.draw(icon, gx + chip * 0.25F, top + chip * 0.25F, chip * 0.5F,
+         Up.replAlpha(accent, globalAnim), this.iconMotions.computeIfAbsent(icon, k -> new GuiIcons.Motion()),
+         hovered, this.smoothAnimationsEnabled());
+      float textX = gx + chip + 9.0F * S;
+      draw.draw(title, textX, top + 0.5F * S, 9.5F * S, Up.getColor(255, globalAnim * 0.96F));
+      draw.draw(subtitle, textX, top + 15.0F * S, 5.1F * S, Up.getColor(255, globalAnim * 0.4F));
+      vr.gradientRect(gx, top + chip + 4.5F * S, gw, 0.9F * S,
+         new int[]{Up.replAlpha(accent, 0.0F), Up.replAlpha(accent, 0.8F * globalAnim),
+            Up.replAlpha(accent, 0.8F * globalAnim), Up.replAlpha(accent, 0.0F)}, 0.45F * S);
+      return gy + PAGE_HEADER_H * S;
+   }
+
+   private void drawPageBadge(Yt draw, String label, GuiIcons.Icon icon, int color, float gx, float gy, float gw, float globalAnim) {
+      float width = draw.getWidth(label, 5.4F * S) + (icon == null ? 14.0F * S : 30.0F * S);
+      float height = 15.0F * S;
+      float x = gx + gw - width;
+      float y = gy + 8.0F * S;
+      vr.rect(x, y, width, height, Up.replAlpha(color, 0.12F * globalAnim), height * 0.5F);
+      vr.outline(x, y, width, height, 0.5F * S, Up.replAlpha(color, 0.36F * globalAnim), height * 0.5F);
+      float textX = x + 7.0F * S;
+      if (icon != null) {
+         GuiIcons.draw(icon, x + 6.0F * S, y + (height - 8.0F * S) * 0.5F, 8.0F * S,
+            Up.replAlpha(color, globalAnim * 0.9F), null, false, false);
+         textX = x + 17.0F * S;
+      }
+      draw.draw(label, textX, y + (height - 5.4F * S) * 0.5F, 5.4F * S, Up.replAlpha(color, globalAnim * 0.92F));
+   }
+
+   private float chipWidth(Yt draw, String label) {
+      return draw.getWidth(label, 5.0F * S) + 12.0F * S;
+   }
+
+   private float drawChip(Yt draw, String label, float x, float y, float alpha, boolean accent, float hover) {
+      float width = this.chipWidth(draw, label);
+      float height = 12.0F * S;
+      int color = accent ? Up.client() : Up.getColor(255);
+      vr.rect(x, y, width, height, Up.replAlpha(color, (accent ? 0.16F + 0.08F * hover : 0.055F + 0.04F * hover) * alpha), height * 0.5F);
+      vr.outline(x, y, width, height, 0.5F * S, Up.replAlpha(color, (accent ? 0.5F : 0.14F) * alpha), height * 0.5F);
+      draw.drawCentered(label, x + width * 0.5F, y + (height - 5.0F * S) * 0.5F, 5.0F * S,
+         Up.getColor(255, alpha * (accent ? 0.92F : 0.62F)));
+      return width;
+   }
+
    private void mConfigsPage(Yt draw, float gx, float gy, float gw, float gh, float globalAnim) {
       List<String> configs = this.cachedConfigs();
-      float y = gy + 4.0F * S;
-      draw.draw("Configurations", gx, y, 7.0F * S, Up.getColor(255, globalAnim * 0.9F));
-      draw.draw(configs.size() + " saved", gx + gw - draw.getWidth(configs.size() + " saved", 5.5F * S), y + 0.5F * S,
-         5.5F * S, Up.getColor(255, globalAnim * 0.45F));
-      y += 13.0F * S;
+      java.util.Set<String> withBackup = Client.get().configManager().configsWithBackup();
+      int accent = Up.client();
+      float y = this.drawPageHeader(draw, GuiIcons.Icon.CONFIGS, "Configurations",
+         "Save, load and share complete setups", gx, gy, gw, globalAnim);
+      this.drawPageBadge(draw, configs.size() + " saved", GuiIcons.Icon.SAVE, accent, gx, gy, gw, globalAnim);
+      y += 5.0F * S;
 
-      this.drawPageInput(draw, "configSearch", "Search configs", this.configFilter, gx, y, gw, 19.0F * S, globalAnim);
-      y += 23.0F * S;
-      float saveWidth = 52.0F * S;
-      this.drawPageInput(draw, "configName", "Name this setup", this.configNameDraft, gx, y, gw - saveWidth - 5.0F * S,
-         21.0F * S, globalAnim);
-      this.drawPageButton(draw, "Save", gx + gw - saveWidth, y, saveWidth, 21.0F * S, globalAnim, true);
-      y += 25.0F * S;
+      float searchH = 20.0F * S;
+      this.cfgSearchY = y;
+      this.cfgSearchH = searchH;
+      this.drawPageInput(draw, "configSearch", "Search configs", this.configFilter, gx, y, gw, searchH, globalAnim);
+      y += searchH + 6.0F * S;
 
-      float actionGap = 4.0F * S;
+      float nameH = 22.0F * S;
+      float saveWidth = 58.0F * S;
+      this.cfgNameY = y;
+      this.cfgNameH = nameH;
+      this.drawPageInput(draw, "configName", "Name this setup", this.configNameDraft, gx, y, gw - saveWidth - 6.0F * S,
+         nameH, globalAnim);
+      this.drawPageButton(draw, "Save", gx + gw - saveWidth, y, saveWidth, nameH, globalAnim, true);
+      y += nameH + 6.0F * S;
+
+      float actionGap = 5.0F * S;
       float actionWidth = (gw - actionGap * 3.0F) / 4.0F;
-      this.drawPageButton(draw, "Paste", gx, y, actionWidth, 20.0F * S, globalAnim, false);
-      this.drawPageButton(draw, "Copy JSON", gx + actionWidth + actionGap, y, actionWidth, 20.0F * S, globalAnim, false);
+      float actionHeight = 22.0F * S;
+      this.cfgActionsY = y;
+      this.cfgActionH = actionHeight;
+      this.cfgActionW = actionWidth;
+      this.cfgActionGap = actionGap;
+      this.drawPageButton(draw, "Paste", gx, y, actionWidth, actionHeight, globalAnim, false);
+      this.drawPageButton(draw, "Copy JSON", gx + actionWidth + actionGap, y, actionWidth, actionHeight, globalAnim, false);
       this.drawPageButton(draw, this.renamingConfig ? "Rename now" : "Rename", gx + (actionWidth + actionGap) * 2.0F, y,
-         actionWidth, 20.0F * S, globalAnim, false);
+         actionWidth, actionHeight, globalAnim, false);
       this.drawPageButton(draw, this.pendingConfigDelete != null ? "Confirm" : "Delete", gx + (actionWidth + actionGap) * 3.0F, y,
-         actionWidth, 20.0F * S, globalAnim, this.pendingConfigDelete != null);
-      y += 25.0F * S;
+         actionWidth, actionHeight, globalAnim, this.pendingConfigDelete != null);
+      y += actionHeight + 5.0F * S;
 
       if (!this.configFeedback.isEmpty() && System.currentTimeMillis() < this.configFeedbackUntil) {
-         draw.drawFadingText(this.configFeedback, gx + 1.0F * S, y, gw - 2.0F * S,
-            Up.getColor(255, globalAnim * 0.65F), 5.5F * S);
-         y += 12.0F * S;
+         draw.drawFadingText(this.configFeedback, gx + 2.0F * S, y, gw - 4.0F * S,
+            Up.getColor(255, globalAnim * 0.68F), 5.4F * S);
+         y += 13.0F * S;
       }
       float listY = y + 2.0F * S;
-      float listBottom = gy + gh - 3.0F * S;
+      float listBottom = gy + gh - 4.0F * S;
       float viewport = Math.max(0.0F, listBottom - listY);
+      this.cfgListY = listY;
       this.pageScrollTop = listY;
       this.pageScrollHeight = viewport;
       List<String> filtered = new ArrayList<>();
@@ -3166,58 +3316,99 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       for (String name : configs) {
          if (needle.isEmpty() || name.toLowerCase(java.util.Locale.ROOT).contains(needle)) filtered.add(name);
       }
-      float rowH = 27.0F * S;
+      float rowH = 34.0F * S;
+      this.cfgRowH = rowH;
       dt.enable(gx, listY, gw, viewport, 2.0F);
       for (int i = 0; i < filtered.size(); i++) {
          String name = filtered.get(i);
-         float rowY = listY + (float)i * (rowH + 3.0F * S) - this.f1147;
+         float rowY = listY + (float)i * (rowH + 4.0F * S) - this.f1147;
          if (rowY + rowH < listY || rowY > listBottom) continue;
          boolean selected = name.equals(this.selectedConfig);
-         vs.ys.rect(gx, rowY, gw, rowH, selected
-            ? Up.replAlpha(Up.client(), 0.16F * globalAnim)
-            : Up.getColor(255, (int)(13.0F * globalAnim)), 5.0F * S);
+         boolean active = name.equals(this.lastLoadedConfig);
+         boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, rowY, gw, rowH);
+         float hover = this.pageHover("cfg:" + name, hovered && !selected);
+         vr.rect(gx, rowY, gw, rowH, selected
+            ? Up.replAlpha(accent, 0.15F * globalAnim)
+            : Up.getColor(255, (int)((11.0F + 5.0F * hover) * globalAnim)), 6.0F * S);
+         vr.outline(gx, rowY, gw, rowH, 0.5F * S, selected
+            ? Up.replAlpha(accent, 0.5F * globalAnim)
+            : Up.getColor(255, (int)((11.0F + 10.0F * hover) * globalAnim)), 6.0F * S);
          if (selected) {
-            vs.ys.rect(gx, rowY + 4.0F * S, 2.0F * S, rowH - 8.0F * S,
-               Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
+            vr.rect(gx + 1.5F * S, rowY + 6.0F * S, 2.5F * S, rowH - 12.0F * S,
+               Up.replAlpha(accent, globalAnim), 1.2F * S);
          }
-         String info = name.equals(this.lastLoadedConfig) ? "ACTIVE" : "CONFIG";
-         if (name.equals(this.selectedConfig) && this.selectedConfigSummary != null) {
-            info = (name.equals(this.lastLoadedConfig) ? "ACTIVE / " : "") + this.selectedConfigSummary;
+         float iconSize = 20.0F * S;
+         float iconY = rowY + (rowH - iconSize) / 2.0F;
+         vr.rect(gx + 9.0F * S, iconY, iconSize, iconSize,
+            Up.replAlpha(active ? accent : Up.getColor(255), (active ? 0.18F : 0.07F) * globalAnim), iconSize * 0.3F);
+         GuiIcons.draw(GuiIcons.Icon.SAVE, gx + 9.0F * S + iconSize * 0.27F, iconY + iconSize * 0.27F, iconSize * 0.46F,
+            Up.replAlpha(active ? accent : Up.getColor(255), globalAnim * (active ? 0.95F : 0.6F)), null, false, false);
+         float textX = gx + 9.0F * S + iconSize + 8.0F * S;
+         String info = active ? "ACTIVE" : "CONFIG";
+         if (selected && this.selectedConfigSummary != null) {
+            info = (active ? "ACTIVE / " : "") + this.selectedConfigSummary;
          }
-         draw.drawFadingText(name, gx + 8.0F * S, rowY + 4.0F * S, gw - 56.0F * S,
-            Up.getColor(255, globalAnim * (selected ? 0.92F : 0.72F)), 6.0F * S);
-         draw.drawFadingText(info, gx + 8.0F * S, rowY + 16.0F * S, gw - 56.0F * S,
-            Up.getColor(255, globalAnim * (name.equals(this.selectedConfig) || name.equals(this.lastLoadedConfig) ? 0.68F : 0.35F)),
-            4.1F * S);
-         this.drawPageButton(draw, "Load", gx + gw - 43.0F * S, rowY + 3.0F * S, 39.0F * S,
-            rowH - 6.0F * S, globalAnim, selected);
+         draw.drawFadingText(name, textX, rowY + 8.0F * S, gw - 160.0F * S,
+            Up.getColor(255, globalAnim * (selected ? 0.96F : 0.82F)), 6.2F * S);
+         draw.drawFadingText(info, textX, rowY + 20.0F * S, gw - 160.0F * S,
+            Up.getColor(255, globalAnim * (selected || active ? 0.62F : 0.34F)), 4.6F * S);
+         float buttonH = rowH - 12.0F * S;
+         float buttonY = rowY + 6.0F * S;
+         if (withBackup.contains(name)) {
+            this.drawPageButton(draw, "Restore", gx + gw - 90.0F * S, buttonY, 40.0F * S, buttonH, globalAnim, false);
+         }
+         this.drawPageButton(draw, "Load", gx + gw - 46.0F * S, buttonY, 40.0F * S, buttonH, globalAnim, selected);
       }
       dt.disable();
       if (filtered.isEmpty()) {
          String empty = configs.isEmpty() ? "No configs saved yet" : "No configs match this search";
-         draw.drawCentered(empty, gx + gw * 0.5F, listY + 10.0F * S, 6.0F * S,
+         draw.drawCentered(empty, gx + gw * 0.5F, listY + 12.0F * S, 6.0F * S,
             Up.getColor(255, globalAnim * 0.48F));
       }
-      this.f1148 = Math.max(0.0F, filtered.size() * (rowH + 3.0F * S) - viewport);
+      this.f1148 = Math.max(0.0F, filtered.size() * (rowH + 4.0F * S) - viewport);
    }
 
    private void mKeybindsPage(Yt draw, float gx, float gy, float gw, float gh, float globalAnim) {
-      float y = gy + 4.0F * S;
       List<Module> modules = this.getFilteredModules();
-      draw.draw("Keybinds", gx, y, 7.0F * S, Up.getColor(255, globalAnim * 0.9F));
-      draw.draw(modules.size() + " modules", gx + gw - draw.getWidth(modules.size() + " modules", 5.5F * S), y + 0.5F * S,
-         5.5F * S, Up.getColor(255, globalAnim * 0.45F));
-      y += 13.0F * S;
-      this.drawPageInput(draw, "keybindSearch", "Find a module", this.keybindFilter, gx, y, gw, 19.0F * S, globalAnim);
-      y += 24.0F * S;
-      String selectedName = this.selectedBindModule == null ? "Select a module to bind"
-         : this.awaitingBind ? "Press a key for " + this.selectedBindModule.getName() : this.selectedBindModule.getName();
-      draw.drawFadingText(selectedName, gx + 1.0F * S, y, gw, Up.replAlpha(Up.client(), 0.85F * globalAnim), 5.8F * S);
-      y += 10.0F * S;
+      java.util.Set<Integer> conflicts = this.boundKeyConflicts();
+      int boundCount = 0;
+      for (Module module : Client.get().moduleManager().values()) if (module.getKey() > 0) boundCount++;
+      int accent = Up.client();
+      float y = this.drawPageHeader(draw, GuiIcons.Icon.KEYBINDS, "Keybinds",
+         "Assign module hotkeys on a live keyboard", gx, gy, gw, globalAnim);
+      this.drawPageBadge(draw, boundCount + " bound", GuiIcons.Icon.LINK, accent, gx, gy, gw, globalAnim);
+      y += 5.0F * S;
+
+      float searchH = 20.0F * S;
+      this.kbSearchY = y;
+      this.kbSearchH = searchH;
+      this.drawPageInput(draw, "keybindSearch", "Find a module", this.keybindFilter, gx, y, gw, searchH, globalAnim);
+      y += searchH + 6.0F * S;
+
+      boolean hasTarget = this.selectedBindModule != null;
+      float targetH = 30.0F * S;
+      this.kbTargetY = y;
+      vr.rect(gx, y, gw, targetH, Up.replAlpha(accent, (hasTarget ? 0.12F : 0.05F) * globalAnim), 6.0F * S);
+      vr.outline(gx, y, gw, targetH, 0.5F * S, Up.replAlpha(accent, (hasTarget ? 0.5F : 0.16F) * globalAnim), 6.0F * S);
+      GuiIcons.draw(GuiIcons.Icon.LOCK, gx + 9.0F * S, y + (targetH - 15.0F * S) * 0.5F, 15.0F * S,
+         Up.replAlpha(hasTarget ? accent : Up.getColor(255), globalAnim * (hasTarget ? 0.95F : 0.4F)), null, false, false);
+      String targetText = this.awaitingBind && hasTarget ? "Press a key for " + this.selectedBindModule.getName()
+         : hasTarget ? this.selectedBindModule.getName() : "Select a module to bind";
+      String targetSub = this.awaitingBind && hasTarget ? "listening for input"
+         : hasTarget ? "click a key below, or right-click a module to clear"
+         : "click any module in the list below to start";
+      draw.drawFadingText(targetText, gx + 30.0F * S, y + 7.0F * S, gw - 40.0F * S,
+         Up.replAlpha(hasTarget ? accent : Up.getColor(255), globalAnim * (hasTarget ? 0.95F : 0.5F)), 6.4F * S);
+      draw.drawFadingText(targetSub, gx + 30.0F * S, y + 18.0F * S, gw - 40.0F * S,
+         Up.getColor(255, globalAnim * 0.4F), 4.7F * S);
+      y += targetH + 8.0F * S;
 
       String[][] rows = keyboardRows();
-      float keyHeight = 17.0F * S;
-      float keyGap = 2.0F * S;
+      float keyHeight = 18.0F * S;
+      float keyGap = 2.5F * S;
+      this.kbKeysY = y;
+      this.kbKeyH = keyHeight;
+      this.kbKeyGap = keyGap;
       for (int row = 0; row < rows.length; row++) {
          float rowWidth = keyboardRowWidth(rows[row], keyGap);
          float keyX = gx + (gw - rowWidth) * 0.5F;
@@ -3226,153 +3417,258 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             float keyWidth = keyWidth(label);
             int key = keyCodeForLabel(label);
             boolean bound = key >= 0 && this.moduleForKey(key) != null;
+            boolean conflict = key >= 0 && conflicts.contains(key);
             boolean selected = key >= 0 && this.selectedBindModule != null && this.selectedBindModule.getKey() == key;
-            int fill = selected ? Up.replAlpha(Up.client(), 0.7F * globalAnim)
-               : bound ? Up.replAlpha(Up.client(), 0.18F * globalAnim)
-               : Up.getColor(255, (int)(18.0F * globalAnim));
-            vs.ys.rect(keyX, keyY, keyWidth, keyHeight, fill, 3.0F * S);
-            if (selected) vs.ys.outline(keyX, keyY, keyWidth, keyHeight, 0.7F * S,
-               Up.replAlpha(Up.client(), 0.95F * globalAnim), 3.0F * S);
+            boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, keyX, keyY, keyWidth, keyHeight);
+            float hover = this.pageHover("kb:" + label, hovered);
+            int fill;
+            if (conflict) {
+               float pulse = 0.5F + 0.5F * (float)Math.sin(System.currentTimeMillis() / 220.0);
+               fill = Up.getColor(235, 90, 90, (int)((46.0F + 34.0F * pulse) * globalAnim));
+            } else if (selected) {
+               fill = Up.replAlpha(accent, (0.58F + 0.1F * hover) * globalAnim);
+            } else if (bound) {
+               fill = Up.replAlpha(accent, (0.16F + 0.1F * hover) * globalAnim);
+            } else {
+               fill = Up.getColor(255, (int)((16.0F + 6.0F * hover) * globalAnim));
+            }
+            vr.rect(keyX, keyY, keyWidth, keyHeight, fill, 4.0F * S);
+            int edge = conflict ? Up.getColor(235, 90, 90, globalAnim)
+               : selected ? Up.replAlpha(accent, globalAnim)
+               : bound ? Up.replAlpha(accent, (0.42F + 0.3F * hover) * globalAnim)
+               : Up.getColor(255, (int)((11.0F + 15.0F * hover) * globalAnim));
+            vr.outline(keyX, keyY, keyWidth, keyHeight, 0.6F * S, edge, 4.0F * S);
+            if (conflict || selected) {
+               vr.glow(keyX, keyY, keyWidth, keyHeight,
+                  conflict ? Up.getColor(235, 90, 90, 0.35F * globalAnim) : Up.replAlpha(accent, 0.35F * globalAnim),
+                  4.0F * S, 7.0F * S, 0.85F);
+            }
             String keyLabel = keyDisplayLabel(label);
-            draw.drawCentered(keyLabel, keyX + keyWidth * 0.5F, keyY + 5.0F * S,
-               keyLabel.length() > 3 ? 4.0F * S : 5.0F * S,
-               Up.getColor(255, globalAnim * (bound || selected ? 0.95F : 0.62F)));
+            float labelSize = keyLabel.length() > 3 ? 4.3F * S : 5.2F * S;
+            draw.drawCentered(keyLabel, keyX + keyWidth * 0.5F, keyY + (keyHeight - labelSize) * 0.5F, labelSize,
+               conflict ? Up.getColor(255, 255, 255, globalAnim)
+                  : Up.getColor(255, globalAnim * (bound || selected ? 0.97F : 0.55F + 0.3F * hover)));
+            if (hovered) {
+               Module owner = key >= 0 ? this.moduleForKey(key) : null;
+               if (owner != null) this.pageTooltip = owner.getName() + "  -  " + (conflict ? "duplicate binding" : "bound");
+            }
             keyX += keyWidth + keyGap;
          }
       }
 
-      float listY = y + rows.length * (keyHeight + keyGap) + 10.0F * S;
-      draw.draw("Module list", gx, listY, 5.5F * S, Up.getColor(255, globalAnim * 0.5F));
+      float listY = y + rows.length * (keyHeight + keyGap) + 9.0F * S;
+      draw.draw("Module list", gx, listY, 5.2F * S, Up.getColor(255, globalAnim * 0.42F));
       listY += 10.0F * S;
-      float listBottom = gy + gh - 3.0F * S;
+      float listBottom = gy + gh - 4.0F * S;
       float viewport = Math.max(0.0F, listBottom - listY);
+      this.kbListY = listY;
       this.pageScrollTop = listY;
       this.pageScrollHeight = viewport;
-      float rowH = 22.0F * S;
+      float rowH = 24.0F * S;
+      this.kbRowH = rowH;
       dt.enable(gx, listY, gw, viewport, 2.0F);
       for (int i = 0; i < modules.size(); i++) {
          Module module = modules.get(i);
-         float rowY = listY + (float)i * (rowH + 2.0F * S) - this.f1147;
+         float rowY = listY + (float)i * (rowH + 3.0F * S) - this.f1147;
          if (rowY + rowH < listY || rowY > listBottom) continue;
          boolean selected = module == this.selectedBindModule;
          boolean bound = module.getKey() > 0;
-         vs.ys.rect(gx, rowY, gw, rowH, selected
-            ? Up.replAlpha(Up.client(), 0.15F * globalAnim)
-            : Up.getColor(255, (int)(12.0F * globalAnim)), 4.0F * S);
-         if (selected) vs.ys.rect(gx, rowY + 4.0F * S, 2.0F * S, rowH - 8.0F * S,
-            Up.replAlpha(Up.client(), 0.9F * globalAnim), 1.0F * S);
-         draw.drawFadingText(module.getName(), gx + 7.0F * S, rowY + 7.0F * S, gw - 72.0F * S,
-            Up.getColor(255, globalAnim * 0.8F), 5.6F * S);
+         boolean conflict = bound && conflicts.contains(module.getKey());
+         boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, rowY, gw, rowH);
+         float hover = this.pageHover("kbm:" + module.getName(), hovered && !selected);
+         vr.rect(gx, rowY, gw, rowH, selected
+            ? Up.replAlpha(accent, 0.15F * globalAnim)
+            : Up.getColor(255, (int)((11.0F + 5.0F * hover) * globalAnim)), 5.0F * S);
+         if (selected) vr.rect(gx + 1.5F * S, rowY + 5.0F * S, 2.5F * S, rowH - 10.0F * S,
+            Up.replAlpha(accent, globalAnim), 1.2F * S);
+         if (conflict) vr.outline(gx, rowY, gw, rowH, 0.6F * S, Up.getColor(235, 90, 90, 0.65F * globalAnim), 5.0F * S);
+         draw.drawFadingText(module.getName(), gx + 9.0F * S, rowY + (rowH - 6.0F * S) * 0.5F, gw - 110.0F * S,
+            Up.getColor(255, globalAnim * (selected ? 0.95F : 0.8F)), 5.8F * S);
          String keyName = bound ? SoundUtil.keyName(module.getKey()).replace("NONE", "-") : "-";
-         draw.draw(keyName, gx + gw - 58.0F * S, rowY + 7.0F * S, 5.0F * S,
-            Up.getColor(255, globalAnim * (bound ? 0.78F : 0.4F)));
-         draw.draw("Clear", gx + gw - 31.0F * S, rowY + 7.0F * S, 4.5F * S,
-            Up.getColor(255, globalAnim * (bound ? 0.65F : 0.25F)));
+         float pillW = draw.getWidth(keyName, 5.0F * S) + 14.0F * S;
+         float pillH = 16.0F * S;
+         float pillX = gx + gw - pillW - 46.0F * S;
+         float pillY = rowY + (rowH - pillH) * 0.5F;
+         int pillColor = conflict ? Up.getColor(235, 90, 90) : accent;
+         vr.rect(pillX, pillY, pillW, pillH, Up.replAlpha(pillColor, (bound ? 0.16F : 0.05F) * globalAnim), pillH * 0.5F);
+         vr.outline(pillX, pillY, pillW, pillH, 0.5F * S, Up.replAlpha(pillColor, (bound ? 0.55F : 0.14F) * globalAnim), pillH * 0.5F);
+         draw.drawCentered(keyName, pillX + pillW * 0.5F, pillY + (pillH - 5.0F * S) * 0.5F, 5.0F * S,
+            conflict ? Up.getColor(235, 90, 90, globalAnim) : Up.getColor(255, globalAnim * (bound ? 0.85F : 0.35F)));
+         if (conflict) {
+            String duplicate = "DUPLICATE";
+            float dupW = draw.getWidth(duplicate, 4.2F * S);
+            draw.draw(duplicate, pillX - dupW - 6.0F * S, rowY + (rowH - 4.2F * S) * 0.5F, 4.2F * S,
+               Up.getColor(235, 90, 90, 0.85F * globalAnim));
+         }
+         draw.draw("Clear", gx + gw - 34.0F * S, rowY + (rowH - 4.6F * S) * 0.5F, 4.6F * S,
+            Up.getColor(255, globalAnim * (bound ? (hovered ? 0.9F : 0.6F) : 0.22F)));
       }
       dt.disable();
       if (modules.isEmpty()) {
-         draw.drawCentered("No modules found", gx + gw * 0.5F, listY + 7.0F * S, 5.5F * S,
+         draw.drawCentered("No modules found", gx + gw * 0.5F, listY + 8.0F * S, 5.5F * S,
             Up.getColor(255, globalAnim * 0.45F));
       }
-      this.f1148 = Math.max(0.0F, modules.size() * (rowH + 2.0F * S) - viewport);
+      this.f1148 = Math.max(0.0F, modules.size() * (rowH + 3.0F * S) - viewport);
    }
 
    private void mThemesPage(Yt draw, float gx, float gy, float gw, float gh, float globalAnim) {
-      float y = gy + 4.0F * S;
       Theme activeStyle = Client.get().guiManager().getCurrentTheme();
-      draw.draw("Themes", gx, y, 7.0F * S, Up.getColor(255, globalAnim * 0.9F));
-      String activeName = activeStyle == Theme.CUSTOM ? xo.get().getActive().name : activeStyle.getName();
-      draw.draw(activeName, gx + gw - draw.getWidth(activeName, 5.5F * S), y + 0.5F * S,
-         5.5F * S, Up.replAlpha(activeStyle.getClient(), 0.9F * globalAnim));
-      y += 13.0F * S;
-      float nameButtonWidth = 48.0F * S;
-      float editButtonWidth = 54.0F * S;
-      this.drawPageInput(draw, "themeName", "New palette name", this.themeNameDraft, gx, y,
-         gw - nameButtonWidth - editButtonWidth - 10.0F * S, 21.0F * S, globalAnim);
-      this.drawPageButton(draw, "+ New", gx + gw - nameButtonWidth - editButtonWidth - 5.0F * S,
-         y, nameButtonWidth, 21.0F * S, globalAnim, false);
-      this.drawPageButton(draw, "Edit", gx + gw - editButtonWidth, y, editButtonWidth, 21.0F * S, globalAnim, true);
-      y += 25.0F * S;
+      dev.clutch.theme.Theme activePalette = xo.get().getActive();
+      int accent = activeStyle.getClient();
+      String activeName = activeStyle == Theme.CUSTOM ? activePalette.name : activeStyle.getName();
+      float y = this.drawPageHeader(draw, GuiIcons.Icon.THEMES, "Themes",
+         "Live previews, styles and your saved palettes", gx, gy, gw, globalAnim);
+      this.drawPageBadge(draw, activeName, GuiIcons.Icon.STAR, accent, gx, gy, gw, globalAnim);
+      y += 5.0F * S;
 
-      draw.draw("Styles", gx, y, 5.3F * S, Up.getColor(255, globalAnim * 0.48F));
-      y += 10.0F * S;
+      float nameH = 22.0F * S;
+      float newWidth = 58.0F * S;
+      float editWidth = 64.0F * S;
+      this.thNameY = y;
+      this.thNameH = nameH;
+      this.thNewX = gx + gw - newWidth - editWidth - 6.0F * S;
+      this.thNewW = newWidth;
+      this.thEditX = gx + gw - editWidth;
+      this.thEditW = editWidth;
+      this.drawPageInput(draw, "themeName", "New palette name", this.themeNameDraft, gx, y,
+         gw - newWidth - editWidth - 12.0F * S, nameH, globalAnim);
+      this.drawPageButton(draw, "+ Create", this.thNewX, y, newWidth, nameH, globalAnim, false);
+      this.drawPageButton(draw, "Edit active", this.thEditX, y, editWidth, nameH, globalAnim, true);
+      y += nameH + 8.0F * S;
+
+      float heroH = 62.0F * S;
+      boolean heroHovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, y, gw, heroH);
+      float heroHover = this.pageHover("themes:hero", heroHovered);
+      float heroY = y - heroHover * 1.5F * S;
+      vr.rect(gx, heroY, gw, heroH, Up.getColor(255, (int)((12.0F + 4.0F * heroHover) * globalAnim)), 8.0F * S);
+      vr.outline(gx, heroY, gw, heroH, 0.6F * S, Up.replAlpha(accent, (0.45F + 0.3F * heroHover) * globalAnim), 8.0F * S);
+      float previewW = Math.min(300.0F * S, gw * 0.6F);
+      this.drawGuiThemePreview(gx + 9.0F * S, heroY + 9.0F * S, previewW, heroH - 18.0F * S,
+         activeStyle.getRect(), activeStyle.getRectTwo(), activeStyle.getClient(), activeStyle.getText(), activeStyle.getText_dark(),
+         activePalette.get(2), activePalette.get(5), activePalette.get(6), globalAnim);
+      float infoX = gx + previewW + 20.0F * S;
+      draw.draw("ACTIVE THEME", infoX, heroY + 9.0F * S, 4.8F * S, Up.getColor(255, globalAnim * 0.4F));
+      draw.drawFadingText(activeName, infoX, heroY + 18.0F * S, gw - previewW - 32.0F * S,
+         Up.replAlpha(accent, globalAnim * 0.95F), 8.0F * S);
+      int[] swatches = {activeStyle.getClient(), activeStyle.getRect(), activeStyle.getRectTwo(), activeStyle.getText()};
+      float swatchX = infoX;
+      float swatchY = heroY + heroH - 24.0F * S;
+      for (int color : swatches) {
+         vr.rect(swatchX, swatchY, 15.0F * S, 15.0F * S, Up.replAlpha(color, globalAnim), 4.0F * S);
+         vr.outline(swatchX, swatchY, 15.0F * S, 15.0F * S, 0.5F * S, Up.getColor(255, globalAnim * 0.12F), 4.0F * S);
+         swatchX += 19.0F * S;
+      }
+      y += heroH + 10.0F * S;
+
+      draw.draw("Styles", gx, y, 5.2F * S, Up.getColor(255, globalAnim * 0.42F));
+      y += 11.0F * S;
+      this.thStylesY = y;
       Theme[] styles = Theme.values();
-      float cardGap = 4.0F * S;
-      float cardWidth = (gw - cardGap * 2.0F) / 3.0F;
-      float cardHeight = 20.0F * S;
+      float styleGap = 5.0F * S;
+      float styleWidth = (gw - styleGap * 2.0F) / 3.0F;
+      float styleHeight = 30.0F * S;
+      this.thCardW = styleWidth;
+      this.thCardH = styleHeight;
+      this.thCardGap = styleGap;
       for (int i = 0; i < styles.length; i++) {
          Theme style = styles[i];
-         float cardX = gx + (i % 3) * (cardWidth + cardGap);
-         float cardY = y + (i / 3) * (cardHeight + 3.0F * S);
+         float cardX = gx + (i % 3) * (styleWidth + styleGap);
+         float cardY = y + (i / 3) * (styleHeight + 5.0F * S);
          boolean selected = style == activeStyle;
-         vs.ys.rect(cardX, cardY, cardWidth, cardHeight, selected
-            ? Up.replAlpha(style.getClient(), 0.18F * globalAnim)
-            : Up.getColor(255, (int)(12.0F * globalAnim)), 4.0F * S);
-         if (selected) vs.ys.outline(cardX, cardY, cardWidth, cardHeight, 0.6F * S,
-            Up.replAlpha(style.getClient(), 0.75F * globalAnim), 4.0F * S);
-         float previewWidth = Math.min(27.0F * S, cardWidth * 0.32F);
-         dev.clutch.theme.Theme previewPalette = style == Theme.CUSTOM ? xo.get().getActive() : null;
-         this.drawGuiThemePreview(cardX + 3.0F * S, cardY + 3.0F * S, previewWidth, cardHeight - 6.0F * S,
+         boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, cardX, cardY, styleWidth, styleHeight);
+         float hover = this.pageHover("themes:style:" + style.name(), hovered);
+         float cardTop = cardY - hover * 2.0F * S;
+         vr.rect(cardX, cardTop, styleWidth, styleHeight, selected
+            ? Up.replAlpha(style.getClient(), 0.16F * globalAnim)
+            : Up.getColor(255, (int)((12.0F + 5.0F * hover) * globalAnim)), 6.0F * S);
+         vr.outline(cardX, cardTop, styleWidth, styleHeight, 0.6F * S, selected
+            ? Up.replAlpha(style.getClient(), 0.8F * globalAnim)
+            : Up.getColor(255, (int)((13.0F + 14.0F * hover) * globalAnim)), 6.0F * S);
+         if (selected || hover > 0.01F) {
+            vr.glow(cardX, cardTop, styleWidth, styleHeight,
+               Up.replAlpha(style.getClient(), (selected ? 0.24F : 0.14F * hover) * globalAnim), 6.0F * S, 10.0F * S, 0.8F);
+         }
+         float previewWidth = Math.min(30.0F * S, styleWidth * 0.34F);
+         dev.clutch.theme.Theme previewPalette = style == Theme.CUSTOM ? activePalette : null;
+         this.drawGuiThemePreview(cardX + 4.0F * S, cardTop + 4.0F * S, previewWidth, styleHeight - 8.0F * S,
             style.getRect(), style.getRectTwo(), style.getClient(), style.getText(), style.getText_dark(),
             previewPalette == null ? Up.replAlpha(style.getClient(), 0.38F) : previewPalette.get(2),
             previewPalette == null ? style.getClient() : previewPalette.get(5),
             previewPalette == null ? style.getRectTwo() : previewPalette.get(6), globalAnim);
-         draw.drawFadingText(style.getName(), cardX + previewWidth + 7.0F * S, cardY + 6.5F * S,
-            cardWidth - previewWidth - 10.0F * S,
-            Up.getColor(255, globalAnim * (selected ? 0.92F : 0.65F)), 5.1F * S);
+         draw.drawFadingText(style.getName(), cardX + previewWidth + 9.0F * S, cardTop + 8.0F * S,
+            styleWidth - previewWidth - 20.0F * S,
+            Up.getColor(255, globalAnim * (selected ? 0.95F : 0.68F)), 5.6F * S);
+         if (selected) {
+            float checkSize = 9.0F * S;
+            float checkX = cardX + styleWidth - checkSize - 5.0F * S;
+            float checkY = cardTop + 5.0F * S;
+            vr.rect(checkX, checkY, checkSize, checkSize, Up.replAlpha(style.getClient(), globalAnim), checkSize * 0.5F);
+            GuiIcons.draw(GuiIcons.Icon.CHECK, checkX + checkSize * 0.2F, checkY + checkSize * 0.2F, checkSize * 0.6F,
+               Up.getColor(16, 18, 24, globalAnim), null, false, false);
+         }
       }
-      y += ((styles.length + 2) / 3) * (cardHeight + 3.0F * S) + 5.0F * S;
-      draw.draw("Saved palettes", gx, y, 5.3F * S, Up.getColor(255, globalAnim * 0.48F));
-      y += 10.0F * S;
+      y += ((styles.length + 2) / 3) * (styleHeight + 5.0F * S) + 8.0F * S;
 
-      List<dev.clutch.theme.Theme> palettes = new ArrayList<>();
-      for (dev.clutch.theme.Theme palette : xo.get().getThemes()) {
-         if (!palette.builtin) palettes.add(palette);
-      }
-      palettes.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
+      draw.draw("Saved palettes", gx, y, 5.2F * S, Up.getColor(255, globalAnim * 0.42F));
+      y += 11.0F * S;
+
+      List<dev.clutch.theme.Theme> palettes = this.userPalettes();
       float listY = y;
-      float listBottom = gy + gh - 3.0F * S;
+      float listBottom = gy + gh - 4.0F * S;
       float viewport = Math.max(0.0F, listBottom - listY);
+      this.thPalY = listY;
       this.pageScrollTop = listY;
       this.pageScrollHeight = viewport;
-      float cardH = 48.0F * S;
-      float paletteCardGap = 4.0F * S;
-      float cardW = (gw - paletteCardGap * 2.0F) / 3.0F;
-      dev.clutch.theme.Theme activePalette = xo.get().getActive();
+      float cardH = 56.0F * S;
+      float paletteGap = 5.0F * S;
+      float cardW = (gw - paletteGap * 2.0F) / 3.0F;
+      this.thPalW = cardW;
+      this.thPalH = cardH;
+      this.thPalGap = paletteGap;
       dt.enable(gx, listY, gw, viewport, 2.0F);
       for (int i = 0; i < palettes.size(); i++) {
          dev.clutch.theme.Theme palette = palettes.get(i);
-         float cardX = gx + (i % 3) * (cardW + paletteCardGap);
-         float cardY = listY + (float)(i / 3) * (cardH + paletteCardGap) - this.f1147;
+         float cardX = gx + (i % 3) * (cardW + paletteGap);
+         float cardY = listY + (float)(i / 3) * (cardH + paletteGap) - this.f1147;
          if (cardY + cardH < listY || cardY > listBottom) continue;
          boolean selected = palette == activePalette;
-         vs.ys.rect(cardX, cardY, cardW, cardH,
-            Up.getColor(255, (int)(12.0F * globalAnim)), 5.0F * S);
+         boolean deleting = this.pendingPaletteDelete != null && this.pendingPaletteDelete.equals(palette.name);
+         boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, cardX, cardY, cardW, cardH);
+         float hover = this.pageHover("themes:pal:" + palette.name, hovered);
+         float cardTop = cardY - hover * 2.0F * S;
+         vr.rect(cardX, cardTop, cardW, cardH, selected
+            ? Up.replAlpha(palette.get(0), 0.14F * globalAnim)
+            : Up.getColor(255, (int)((11.0F + 5.0F * hover) * globalAnim)), 7.0F * S);
+         vr.outline(cardX, cardTop, cardW, cardH, 0.6F * S, deleting
+            ? Up.getColor(235, 90, 90, 0.75F * globalAnim)
+            : selected ? Up.replAlpha(palette.get(0), 0.85F * globalAnim)
+            : Up.getColor(255, (int)((12.0F + 14.0F * hover) * globalAnim)), 7.0F * S);
+         if (selected || hover > 0.01F) {
+            vr.glow(cardX, cardTop, cardW, cardH,
+               Up.replAlpha(palette.get(0), (selected ? 0.22F : 0.12F * hover) * globalAnim), 7.0F * S, 11.0F * S, 0.8F);
+         }
+         this.drawPalettePreview(palette, cardX + 6.0F * S, cardTop + 6.0F * S, cardW - 12.0F * S, 26.0F * S, globalAnim);
+         draw.drawFadingText(palette.name, cardX + 6.0F * S, cardTop + 37.0F * S, cardW - 46.0F * S,
+            Up.replAlpha(palette.get(3), globalAnim * (selected ? 0.98F : 0.72F)), 5.6F * S);
+         int[] strip = {palette.get(0), palette.get(5), palette.get(3)};
+         for (int color = 0; color < strip.length; color++) {
+            vr.rect(cardX + 6.0F * S + color * 9.0F * S, cardTop + 47.0F * S, 7.0F * S, 4.0F * S,
+               Up.replAlpha(strip[color], globalAnim), 1.5F * S);
+         }
          if (selected) {
-            vs.ys.outline(cardX, cardY, cardW, cardH, 0.7F * S,
-               Up.replAlpha(palette.get(0), 0.85F * globalAnim), 5.0F * S);
-            vs.ys.rect(cardX + cardW - 9.0F * S, cardY + 5.0F * S, 4.0F * S, 4.0F * S,
-               Up.replAlpha(palette.get(0), globalAnim), 2.0F * S);
+            vr.rect(cardX + cardW - 12.0F * S, cardTop + 6.0F * S, 7.0F * S, 7.0F * S,
+               Up.replAlpha(palette.get(0), globalAnim), 3.5F * S);
          }
-         this.drawPalettePreview(palette, cardX + 5.0F * S, cardY + 5.0F * S, cardW - 10.0F * S, 22.0F * S, globalAnim);
-         draw.drawFadingText(palette.name, cardX + 5.0F * S, cardY + 32.0F * S, cardW - 39.0F * S,
-            Up.replAlpha(palette.get(3), globalAnim * (selected ? 0.95F : 0.7F)), 5.0F * S);
-         for (int color = 0; color < 3; color++) {
-            vs.ys.rect(cardX + 5.0F * S + color * 8.0F * S, cardY + 40.0F * S, 6.0F * S, 4.0F * S,
-               Up.replAlpha(palette.get(color == 0 ? 0 : color == 1 ? 1 : 3), globalAnim), 1.5F * S);
-         }
-         this.drawPageButton(draw, this.pendingPaletteDelete != null && this.pendingPaletteDelete.equals(palette.name)
-               ? "Del" : "Edit",
-            cardX + cardW - 30.0F * S, cardY + 30.0F * S, 25.0F * S, 14.0F * S,
-            globalAnim, selected);
+         this.drawPageButton(draw, deleting ? "Del?" : "Edit", cardX + cardW - 34.0F * S, cardTop + 34.0F * S,
+            28.0F * S, 16.0F * S, globalAnim, selected);
       }
       dt.disable();
       if (palettes.isEmpty()) {
-         draw.draw("No saved palettes", gx + 2.0F * S, listY + 7.0F * S, 5.0F * S,
+         draw.draw("No saved palettes yet", gx + 2.0F * S, listY + 8.0F * S, 5.2F * S,
             Up.getColor(255, globalAnim * 0.42F));
       }
       int paletteRows = (palettes.size() + 2) / 3;
-      this.f1148 = Math.max(0.0F, paletteRows * (cardH + paletteCardGap) - viewport);
+      this.f1148 = Math.max(0.0F, paletteRows * (cardH + paletteGap) - viewport);
    }
 
    private void drawPalettePreview(dev.clutch.theme.Theme palette, float x, float y, float width, float height, float alpha) {
@@ -3454,14 +3750,13 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       if (button != 0 && button != 1) return;
       this.pageTextFocus = null;
       if ("Optimization".equals(page)) {
-         float y = gy + 4.0F * S;
          for (int i = 0; i < 3; i++) {
-            if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, gx, y, gw, 62.0F * S)) {
+            float rowY = this.optListTop + (float)i * (this.optCardH + this.optCardGap);
+            if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, gx, rowY - 3.0F * S, gw, this.optCardH + 3.0F * S)) {
                this.optimizationPreset = i;
                this.applyOptimizationPreset(i);
                return;
             }
-            y += 70.0F * S;
          }
       } else if ("Settings".equals(page)) {
          ClickGui module = Client.get().moduleManager().get(ClickGui.class);
@@ -3496,37 +3791,33 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private void handleConfigClick(float mouseX, float mouseY, float gx, float gy, float gw, float gh, int button) {
-      float y = gy + 4.0F * S + 13.0F * S;
-      float searchH = 19.0F * S;
-      float searchBottom = y + searchH;
-      float nameY = y + 23.0F * S;
-      float saveWidth = 52.0F * S;
-      float inputWidth = gw - saveWidth - 5.0F * S;
-      float actionsY = nameY + 25.0F * S;
-      float gap = 4.0F * S;
-      float actionWidth = (gw - gap * 3.0F) / 4.0F;
-      if (PacketUtil.isHovered(mouseX, mouseY, gx, y, gw, searchH)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx, this.cfgSearchY, gw, this.cfgSearchH)) {
          this.focusPageField("configSearch", false);
          return;
       }
-      if (PacketUtil.isHovered(mouseX, mouseY, gx, nameY, inputWidth, 21.0F * S)) {
+      float saveWidth = 58.0F * S;
+      if (PacketUtil.isHovered(mouseX, mouseY, gx, this.cfgNameY, gw - saveWidth - 6.0F * S, this.cfgNameH)) {
          this.focusPageField("configName", false);
          return;
       }
       if (button != 0) return;
-      if (PacketUtil.isHovered(mouseX, mouseY, gx + gw - saveWidth, nameY, saveWidth, 21.0F * S)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx + gw - saveWidth, this.cfgNameY, saveWidth, this.cfgNameH)) {
          this.saveNamedConfig();
          return;
       }
-      if (PacketUtil.isHovered(mouseX, mouseY, gx, actionsY, actionWidth, 20.0F * S)) {
+      float gap = this.cfgActionGap;
+      float actionWidth = this.cfgActionW;
+      float actionHeight = this.cfgActionH;
+      float actionsY = this.cfgActionsY;
+      if (PacketUtil.isHovered(mouseX, mouseY, gx, actionsY, actionWidth, actionHeight)) {
          this.importClipboardConfig();
          return;
       }
-      if (PacketUtil.isHovered(mouseX, mouseY, gx + actionWidth + gap, actionsY, actionWidth, 20.0F * S)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx + actionWidth + gap, actionsY, actionWidth, actionHeight)) {
          this.copySelectedConfig();
          return;
       }
-      if (PacketUtil.isHovered(mouseX, mouseY, gx + (actionWidth + gap) * 2.0F, actionsY, actionWidth, 20.0F * S)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx + (actionWidth + gap) * 2.0F, actionsY, actionWidth, actionHeight)) {
          if (this.renamingConfig) this.renameSelectedConfig();
          else if (this.selectedConfig != null) {
             this.renamingConfig = true;
@@ -3536,22 +3827,32 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          } else this.setConfigFeedback("Select a config to rename");
          return;
       }
-      if (PacketUtil.isHovered(mouseX, mouseY, gx + (actionWidth + gap) * 3.0F, actionsY, actionWidth, 20.0F * S)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx + (actionWidth + gap) * 3.0F, actionsY, actionWidth, actionHeight)) {
          this.deleteSelectedConfig();
          return;
       }
 
       List<String> configs = this.filteredConfigs();
-      float listY = this.configListY(gy, gw);
-      float listBottom = gy + gh - 3.0F * S;
+      float listY = this.cfgListY;
+      float listBottom = gy + gh - 4.0F * S;
       if (mouseY < listY || mouseY > listBottom) return;
-      float rowH = 27.0F * S;
+      float rowH = this.cfgRowH;
+      float buttonH = rowH - 12.0F * S;
+      float buttonY = 6.0F * S;
       for (int i = 0; i < configs.size(); i++) {
          String name = configs.get(i);
-         float rowY = listY + (float)i * (rowH + 3.0F * S) - this.f1147;
+         float rowY = listY + (float)i * (rowH + 4.0F * S) - this.f1147;
          if (rowY + rowH < listY || rowY > listBottom || !PacketUtil.isHovered(mouseX, mouseY, gx, rowY, gw, rowH)) continue;
-         float loadX = gx + gw - 43.0F * S;
-         if (PacketUtil.isHovered(mouseX, mouseY, loadX, rowY + 3.0F * S, 39.0F * S, rowH - 6.0F * S)) {
+         float restoreX = gx + gw - 90.0F * S;
+         float loadX = gx + gw - 46.0F * S;
+         if (Client.get().configManager().hasBackup(name)
+            && PacketUtil.isHovered(mouseX, mouseY, restoreX, rowY + buttonY, 40.0F * S, buttonH)) {
+            this.selectConfig(name);
+            this.configNameDraft = name;
+            this.renamingConfig = false;
+            boolean restored = Client.get().configManager().restoreBackup(name);
+            this.setConfigFeedback(restored ? "Restored previous " + name : "No backup for " + name);
+         } else if (PacketUtil.isHovered(mouseX, mouseY, loadX, rowY + buttonY, 40.0F * S, buttonH)) {
             this.selectConfig(name);
             this.configNameDraft = name;
             this.renamingConfig = false;
@@ -3566,27 +3867,22 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          }
          return;
       }
-      if (mouseY < searchBottom || mouseY < listY) return;
    }
 
    private void handleKeybindClick(float mouseX, float mouseY, float gx, float gy, float gw, float gh, int button) {
-      float y = gy + 4.0F * S + 13.0F * S;
-      if (PacketUtil.isHovered(mouseX, mouseY, gx, y, gw, 19.0F * S)) {
+      if (PacketUtil.isHovered(mouseX, mouseY, gx, this.kbSearchY, gw, this.kbSearchH)) {
          this.focusPageField("keybindSearch", false);
          return;
       }
       if (button != 0 && button != 1) return;
-      y += 24.0F * S + 10.0F * S;
       String[][] rows = keyboardRows();
-      float keyHeight = 17.0F * S;
-      float keyGap = 2.0F * S;
       for (int row = 0; row < rows.length; row++) {
-         float rowWidth = keyboardRowWidth(rows[row], keyGap);
+         float rowWidth = keyboardRowWidth(rows[row], this.kbKeyGap);
          float keyX = gx + (gw - rowWidth) * 0.5F;
-         float keyY = y + (keyHeight + keyGap) * row;
+         float keyY = this.kbKeysY + (this.kbKeyH + this.kbKeyGap) * row;
          for (String label : rows[row]) {
             float keyWidth = keyWidth(label);
-            if (PacketUtil.isHovered(mouseX, mouseY, keyX, keyY, keyWidth, keyHeight)) {
+            if (PacketUtil.isHovered(mouseX, mouseY, keyX, keyY, keyWidth, this.kbKeyH)) {
                int key = keyCodeForLabel(label);
                if (button == 1) {
                   this.clearKeyBinding(key);
@@ -3599,18 +3895,18 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                }
                return;
             }
-            keyX += keyWidth + keyGap;
+            keyX += keyWidth + this.kbKeyGap;
          }
       }
 
-      float listY = y + rows.length * (keyHeight + keyGap) + 20.0F * S;
-      float listBottom = gy + gh - 3.0F * S;
-      float rowH = 22.0F * S;
+      float listY = this.kbListY;
+      float listBottom = gy + gh - 4.0F * S;
+      float rowH = this.kbRowH;
       List<Module> modules = this.getFilteredModules();
       if (mouseY < listY || mouseY > listBottom) return;
       for (int i = 0; i < modules.size(); i++) {
          Module module = modules.get(i);
-         float rowY = listY + (float)i * (rowH + 2.0F * S) - this.f1147;
+         float rowY = listY + (float)i * (rowH + 3.0F * S) - this.f1147;
          if (rowY + rowH < listY || rowY > listBottom || !PacketUtil.isHovered(mouseX, mouseY, gx, rowY, gw, rowH)) continue;
          if (button == 1 || mouseX >= gx + gw - 38.0F * S) {
             module.setKey(-1);
@@ -3629,15 +3925,13 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private void handleThemeClick(float mouseX, float mouseY, float gx, float gy, float gw, float gh, int button) {
-      float y = gy + 4.0F * S + 13.0F * S;
-      float nameWidth = gw - 48.0F * S - 54.0F * S - 10.0F * S;
-      if (PacketUtil.isHovered(mouseX, mouseY, gx, y, nameWidth, 21.0F * S)) {
+      float nameWidth = gw - this.thNewW - this.thEditW - 12.0F * S;
+      if (PacketUtil.isHovered(mouseX, mouseY, gx, this.thNameY, nameWidth, this.thNameH)) {
          this.focusPageField("themeName", false);
          return;
       }
       if (button != 0 && button != 1) return;
-      float newX = gx + gw - 48.0F * S - 54.0F * S - 5.0F * S;
-      if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, newX, y, 48.0F * S, 21.0F * S)) {
+      if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, this.thNewX, this.thNameY, this.thNewW, this.thNameH)) {
          String name = this.themeNameDraft.trim();
          if (name.isEmpty()) name = this.nextPaletteName();
          if (!xo.get().canCreate()) {
@@ -3650,21 +3944,19 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          }
          return;
       }
-      float editX = gx + gw - 54.0F * S;
-      if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, editX, y, 54.0F * S, 21.0F * S)) {
+      if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, this.thEditX, this.thNameY, this.thEditW, this.thNameH)) {
          this.applyPalette(xo.get().getActive());
          this.openActiveThemeEditor();
          return;
       }
-      y += 25.0F * S + 10.0F * S;
       Theme[] styles = Theme.values();
-      float cardGap = 4.0F * S;
-      float cardWidth = (gw - cardGap * 2.0F) / 3.0F;
-      float cardHeight = 20.0F * S;
+      float cardWidth = this.thCardW;
+      float cardHeight = this.thCardH;
+      float cardGap = this.thCardGap;
       for (int i = 0; i < styles.length; i++) {
          float cardX = gx + (i % 3) * (cardWidth + cardGap);
-         float cardY = y + (i / 3) * (cardHeight + 3.0F * S);
-         if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, cardX, cardY, cardWidth, cardHeight)) {
+         float cardY = this.thStylesY + (i / 3) * (cardHeight + 5.0F * S);
+         if (button == 0 && PacketUtil.isHovered(mouseX, mouseY, cardX, cardY - 3.0F * S, cardWidth, cardHeight + 3.0F * S)) {
             Theme style = styles[i];
             if (style == Theme.CUSTOM) {
                this.applyPalette(xo.get().getActive());
@@ -3678,22 +3970,22 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             return;
          }
       }
-      y += ((styles.length + 2) / 3) * (cardHeight + 3.0F * S) + 15.0F * S;
       List<dev.clutch.theme.Theme> palettes = this.userPalettes();
-      float listBottom = gy + gh - 3.0F * S;
-      if (mouseY < y || mouseY > listBottom) return;
-      float cardH = 48.0F * S;
-      float paletteGap = 4.0F * S;
-      float cardW = (gw - paletteGap * 2.0F) / 3.0F;
+      float listY = this.thPalY;
+      float listBottom = gy + gh - 4.0F * S;
+      if (mouseY < listY || mouseY > listBottom) return;
+      float cardH = this.thPalH;
+      float paletteGap = this.thPalGap;
+      float cardW = this.thPalW;
       for (int i = 0; i < palettes.size(); i++) {
          dev.clutch.theme.Theme palette = palettes.get(i);
          float cardX = gx + (i % 3) * (cardW + paletteGap);
-         float cardY = y + (float)(i / 3) * (cardH + paletteGap) - this.f1147;
-         if (cardY + cardH < y || cardY > listBottom
-               || !PacketUtil.isHovered(mouseX, mouseY, cardX, cardY, cardW, cardH)) continue;
-         float paletteEditX = cardX + cardW - 30.0F * S;
-         float editY = cardY + 30.0F * S;
-         boolean editButton = PacketUtil.isHovered(mouseX, mouseY, paletteEditX, editY, 25.0F * S, 14.0F * S);
+         float cardY = listY + (float)(i / 3) * (cardH + paletteGap) - this.f1147;
+         if (cardY + cardH < listY || cardY > listBottom
+               || !PacketUtil.isHovered(mouseX, mouseY, cardX, cardY - 3.0F * S, cardW, cardH + 3.0F * S)) continue;
+         float paletteEditX = cardX + cardW - 34.0F * S;
+         float editY = cardY + 34.0F * S;
+         boolean editButton = PacketUtil.isHovered(mouseX, mouseY, paletteEditX, editY, 28.0F * S, 16.0F * S);
          if (button == 1) {
             this.pendingPaletteDelete = palette.name;
          } else if (editButton && palette.name.equals(this.pendingPaletteDelete)) {
@@ -3731,13 +4023,6 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          this.configListRefreshAt = now + 1_000_000_000L;
       }
       return this.configListSnapshot;
-   }
-
-   private float configListY(float gy, float gw) {
-      float y = gy + 4.0F * S + 13.0F * S;
-      y += 23.0F * S + 25.0F * S + 25.0F * S;
-      if (!this.configFeedback.isEmpty() && System.currentTimeMillis() < this.configFeedbackUntil) y += 12.0F * S;
-      return y + 2.0F * S;
    }
 
    private void saveNamedConfig() {
@@ -3869,11 +4154,30 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private List<Module> getFilteredModules() {
+      String needle = this.keybindFilter.trim().toLowerCase(java.util.Locale.ROOT);
+      if (this.keybindFilterCache != null && needle.equals(this.keybindFilterCacheKey)) {
+         return this.keybindFilterCache;
+      }
       List<Module> modules = new ArrayList<>(Client.get().moduleManager().values());
       modules.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.getName(), b.getName()));
-      String needle = this.keybindFilter.trim().toLowerCase(java.util.Locale.ROOT);
       if (!needle.isEmpty()) modules.removeIf(module -> !module.getName().toLowerCase(java.util.Locale.ROOT).contains(needle));
+      this.keybindFilterCacheKey = needle;
+      this.keybindFilterCache = modules;
       return modules;
+   }
+
+   /** Keys currently bound to more than one module, so the UI can flag duplicates. */
+   private java.util.Set<Integer> boundKeyConflicts() {
+      Map<Integer, Integer> counts = new HashMap<>();
+      for (Module module : Client.get().moduleManager().values()) {
+         int key = module.getKey();
+         if (key > 0) counts.merge(key, 1, Integer::sum);
+      }
+      java.util.Set<Integer> conflicts = new java.util.HashSet<>();
+      for (Map.Entry<Integer, Integer> entry : counts.entrySet()) {
+         if (entry.getValue() > 1) conflicts.add(entry.getKey());
+      }
+      return conflicts;
    }
 
    private Module moduleForKey(int key) {
@@ -3903,9 +4207,15 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    }
 
    private List<dev.clutch.theme.Theme> userPalettes() {
+      List<dev.clutch.theme.Theme> all = xo.get().getThemes();
+      if (this.paletteCache != null && this.paletteCacheSize == all.size()) {
+         return this.paletteCache;
+      }
       List<dev.clutch.theme.Theme> palettes = new ArrayList<>();
-      for (dev.clutch.theme.Theme palette : xo.get().getThemes()) if (!palette.builtin) palettes.add(palette);
+      for (dev.clutch.theme.Theme palette : all) if (!palette.builtin) palettes.add(palette);
       palettes.sort((a, b) -> String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name));
+      this.paletteCacheSize = all.size();
+      this.paletteCache = palettes;
       return palettes;
    }
 
@@ -3974,29 +4284,39 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
    private void drawPageInput(Yt draw, String field, String placeholder, String value, float x, float y, float width,
       float height, float alpha) {
       boolean focused = field.equals(this.pageTextFocus);
-      vs.ys.rect(x, y, width, height, Up.getColor(255, (int)(focused ? 22.0F * alpha : 15.0F * alpha)), 4.0F * S);
-      vs.ys.outline(x, y, width, height, 0.5F * S,
-         focused ? Up.replAlpha(Up.client(), 0.68F * alpha) : Up.getColor(255, (int)(22.0F * alpha)), 4.0F * S);
+      boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, x, y, width, height);
+      float hover = this.pageHover("input:" + field, hovered && !focused);
+      float radius = 5.0F * S;
+      int accent = Up.client();
+      vr.rect(x, y, width, height, Up.getColor(255, (int)((focused ? 20.0F : 13.0F + 4.0F * hover) * alpha)), radius);
+      vr.outline(x, y, width, height, focused ? 0.7F * S : 0.5F * S,
+         focused ? Up.replAlpha(accent, 0.7F * alpha)
+            : Up.getColor(255, (int)((16.0F + 16.0F * hover) * alpha)), radius);
+      if (focused) vr.glow(x, y, width, height, Up.replAlpha(accent, 0.16F * alpha), radius, 6.0F * S, 0.7F);
       String text = value.isEmpty() ? placeholder : value;
-      int color = Up.getColor(255, alpha * (value.isEmpty() ? 0.38F : 0.8F));
-      draw.drawFadingText(text, x + 7.0F * S, y + (height - 6.0F * S) * 0.5F,
-         width - 13.0F * S, color, 5.5F * S);
+      int color = Up.getColor(255, alpha * (value.isEmpty() ? 0.38F : 0.82F));
+      draw.drawFadingText(text, x + 8.0F * S, y + (height - 6.0F * S) * 0.5F, width - 15.0F * S, color, 5.5F * S);
       if (focused && (System.currentTimeMillis() / 500L) % 2L == 0L) {
-         float caretX = x + 7.0F * S + Math.min(width - 15.0F * S, draw.getWidth(value, 5.5F * S));
-         vs.ys.rect(caretX, y + 5.0F * S, 0.7F * S, height - 10.0F * S,
-            Up.replAlpha(Up.client(), 0.9F * alpha), 0.3F * S);
+         float caretX = x + 8.0F * S + Math.min(width - 18.0F * S, draw.getWidth(value, 5.5F * S));
+         vr.rect(caretX, y + height * 0.24F, 0.8F * S, height * 0.52F, Up.replAlpha(accent, 0.9F * alpha), 0.4F * S);
       }
    }
 
    private void drawPageButton(Yt draw, String label, float x, float y, float width, float height, float alpha, boolean active) {
       boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, x, y, width, height);
-      int bg = active ? Up.replAlpha(Up.client(), 0.2F * alpha)
-         : Up.getColor(255, (int)((hovered ? 22.0F : 14.0F) * alpha));
-      vs.ys.rect(x, y, width, height, bg, 4.0F * S);
-      if (active) vs.ys.outline(x, y, width, height, 0.5F * S,
-         Up.replAlpha(Up.client(), 0.55F * alpha), 4.0F * S);
+      float hover = this.pageHover("btn:" + label + "@" + (int)x + "," + (int)y, hovered);
+      float radius = 5.0F * S;
+      int accent = Up.client();
+      if (active) {
+         vr.rect(x, y, width, height, Up.replAlpha(accent, (0.18F + 0.08F * hover) * alpha), radius);
+         vr.outline(x, y, width, height, 0.6F * S, Up.replAlpha(accent, 0.6F * alpha), radius);
+      } else {
+         vr.rect(x, y, width, height, Up.getColor(255, (int)((13.0F + 8.0F * hover) * alpha)), radius);
+         vr.outline(x, y, width, height, 0.5F * S,
+            Up.replAlpha(Up.getColor(255), (0.08F + 0.1F * hover) * alpha), radius);
+      }
       draw.drawCentered(label, x + width * 0.5F, y + (height - 5.0F * S) * 0.5F,
-         5.0F * S, Up.getColor(255, alpha * (active ? 0.9F : 0.68F)));
+         5.0F * S, Up.getColor(255, alpha * (active ? 0.94F : 0.62F + 0.26F * hover)));
    }
 
    private void focusPageTextKey(int key) {
@@ -4113,29 +4433,74 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
 
    private void mOptPage(Yt draw, float gx, float gy, float gw, float globalAnim) {
       this.f1148 = 0.0F;
-      String[] names = new String[]{"Performance", "Normal", "Quality"};
-      String[] descs = new String[]{"Max FPS - fast graphics, no clouds, minimal particles", "Balanced - full visuals - background savings", "Untouched rendering - everything off"};
-      float y = gy + 4.0F * S;
+      String[] names = new String[]{"Performance", "Balanced", "Quality"};
+      String[] descs = new String[]{
+         "Maximum FPS. Fast graphics, no clouds, minimal particles.",
+         "Balanced visuals with quiet background savings.",
+         "Untouched rendering. Every effect and detail kept."
+      };
+      String[][] chips = new String[][]{
+         {"FAST GFX", "NO CLOUDS", "MIN PARTICLES"},
+         {"SMART TICKS", "FONT CACHE", "RAYCAST HOOK"},
+         {"FULL VISUALS", "ALL EFFECTS", "GLOW ON"}
+      };
+      GuiIcons.Icon[] icons = new GuiIcons.Icon[]{GuiIcons.Icon.OPTIMIZATION, GuiIcons.Icon.SETTINGS, GuiIcons.Icon.RENDER};
+      int accent = Up.client();
+      float y = this.drawPageHeader(draw, GuiIcons.Icon.OPTIMIZATION, "Optimization",
+         "One-tap tuning presets for every setup", gx, gy, gw, globalAnim);
+      this.drawPageBadge(draw, this.optimizationPreset >= 0 ? names[this.optimizationPreset] : "Custom",
+         GuiIcons.Icon.SETTINGS, accent, gx, gy, gw, globalAnim);
+      y += 6.0F * S;
+      boolean smooth = this.smoothAnimationsEnabled();
+      float ch = 74.0F * S;
+      float gap = 8.0F * S;
+      this.optListTop = y;
+      this.optCardH = ch;
+      this.optCardGap = gap;
       for (int q = 0; q < 3; q++) {
-         float ch = 62.0F * S;
          boolean ss = this.optimizationPreset == q;
-         vs.ys.rect(gx, y, gw, ch, ss ? Up.replAlpha(Up.client(), 0.22F * globalAnim) : Up.getColor(255, (int) (14.0F * globalAnim)), 6.0F * S);
-         vs.ys.outline(gx, y, gw, ch, 0.5F * S, Up.replAlpha(Up.client(), (ss ? 0.8F : 0.15F) * globalAnim), 6.0F * S);
-         float ix = gx + 14.0F * S;
-         float iy = y + ch / 2.0F;
-         float isz = 18.0F * S;
-         int ic = Up.getColor(255, globalAnim * (ss ? 0.95F : 0.55F));
-         ClickGui guiSettings = Client.get().moduleManager().get(ClickGui.class);
-         GuiIcons.draw(q == 0 ? GuiIcons.Icon.OPTIMIZATION : q == 1 ? GuiIcons.Icon.SETTINGS : GuiIcons.Icon.RENDER,
-            ix, iy - isz / 2.0F, isz, ic, this.optimizationIconMotions[q],
-            PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, y, gw, ch),
-            guiSettings == null || guiSettings.smoothAnimations.getValue());
-         draw.draw(names[q], gx + 42.0F * S, y + 12.0F * S, 7.5F * S, Up.getColor(255, globalAnim * (ss ? 0.95F : 0.7F)));
-         draw.draw(descs[q], gx + 42.0F * S, y + 30.0F * S, 5.5F * S, Up.getColor(255, globalAnim * 0.45F));
-         String st = ss ? "ACTIVE" : "USE";
-         float sw = draw.getWidth(st, 6.0F * S);
-         draw.draw(st, gx + gw - 12.0F * S - sw, y + 12.0F * S, 6.0F * S, ss ? Up.replAlpha(Up.client(), globalAnim) : Up.getColor(255, globalAnim * 0.35F));
-         y += ch + 8.0F * S;
+         boolean hovered = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, gx, y, gw, ch);
+         float hover = this.pageHover("opt:" + q, hovered);
+         float cardY = y - hover * 2.0F * S;
+         vr.rect(gx, cardY, gw, ch, ss
+            ? Up.replAlpha(accent, 0.13F * globalAnim)
+            : Up.getColor(255, (int)((13.0F + 5.0F * hover) * globalAnim)), 7.0F * S);
+         vr.outline(gx, cardY, gw, ch, 0.6F * S, ss
+            ? Up.replAlpha(accent, 0.65F * globalAnim)
+            : Up.getColor(255, (int)((14.0F + 13.0F * hover) * globalAnim)), 7.0F * S);
+         if (ss || hover > 0.01F) {
+            vr.glow(gx, cardY, gw, ch, Up.replAlpha(accent, (ss ? 0.2F : 0.13F * hover) * globalAnim), 7.0F * S, 12.0F * S, 0.8F);
+         }
+         vr.rect(gx + 1.5F * S, cardY + 9.0F * S, 2.5F * S, ch - 18.0F * S,
+            Up.replAlpha(accent, (ss ? 1.0F : 0.22F + 0.5F * hover) * globalAnim), 1.2F * S);
+         float iconSize = 30.0F * S;
+         float iconX = gx + 15.0F * S;
+         float iconY = cardY + (ch - iconSize) / 2.0F;
+         vr.rect(iconX, iconY, iconSize, iconSize,
+            Up.replAlpha(accent, (ss ? 0.2F : 0.1F + 0.08F * hover) * globalAnim), iconSize * 0.32F);
+         GuiIcons.draw(icons[q], iconX + iconSize * 0.26F, iconY + iconSize * 0.26F, iconSize * 0.48F,
+            Up.replAlpha(accent, globalAnim * (ss ? 1.0F : 0.7F)), this.optimizationIconMotions[q], hovered, smooth);
+         float textX = iconX + iconSize + 12.0F * S;
+         draw.draw(names[q], textX, cardY + 12.0F * S, 8.5F * S, Up.getColor(255, globalAnim * (ss ? 0.98F : 0.86F)));
+         draw.draw(descs[q], textX, cardY + 27.0F * S, 5.1F * S, Up.getColor(255, globalAnim * 0.45F));
+         float chipX = textX;
+         float chipY = cardY + ch - 21.0F * S;
+         for (String chip : chips[q]) chipX += this.drawChip(draw, chip, chipX, chipY, globalAnim, ss, hover) + 4.0F * S;
+         String status = ss ? "ACTIVE" : "APPLY";
+         float statusW = draw.getWidth(status, 5.4F * S) + 18.0F * S;
+         float statusX = gx + gw - statusW - 13.0F * S;
+         float statusY = cardY + 13.0F * S;
+         float statusH = 17.0F * S;
+         vr.rect(statusX, statusY, statusW, statusH, ss
+            ? Up.replAlpha(accent, 0.9F * globalAnim)
+            : Up.replAlpha(Up.getColor(255), (0.05F + 0.1F * hover) * globalAnim), statusH * 0.5F);
+         if (!ss) {
+            vr.outline(statusX, statusY, statusW, statusH, 0.5F * S,
+               Up.replAlpha(Up.getColor(255), (0.14F + 0.16F * hover) * globalAnim), statusH * 0.5F);
+         }
+         draw.drawCentered(status, statusX + statusW * 0.5F, statusY + (statusH - 5.4F * S) * 0.5F, 5.4F * S,
+            ss ? Up.getColor(18, 20, 28, globalAnim) : Up.getColor(255, globalAnim * (0.55F + 0.35F * hover)));
+         y += ch + gap;
       }
    }
 

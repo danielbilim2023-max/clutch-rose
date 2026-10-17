@@ -6,6 +6,7 @@ import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
+import dev.clutch.module.setting.SliderSetting;
 
 @ModuleAnnotation(
    name = "SeeHands",
@@ -15,7 +16,10 @@ import dev.clutch.module.setting.BooleanSetting;
 @Environment(EnvType.CLIENT)
 public class SeeHands extends Module {
    public final BooleanSetting showRight = new BooleanSetting(this, "Right arm", true);
-   public final BooleanSetting showLeft = new BooleanSetting(this, "Left arm", true);
+   public final BooleanSetting showLeft  = new BooleanSetting(this, "Left arm",  true);
+
+   /** Uniform scale applied to each rendered arm. > 1 = longer/bigger, < 1 = shorter. */
+   public final SliderSetting armScale = new SliderSetting(this, "Arm scale", 1.35F, 0.5F, 2.0F, 0.05F);
 
    private static SeeHands instance;
 

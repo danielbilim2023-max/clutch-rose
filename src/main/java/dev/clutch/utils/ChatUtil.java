@@ -66,6 +66,7 @@ public final class ChatUtil implements IMinecraft {
    }
 
    public static void addChatMessageDev(String text) {
+      if (true) return; // chat output disabled
       MinecraftClient v1 = MinecraftClient.getInstance();
       if (v1 == null) {
          System.out.println("[Clutch Logs] " + text);
@@ -90,6 +91,7 @@ public final class ChatUtil implements IMinecraft {
    }
 
    public static void addChatMessage(String text) {
+      if (true) return; // chat output disabled
       MinecraftClient v1 = MinecraftClient.getInstance();
       if (v1 == null) {
          PrintStream result = System.out;

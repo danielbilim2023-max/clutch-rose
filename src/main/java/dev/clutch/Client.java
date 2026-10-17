@@ -108,10 +108,34 @@ public class Client implements ClientModInitializer {
       return this.guiManager;
    }
 
+   private static void silenceClutchLogs() {
+      String[] names = {
+         "client/GuiIcons", "Clutch/MenuMedia", "client/ClickGuiScreen", "Clutch/MenuPreferences",
+         "client/SpatialGui/NanoVG", "Clutch/MenuSky", "client/SpatialGui", "client/Font",
+         "client/FontRenderer", "client/FontInitializer", "client/GuiAudio", "client/HamasDetector",
+         "client/SusChunkFinderV2", "client/PenguinCompanion", "client/AutoSafeAnchor", "client/AutoHitCrystal",
+         "Clutch/DiscordAvatar", "dev.clutch.utils.helper.Na", "dev.clutch.mixin.PackScreenMixin"
+      };
+      try {
+         Class<?> configurator = Class.forName("org.apache.logging.log4j.core.config.Configurator");
+         Class<?> levelClass = Class.forName("org.apache.logging.log4j.Level");
+         Object off = levelClass.getField("OFF").get(null);
+         java.lang.reflect.Method setLevel = configurator.getMethod("setLevel", String.class, levelClass);
+         for (String n : names) {
+            try {
+               setLevel.invoke(null, n, off);
+            } catch (Throwable ignored) {
+            }
+         }
+      } catch (Throwable ignored) {
+      }
+   }
+
    public void onInitializeClient() {
       Guard.init();
+      silenceClutchLogs();
       String v1 = build;
-      System.out.println("[Clutch] Initializing client v" + v1);
+      // log output disabled
       get = this;
       DraggableWidget.init();
       WindowTitle.register();
@@ -212,7 +236,7 @@ public class Client implements ClientModInitializer {
          vertexTransform.transform(projectedOrigin);
          if (Float.isFinite(projectedOrigin.w) && Math.abs(projectedOrigin.w) >= 1.0E-6F) {
             worldRenderOriginValidated = true;
-            System.out.println("[ClutchWorldOverlay] crosshairOriginNdc="
+            if (false) System.out.println("[ClutchWorldOverlay] crosshairOriginNdc="
                + projectedOrigin.x / projectedOrigin.w + "," + projectedOrigin.y / projectedOrigin.w
                + " coordinateSpace=camera-relative");
          }

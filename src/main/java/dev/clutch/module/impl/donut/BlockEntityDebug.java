@@ -24,6 +24,8 @@ import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
+import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventChunkUnload;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
@@ -57,7 +59,7 @@ public class BlockEntityDebug extends Module {
    public final BooleanSetting showNBT = new BooleanSetting(this, "Show NBT", true);
    public final BooleanSetting deduplicate = new BooleanSetting(this, "Deduplicate", true);
    public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", true);
-   public final SliderSetting alpha = new SliderSetting(this, "Alpha", 60.0F, 0.0F, 220.0F, 5.0F);
+   public final SliderSetting alpha = new SliderSetting(this, "Alpha", 125.0F, 0.0F, 255.0F, 5.0F);
 
    private final ConcurrentHashMap<Long, Set<Long>> chunkBlocks = new ConcurrentHashMap<>();
    private final ConcurrentHashMap<BlockPos, String> allBlocks = new ConcurrentHashMap<>();
@@ -131,6 +133,18 @@ public class BlockEntityDebug extends Module {
       this.submitScan(chunkX, chunkZ);
    }
 
+   /** Drop everything in a chunk once it leaves render distance so nothing lingers in the distance. */
+   @EventTarget
+   public void onChunkUnload(EventChunkUnload event) {
+      Set<Long> positions = this.chunkBlocks.remove(event.getPos().toLong());
+      if (positions != null) {
+         for (long packedPos : positions) {
+            this.allBlocks.remove(BlockPos.fromLong(packedPos));
+         }
+         this.snapshotSize = -1;
+      }
+   }
+
    private void submitScan(int chunkX, int chunkZ) {
       ClientWorld world = EventItemUse.world;
       if (world == null) return;
@@ -193,10 +207,18 @@ public class BlockEntityDebug extends Module {
       return this.allBlocks;
    }
 
+   /** True when this position is currently tracked (and therefore drawn) by Block Entity Debug. */
+   public boolean isTracked(BlockPos pos) {
+      return this.allBlocks.containsKey(pos);
+   }
+
+   public int getFillAlpha() {
+      return Math.round(this.alpha.getValue());
+   }
+
    private void rebuildSnapshot(int alphaValue) {
       ArrayList<int[]> snapshot = new ArrayList<>(this.allBlocks.size());
       BlockPos.Mutable mutable = new BlockPos.Mutable();
-      int whiteArgb = 0x64FFFFFF;
       for (Map.Entry<BlockPos, String> entry : this.allBlocks.entrySet()) {
          BlockPos pos = entry.getKey();
          int neighborMask = 0;
@@ -212,7 +234,10 @@ public class BlockEntityDebug extends Module {
          if (this.allBlocks.containsKey(mutable)) neighborMask |= 16;
          mutable.set(pos.getX() + 1, pos.getY(), pos.getZ());
          if (this.allBlocks.containsKey(mutable)) neighborMask |= 32;
-         snapshot.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), accentArgb(entry.getValue()), whiteArgb, neighborMask});
+         int rgb = accentRgb(entry.getValue());
+         int fillArgb = ((alphaValue & 0xFF) << 24) | rgb;
+         int tracerArgb = 0xFF000000 | rgb;
+         snapshot.add(new int[]{pos.getX(), pos.getY(), pos.getZ(), fillArgb, tracerArgb, neighborMask});
       }
       this.renderSnapshot = snapshot.toArray(int[][]::new);
       this.snapshotSize = this.allBlocks.size();
@@ -232,8 +257,10 @@ public class BlockEntityDebug extends Module {
       int[][] snapshot = this.renderSnapshot;
       if (snapshot.length == 0) return;
 
+      ClientWorld world = MinecraftClient.getInstance().world;
+      if (world == null) return;
+
       boolean drawTracers = this.tracers.getValue();
-      int tracerArgb = 0xC8FFFFFF;
       double cameraX = camera.x;
       double cameraY = camera.y;
       double cameraZ = camera.z;
@@ -242,6 +269,7 @@ public class BlockEntityDebug extends Module {
       if (localRenderer) renderer = new Render3DUtils(matrices);
 
       for (int[] target : snapshot) {
+         if (!world.getChunkManager().isChunkLoaded(target[0] >> 4, target[2] >> 4)) continue;
          int x = target[0];
          int y = target[1];
          int z = target[2];
@@ -251,11 +279,10 @@ public class BlockEntityDebug extends Module {
          double x2 = x + 1.0 - cameraX;
          double y2 = y + 1.0 - cameraY;
          double z2 = z + 1.0 - cameraZ;
-         renderer.renderFilledBox(x1, y1, z1, x2, y2, z2, target[3], target[5]);
-         renderer.renderFilledBox(x1, y1, z1, x2, y2, z2, target[4], target[5]);
+         renderer.renderStorageFilledBox(x1, y1, z1, x2, y2, z2, target[3], target[5]);
          if (drawTracers) {
-            renderer.renderLine(tracerArgb, tracerOrigin.x, tracerOrigin.y, tracerOrigin.z,
-               x + 0.5 - cameraX, y + 0.5 - cameraY, z + 0.5 - cameraZ, 1.5F);
+            renderer.renderStorageLine(target[4], tracerOrigin.x, tracerOrigin.y, tracerOrigin.z,
+               x + 0.5 - cameraX, y + 0.5 - cameraY, z + 0.5 - cameraZ, 1.0F);
          }
       }
 
@@ -274,34 +301,22 @@ public class BlockEntityDebug extends Module {
    }
 
    public Color colorFor(BlockPos pos, String typeId) {
-      return new Color(accentArgb(typeId), true);
+      return new Color(accentRgb(typeId), false);
    }
 
-   private static int accentArgb(String id) {
-      int color = switch (id) {
-         case "minecraft:trapped_chest" -> 0x00FF3200;
-         case "minecraft:chest" -> 0x00FF8200;
-         case "minecraft:ender_chest" -> 0x00A000FF;
-         case "minecraft:spawner", "minecraft:mob_spawner" -> 0x00FF0000;
-         case "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker" -> 0x00FFC832;
-         case "minecraft:barrel" -> 0x00FF6400;
-         case "minecraft:enchanting_table" -> 0x00FF00C8;
-         case "minecraft:hopper" -> 0x0032FF32;
-         case "minecraft:beacon" -> 0x0000FFD0;
-         case "minecraft:dispenser", "minecraft:dropper" -> 0x0050A0FF;
-         case "minecraft:shulker_box" -> 0x0086009E;
-         case "minecraft:redstone_wire", "minecraft:repeater", "minecraft:comparator",
-              "minecraft:redstone_torch", "minecraft:redstone_wall_torch", "minecraft:redstone_lamp",
-              "minecraft:observer", "minecraft:detector_rail", "minecraft:activator_rail", "minecraft:powered_rail" -> 0x00FF3C3C;
-         case "minecraft:sticky_piston", "minecraft:piston" -> 0x00B4B43C;
-         case "minecraft:ancient_debris" -> 0x00B45028;
-         case "minecraft:netherite_block" -> 0x00645A64;
-         case "minecraft:gilded_blackstone" -> 0x00C8A014;
-         case "minecraft:tnt" -> 0x00FF2828;
-         case "minecraft:nether_portal" -> 0x007800C8;
-         case "minecraft:end_portal_frame" -> 0x003CC878;
-         default -> id.contains("glass") ? 0x0050C8FF : 0x00B4B4B4;
+   /** Israeli/Krypton BED palette: blocks without an entry render white. */
+   private static int accentRgb(String id) {
+      return switch (id) {
+         case "minecraft:chest" -> 0x9C5B00;
+         case "minecraft:trapped_chest" -> 0xC85B00;
+         case "minecraft:ender_chest" -> 0x7500FF;
+         case "minecraft:spawner", "minecraft:mob_spawner" -> 0x8A7EA6;
+         case "minecraft:shulker_box" -> 0x86009E;
+         case "minecraft:furnace" -> 0x7D7D7D;
+         case "minecraft:barrel" -> 0xFF8C8C;
+         case "minecraft:enchanting_table" -> 0x5050FF;
+         case "minecraft:piston" -> 0x23E200;
+         default -> 0xFFFFFF;
       };
-      return 0x96000000 | color;
    }
 }

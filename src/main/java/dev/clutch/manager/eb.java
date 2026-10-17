@@ -47,6 +47,7 @@ public class eb extends Ud implements IMinecraft {
    private final Animation f56;
    private final Animation f53;
    private final List<Module> modules = new CopyOnWriteArrayList<>();
+   private int cachedModulesVersion = -1;
    private Vf f47;
    private final Animation f55;
 
@@ -158,6 +159,11 @@ public class eb extends Ud implements IMinecraft {
    }
 
    private void m129() {
+      // Rebuild the widget-module list only when a module toggle changed it;
+      // this otherwise iterated every module (and allocated a stream each) on
+      // every rendered HUD frame.
+      if (this.cachedModulesVersion == Module.enabledStateVersion) return;
+      this.cachedModulesVersion = Module.enabledStateVersion;
       this.modules.clear();
       Stream<Module> result = Client.get().moduleManager().values().stream();
       Predicate<Module> temp1 = m -> {

@@ -429,7 +429,7 @@ public final class ut implements AutoCloseable {
          GL30.glBindVertexArray(0);
          this.f1619 = new Shader("postfx", "wet_surface");
          this.f1624 = true;
-         System.out.println("[Rain] Wet Ground renderer initialized");
+         // log output disabled
       }
    }
 

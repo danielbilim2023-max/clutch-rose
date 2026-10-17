@@ -16,11 +16,19 @@ public class Gu {
    private boolean f1652 = false;
    private static final Logger LOGGER = LoggerFactory.getLogger("client/FontRenderer");
    private final Map<String, Zt> f1651;
+   /** Small access-ordered LRU of measured widths; identical labels are re-measured every frame otherwise. */
+   private final Map<String, Float> f1653 = new java.util.LinkedHashMap<>(512, 0.75F, true) {
+      @Override
+      protected boolean removeEldestEntry(Entry<String, Float> eldest) {
+         return this.size() > 2048;
+      }
+   };
 
    public void close() {
 
       this.f1650.close();
       this.f1651.clear();
+      this.f1653.clear();
       this.f1652 = false;
    }
 
@@ -93,9 +101,18 @@ public class Gu {
    }
 
    public float getTextWidth(String fontName, String text, float size) {
+      if (text == null) {
+         return 0.0F;
+      }
+      String key = fontName + '\u0000' + size + '\u0000' + text;
+      Float cached = this.f1653.get(key);
+      if (cached != null) {
+         return cached;
+      }
       Zt v4 = this.f1651.get(fontName);
-
-      return v4 == null ? 0.0F : this.f1650.getTextWidth(v4, text, size);
+      float width = v4 == null ? 0.0F : this.f1650.getTextWidth(v4, text, size);
+      this.f1653.put(key, width);
+      return width;
    }
 
    public void initialize() {

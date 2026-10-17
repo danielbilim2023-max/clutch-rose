@@ -12,6 +12,7 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.command.OrderedRenderCommandQueue;
 import net.minecraft.client.render.item.HeldItemRenderer;
+import dev.clutch.mixin.HeldItemRendererAccessor;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.client.util.math.MatrixStack;
@@ -312,20 +313,30 @@ public abstract class HeldItemRendererMixin {
    )
    private void clutch$renderKnifeMesh(HeldItemRenderer instance, LivingEntity entity, ItemStack stack, ItemDisplayContext mode, MatrixStack matrices, OrderedRenderCommandQueue orderedRenderCommandQueue, int light, Operation<Void> original) {
       try {
-         dev.clutch.utils.HandLog.log("inspect-state", 3000L, "[Inspect] wrap: enabled=" + (ItemInspect.get() != null && ItemInspect.get().isEnabled())
-            + " mode=" + mode + " stack=" + net.minecraft.registry.Registries.ITEM.getId(stack.getItem())
-            + " meshWanted=" + ItemInspect.meshWantedMode(mode, stack));
          if (ItemInspect.meshWantedMode(mode, stack)) {
             ItemInspect inspect = ItemInspect.get();
             if (inspect != null && inspect.isEnabled()) {
-               ItemInspect.apply(matrices, Hand.MAIN_HAND, stack);
+               // 1. Render the vanilla skinned arm FIRST in a clean push/pop
+               //    so it uses the already-set first-person hand transforms
+               try {
+                  net.minecraft.client.network.ClientPlayerEntity player = MinecraftClient.getInstance().player;
+                  if (player != null) {
+                     matrices.push();
+                     ((HeldItemRendererAccessor) instance).invokeRenderArm(matrices, orderedRenderCommandQueue, light, player.getMainArm());
+                     matrices.pop();
+                  }
+               } catch (Throwable armErr) {
+                  ItemInspect.logStatic("arm render failed: " + armErr);
+               }
+               // 2. Draw knife mesh (handles its own transforms internally)
+               matrices.push();
                inspect.drawMesh(matrices);
+               matrices.pop();
                return;
             }
          }
       } catch (Throwable e) {
          ItemInspect.logStatic("knife wrap failed, falling back to vanilla: " + e);
-         e.printStackTrace();
       }
       original.call(instance, entity, stack, mode, matrices, orderedRenderCommandQueue, light);
    }

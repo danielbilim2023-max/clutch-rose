@@ -26,6 +26,21 @@ public class EventManager implements IEventManager {
    private final Supplier<List<Cd>> f110;
    private final Map<Class<?>, List<Cd>> f108;
    private final List<uc> f111 = new CopyOnWriteArrayList<>();
+   private static final java.util.Set<String> f112 = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+   // Print each distinct listener exception only once so a failing per-frame handler
+   // cannot flood the log with thousands of identical stack traces.
+   private static void m147(Throwable t) {
+      try {
+         java.io.StringWriter sw = new java.io.StringWriter();
+         t.printStackTrace(new java.io.PrintWriter(sw));
+         String key = sw.toString();
+         if (f112.add(key)) {
+            System.err.println(key);
+         }
+      } catch (Throwable ignored) {
+      }
+   }
 
    private void m146(List<Cd> listeners, Class<?> klass, Object object, boolean staticOnly) {
       while (klass != null) {
@@ -133,7 +148,7 @@ public class EventManager implements IEventManager {
             try {
                v4.call(event);
             } catch (Exception v8) {
-               v8.printStackTrace();
+               m147(v8);
             }
          } while (!event.isCancelled());
       }
@@ -195,7 +210,7 @@ public class EventManager implements IEventManager {
                v4.call(event);
             } catch (Exception v9) {
 
-               v9.printStackTrace();
+               m147(v9);
             }
          }
       }

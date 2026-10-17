@@ -36,6 +36,8 @@ public abstract class Module implements IMinecraft {
    private boolean f198;
    public final dev.clutch.utils.animation.Animation hoverModule;
    private boolean enabled;
+   /** Bumped whenever any module's enabled state changes, so the HUD can cache its widget list. */
+   public static volatile int enabledStateVersion;
    public final dev.clutch.utils.animation.Animation animation_new_1;
    public Animation animation15;
    private String name;
@@ -46,10 +48,13 @@ public abstract class Module implements IMinecraft {
    private String f195;
    private boolean f199;
    private int key;
+   /** Cached lowercase search haystack (name/bigName/desc/category) for the ClickGUI. */
+   private String searchKey;
 
    public void setEnabled(boolean enabled, boolean notification) {
       if (this.enabled != enabled && (this.f198 || enabled)) {
          this.enabled = enabled;
+         enabledStateVersion++;
          if (enabled) {
             this.m216();
             if (EventItemUse.player != null && notification) {
@@ -98,6 +103,7 @@ public abstract class Module implements IMinecraft {
    @Generated
    public void setBigName(String bigName) {
       this.f195 = bigName;
+      this.searchKey = null;
    }
 
    @Generated
@@ -128,6 +134,7 @@ public abstract class Module implements IMinecraft {
    public void setDesc(String desc) {
 
       this.f196 = desc;
+      this.searchKey = null;
    }
 
    @Generated
@@ -420,6 +427,7 @@ public abstract class Module implements IMinecraft {
    @Generated
    public void setCategory(Category category) {
       this.category = category;
+      this.searchKey = null;
    }
 
    @Generated
@@ -525,6 +533,7 @@ public abstract class Module implements IMinecraft {
    @Generated
    public void setName(String name) {
       this.name = name;
+      this.searchKey = null;
    }
 
    @Generated
@@ -738,6 +747,23 @@ public abstract class Module implements IMinecraft {
    public String getName() {
 
       return this.name;
+   }
+
+   /**
+    * Lowercase haystack built once and reused by the ClickGUI search, so each frame no
+    * longer re-lowercases name/bigName/desc/category for every module.
+    */
+   public String getSearchKey() {
+      String cached = this.searchKey;
+      if (cached == null) {
+         String big = this.f195 == null ? "" : this.f195;
+         String desc = this.f196 == null ? "" : this.f196;
+         String cat = this.category == null ? "" : this.category.getName();
+         String name = this.name == null ? "" : this.name;
+         cached = (big + '\u0000' + name + '\u0000' + desc + '\u0000' + cat).toLowerCase(java.util.Locale.ROOT);
+         this.searchKey = cached;
+      }
+      return cached;
    }
 
    public boolean isExpanded() {

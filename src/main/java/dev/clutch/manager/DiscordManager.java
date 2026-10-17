@@ -275,7 +275,7 @@ public class DiscordManager implements IMinecraft {
 
    public void stopRPC() {
       if (!this.f1002) {
-         System.out.println("[Clutch Discord] Discord RPC was not initialized");
+         // log output disabled
       } else {
          this.f1001 = false;
          this.f1002 = false;
@@ -303,7 +303,7 @@ public class DiscordManager implements IMinecraft {
             }
          }
 
-         System.out.println("[Clutch Discord] Discord RPC stopped");
+         // log output disabled
       }
    }
 
@@ -370,7 +370,7 @@ public class DiscordManager implements IMinecraft {
    public void init() {
 
       if (this.f1002) {
-         System.out.println("[Clutch Discord] Discord RPC already initialized");
+         // log output disabled
       } else if (Xm.INSTANCE == null) {
          if (Platform.isWindows()) {
             System.err
@@ -410,7 +410,7 @@ public class DiscordManager implements IMinecraft {
                   var10000x.println(var10001x);
                   String v5x = user.avatar;
                   String v6 = user.userId;
-                  System.out.println("[Clutch Discord] Avatar hash: " + (v5x == null || v5x.isBlank() ? "<default>" : v5x));
+                  // log output disabled
                   String v7x;
                   if (v5x == null || v5x.isBlank()) {
                      int v8x = 0;
@@ -422,7 +422,7 @@ public class DiscordManager implements IMinecraft {
                   } else {
                      v7x = "https://cdn.discordapp.com/avatars/" + v6 + "/" + v5x + ".png";
                   }
-                  System.out.println("[Clutch Discord] Resolved avatar URL: " + v7x);
+                  // log output disabled
                   this.setInfo(
                      new DiscordManager.wm(
                         user.username,
@@ -494,11 +494,11 @@ public class DiscordManager implements IMinecraft {
                try {
                   DiscordManager.this.load();
                } catch (Exception v5) {
-                  System.err.println("[Clutch Discord] Avatar load failed: " + v5);
+                  // log output disabled
                }
             }
          } catch (InterruptedException v6) {
-            System.out.println("[Clutch Discord] RPC thread interrupted");
+            // log output disabled
          } catch (Exception v7) {
             PrintStream result = System.err;
             String v2 = v7.getMessage();
@@ -506,7 +506,7 @@ public class DiscordManager implements IMinecraft {
             DiscordManager.this.stopRPC();
          }
 
-         System.out.println("[Clutch Discord] RPC thread finished");
+         // log output disabled
       }
 
       

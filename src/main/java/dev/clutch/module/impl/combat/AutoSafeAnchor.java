@@ -858,7 +858,7 @@ public final class AutoSafeAnchor extends Module {
 
    private void report(String message) {
       if (EventItemUse.player != null) {
-         EventItemUse.player.sendMessage(Text.literal("[Auto Safe Anchor] " + message), true);
+         // chat output disabled
       }
    }
 

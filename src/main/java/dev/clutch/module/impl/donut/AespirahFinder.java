@@ -96,6 +96,8 @@ public class AespirahFinder extends Module {
    private double examplePlateX;
    private double examplePlateZ;
    private double examplePlateY;
+   private List<SusRegion> cachedRegions = List.of();
+   private long lastRegionComputeMs;
 
    public AespirahFinder() {
       super();
@@ -234,13 +236,20 @@ public class AespirahFinder extends Module {
    public void onRender3D(EventTrace event) {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
 
-      List<ChunkFlagRenderer.ChunkRect> flagRects = new ArrayList<>();
-      for (SusRegion region : this.calculateSusRegions()) {
+      long now = System.currentTimeMillis();
+      // Region clustering is expensive (graph search, per-frame allocations).
+      // Recompute a few times per second instead of once per rendered frame.
+      if (now - this.lastRegionComputeMs >= 150L) {
+         this.lastRegionComputeMs = now;
+         this.cachedRegions = this.calculateSusRegions();
+      }
+
+      List<ChunkFlagRenderer.ChunkRect> flagRects = new ArrayList<>(this.cachedRegions.size());
+      for (SusRegion region : this.cachedRegions) {
          flagRects.add(new ChunkFlagRenderer.ChunkRect(region.minBlockX(), region.minBlockZ(), region.maxBlockX(), region.maxBlockZ()));
       }
       this.flagRenderer.render(event, flagRects, this.susColor.getValue(), this.susOpacity.getValue(), 63.0, 63.05);
 
-      long now = System.currentTimeMillis();
       if (this.examplePlateExpiresAtMs != 0L && now >= this.examplePlateExpiresAtMs) {
          this.examplePlateExpiresAtMs = 0L;
          LOGGER.info("[SusChunkFinderV2] EXAMPLE_PLATE expired");

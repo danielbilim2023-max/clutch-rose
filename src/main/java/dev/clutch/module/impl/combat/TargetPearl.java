@@ -474,7 +474,7 @@ public class TargetPearl extends Module {
 
          if (EventItemUse.player != null) {
 
-            EventItemUse.player.sendMessage(Text.literal(msg), true);
+            // chat output disabled
             return;
          }
       }
@@ -520,7 +520,7 @@ public class TargetPearl extends Module {
          if (v2 - this.f331 >= 542007770507743L + -542007770504743L) {
             this.f331 = v2;
 
-            EventItemUse.player.sendMessage(Text.literal(msg), true);
+            // chat output disabled
          }
       }
    }

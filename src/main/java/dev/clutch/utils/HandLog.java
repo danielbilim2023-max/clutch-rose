@@ -15,6 +15,6 @@ public final class HandLog {
       Long prev = LAST.get(key);
       if (prev != null && now - prev < minIntervalMs) return;
       LAST.put(key, now);
-      System.out.println(msg);
+      // stdout diagnostics disabled
    }
 }

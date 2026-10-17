@@ -47,6 +47,8 @@ import dev.clutch.module.setting.SettingVisibility;
 @Environment(EnvType.CLIENT)
 public class ConfigManager {
    public static final String AUTO_CONFIG = "auto";
+   /** Bumped when the on-disk layout changes so old configs can be migrated forward. */
+   public static final int SCHEMA_VERSION = 1;
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static final Path CONFIG_DIR = Path.of("clutch/client1_21_11/config");
    private int f5 = 0;
@@ -79,7 +81,9 @@ public class ConfigManager {
             v3.add(v5.getName(), v6);
          }
 
+         v2.addProperty("version", SCHEMA_VERSION);
          v2.add("modules", v3);
+         this.snapshot(path);
          return this.writeAtomically(path, GSON.toJson(v2));
       } catch (RuntimeException e) {
          return false;
@@ -237,6 +241,7 @@ public class ConfigManager {
                if (v4 == null) {
                   return false;
                }
+               this.migrate(v4);
                JsonObject v5 = v4.getAsJsonObject("modules");
 
                for (Module v7 : Client.get().moduleManager().values()) {
@@ -457,6 +462,69 @@ public class ConfigManager {
             } catch (IOException ignored) {
             }
          }
+      }
+   }
+
+   /** Applies forward migrations to configs written by older client versions. */
+   private void migrate(JsonObject config) {
+      int version = config.has("version") ? config.get("version").getAsInt() : 0;
+      if (version > SCHEMA_VERSION) {
+         // Written by a newer build: fall through and load it best-effort.
+         return;
+      }
+      // v0 -> v1 carried no structural change; the version stamp simply enables future migrations.
+   }
+
+   /** Copies an existing config aside before it is overwritten so the prior state can be restored. */
+   private void snapshot(Path path) {
+      if (!Files.isRegularFile(path)) {
+         return;
+      }
+      Path backup = path.resolveSibling(path.getFileName() + ".bak");
+      try {
+         Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING);
+      } catch (IOException ignored) {
+      }
+   }
+
+   /** Path of the one-deep backup for a config, or null if the name is invalid. */
+   public Path backupPath(String name) {
+      Path path = this.configPath(name);
+      return path == null ? null : path.resolveSibling(path.getFileName() + ".bak");
+   }
+
+   public boolean hasBackup(String name) {
+      Path backup = this.backupPath(name);
+      return backup != null && Files.isRegularFile(backup);
+   }
+
+   /** Names of every saved config that currently has a restorable backup. */
+   public java.util.Set<String> configsWithBackup() {
+      java.util.Set<String> names = new java.util.HashSet<>();
+      for (String name : this.listConfigs()) {
+         if (this.hasBackup(name)) {
+            names.add(name);
+         }
+      }
+      return names;
+   }
+
+   /** Restores the previous contents of a config, keeping the pre-restore state as the new backup. */
+   public boolean restoreBackup(String name) {
+      Path path = this.configPath(name);
+      Path backup = this.backupPath(name);
+      if (path == null || backup == null || !Files.isRegularFile(backup)) {
+         return false;
+      }
+      try {
+         JsonObject config = this.parseConfig(Files.readString(backup, StandardCharsets.UTF_8));
+         if (config == null) {
+            return false;
+         }
+         this.snapshot(path);
+         return this.writeAtomically(path, GSON.toJson(config));
+      } catch (IOException | RuntimeException e) {
+         return false;
       }
    }
 

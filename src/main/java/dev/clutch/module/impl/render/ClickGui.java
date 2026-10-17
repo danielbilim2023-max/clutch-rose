@@ -34,7 +34,7 @@ import dev.clutch.module.setting.Setting;
 public class ClickGui extends Module {
    public ModeSetting guiType = new ModeSetting(this, "Menu style", "Normal");
    public ModeSetting moduleLayout = new ModeSetting(this, "Module layout", "Compact", "Expanded");
-   public ModeSetting guiFont = new ModeSetting(this, "GUI font", "Inter", "SF Pro", "Aeonik");
+   public ModeSetting guiFont = new ModeSetting(this, "GUI font", "Inter", "Inter SemiBold", "SF Pro", "Aeonik");
    public Sf openThemeEditor;
    public Sf menuAppearance;
    public SliderSetting size;

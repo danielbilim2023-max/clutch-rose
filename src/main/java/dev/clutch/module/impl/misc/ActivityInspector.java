@@ -173,7 +173,7 @@ public class ActivityInspector extends Module {
 
    private void info(String msg) {
       if (EventItemUse.player != null) {
-         EventItemUse.player.sendMessage(Text.literal(msg), false);
+         // chat output disabled
       }
    }
 
