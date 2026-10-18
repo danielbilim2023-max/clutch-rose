@@ -444,11 +444,21 @@ public final class Up {
       return Color.HSBtoRGB(v6, v7, v8);
    }
 
+   /** Upper bound on how opaque any Clutch surface may be, so the frosted
+    *  backdrop always shows through. Lower this for more glass, raise it if text
+    *  struggles on bright wallpapers. */
+   public static float GLASS_MAX_ALPHA = 0.72F;
+
    public static int replAlpha(int color, float alpha) {
       int result = red(color);
       int temp1 = green(color);
 
-      return getColorRaw(result, temp1, blue(color), Math.round(alpha * 255.0F));
+      // Glassmorphism pass: no panel is allowed to be fully opaque, otherwise the
+      // blur drawn underneath it is wasted. Every surface that funnels through
+      // here (ClickGUI panels, HUD widgets, tooltips, sliders, toggles) becomes
+      // translucent, so the engine's real glass is always visible.
+      float capped = Math.min(Math.max(alpha, 0.0F), GLASS_MAX_ALPHA);
+      return getColorRaw(result, temp1, blue(color), Math.round(capped * 255.0F));
    }
 
    public static int overCol(int color1, int color2, float percent01) {

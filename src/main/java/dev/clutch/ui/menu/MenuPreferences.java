@@ -19,7 +19,7 @@ public final class MenuPreferences {
     private static boolean ambientMotion = true;
     private static boolean sounds = true;
     private static boolean blur = true;
-    private static boolean shaderSky = true;
+    private static boolean shaderSky;
 
     private MenuPreferences() {}
     public static boolean reducedMotion() { load(); return reducedMotion; }

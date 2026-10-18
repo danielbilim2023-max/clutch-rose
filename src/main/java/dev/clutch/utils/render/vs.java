@@ -70,20 +70,25 @@ public final class vs implements IMinecraft {
          float shine
       ) {
 
-         vr.glass(x, y, width, height, alpha, topLeft, topRight, bottomRight, bottomLeft, tintColor);
-         
+         // Forward every parameter: SDF corners, blur sample, refraction and the
+         // rim Fresnel highlight. Previously the refraction/Fresnel arguments were
+         // silently dropped, so the whole interface rendered flat glass.
+         vr.glassFull(x, y, width, height, alpha, topLeft, topRight, bottomRight, bottomLeft,
+            tintColor, distortion, waveSize, edgeLight, shine);
+
       }
 
       public static void glass(
          float x, float y, float width, float height, float alpha, float radius, int tintColor, float distortion, float waveSize, float edgeLight, float shine
       ) {
-         int v11 = -1074377109;
-         vr.blur(x, y, width, height, alpha, radius, tintColor);
+         vr.glassFull(x, y, width, height, alpha, radius, radius, radius, radius, tintColor,
+            distortion, waveSize, edgeLight, shine);
       }
 
       public static void glass(float x, float y, float width, float height, float alpha, float radius, float distortion, float waveSize) {
-         vr.blur(x, y, width, height, alpha, radius, 0);
-         
+         float edgeLight = distortion > 0.0F ? 1.0F : 0.0F;
+         vr.glassFull(x, y, width, height, alpha, radius, radius, radius, radius, 0,
+            distortion, waveSize, edgeLight, 0.4F);
       }
 
       

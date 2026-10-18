@@ -25,7 +25,7 @@ import org.slf4j.LoggerFactory;
 /** Bounded playback for the client's short, bundled interface sounds. */
 final class GuiAudio {
    private static final Logger LOGGER = LoggerFactory.getLogger("client/GuiAudio");
-   private static final Pattern SAMPLE_NAME = Pattern.compile("(?:gui/)?[a-z0-9_]+");
+   private static final Pattern SAMPLE_NAME = Pattern.compile("(?:gui/|ui/)?[a-z0-9_]+");
    private static final float PLAYBACK_RATE = 48000.0F;
    private static final int MAX_PENDING = 16;
    private static final int MAX_ACTIVE = 6;

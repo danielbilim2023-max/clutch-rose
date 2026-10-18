@@ -335,7 +335,7 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          v13,
          v17,
          menuHeight,
-         Up.getColor(20, 18, 28, (int)(230.0F * globalAnim)),
+         Up.getColor(20, 18, 28, (int)(110.0F * globalAnim)),
          5.0F * S
       );
       vs.ys.outline(v18, v13, v17, menuHeight, 0.5F * S, Up.replAlpha(Up.client(), (0.35F + 0.35F * v11) * globalAnim), 5.0F * S);

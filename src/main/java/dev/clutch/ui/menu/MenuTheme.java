@@ -40,7 +40,8 @@ public final class MenuTheme {
         String name = screen.getClass().getName();
         return name.startsWith("net.minecraft.client.gui.screen.")
             || name.startsWith("net.minecraft.client.realms.gui.screen.")
-            || name.startsWith("dev.clutch.ui.menu.");
+            || name.startsWith("dev.clutch.ui.menu.")
+            || name.startsWith("dev.clutch.ui.mac.");
     }
     public static boolean active() { return isThemed(MinecraftClient.getInstance().currentScreen); }
     public static Text text(String text) { return Text.literal(text).styled(style -> style.withFont(FONT).withoutShadow()); }

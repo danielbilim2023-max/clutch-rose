@@ -208,6 +208,77 @@ public final class MenuMedia {
             regionWidth, regionHeight, sourceWidth, sourceHeight, color);
     }
 
+    /**
+     * Immediate-engine cover draw for the desktop title screen. Uses the same
+     * cover framing, crossfade bookkeeping and ambient Ken Burns motion as the
+     * DrawContext path, but renders through Clutch's 2D engine so the glass
+     * pass can blur the result. {@code pointerX/Y} add a subtle parallax.
+     */
+    public static void drawCoverImmediate(float width, float height, float alpha, float pointerX, float pointerY) {
+        if (width <= 0.0F || height <= 0.0F || alpha <= 0.0F) return;
+        // Overscan slightly so rounding differences between the logical canvas and
+        // the framebuffer can never leave an uncovered strip at the edges.
+        float pad = Math.max(4.0F, Math.max(width, height) * 0.02F);
+        width += pad * 2.0F;
+        height += pad * 2.0F;
+        Wallpaper selected = selected();
+        request(selected);
+        long now = System.nanoTime();
+        if (current == null) {
+            drawSceneImmediate(selected.thumbnail(), selected.width(), selected.height(), width, height, alpha, pointerX, pointerY);
+            return;
+        }
+        float progress = MenuPreferences.reducedMotion() ? 1 : Math.min(1.0F, (now - transitionStart) / 400_000_000.0F);
+        float eased = progress * progress * (3.0F - 2.0F * progress);
+        if (eased < 1) {
+            if (previous != null) {
+                drawSceneImmediate(previous.texture(), previous.width(), previous.height(), width, height, alpha, pointerX, pointerY);
+            } else {
+                drawSceneImmediate(current.wallpaper().thumbnail(), current.wallpaper().width(), current.wallpaper().height(),
+                    width, height, alpha, pointerX, pointerY);
+            }
+        }
+        drawSceneImmediate(current.texture(), current.width(), current.height(), width, height, alpha * eased, pointerX, pointerY);
+        if (progress >= 1 && previous != null) {
+            destroy(previous);
+            previous = null;
+        }
+    }
+
+    private static void drawSceneImmediate(Identifier texture, int sourceWidth, int sourceHeight,
+                                           float width, float height, float alpha, float pointerX, float pointerY) {
+        boolean ambient = MenuPreferences.ambientMotion();
+        float margin = ambient ? Math.max(3.0F, Math.max(width, height) * 0.022F) : 0.0F;
+        float dx = 0.0F;
+        float dy = 0.0F;
+        if (ambient) {
+            double time = System.nanoTime() / 1_000_000_000.0;
+            dx = (float) Math.sin(time / 34.0) * margin;
+            dy = (float) Math.sin(time / 47.0) * margin;
+            float nx = (pointerX / Math.max(1.0F, width) - 0.5F) * 2.0F;
+            float ny = (pointerY / Math.max(1.0F, height) - 0.5F) * 2.0F;
+            dx -= nx * margin * 0.9F;
+            dy -= ny * margin * 0.9F;
+        }
+        coverImmediate(texture, sourceWidth, sourceHeight,
+            dx - margin, dy - margin, width + margin * 2.0F, height + margin * 2.0F, alpha);
+    }
+
+    private static void coverImmediate(Identifier texture, int sourceWidth, int sourceHeight,
+                                       float x, float y, float width, float height, float alpha) {
+        if (texture == null || sourceWidth <= 0 || sourceHeight <= 0 || width <= 0.0F || height <= 0.0F || alpha <= 0.0F) return;
+        double scale = Math.max((double) width / sourceWidth, (double) height / sourceHeight);
+        float regionWidth = (float) Math.max(1, Math.min(sourceWidth, Math.round(width / scale)));
+        float regionHeight = (float) Math.max(1, Math.min(sourceHeight, Math.round(height / scale)));
+        float u0 = (sourceWidth - regionWidth) * 0.5F / sourceWidth;
+        float v0 = (sourceHeight - regionHeight) * 0.5F / sourceHeight;
+        float u1 = u0 + regionWidth / sourceWidth;
+        float v1 = v0 + regionHeight / sourceHeight;
+        int a = Math.round(Math.max(0.0F, Math.min(1.0F, alpha)) * 255.0F);
+        int color = (a << 24) | 0xFFFFFF;
+        dev.clutch.utils.render.vr.texture(texture, x, y, width, height, u0, v0, u1, v1, color, 1.0F, 0.0F);
+    }
+
     /** Call when returning to gameplay; gallery thumbnails remain tiny resource-managed textures. */
     public static void releaseTextures() {
         GENERATION.incrementAndGet();
@@ -352,12 +423,16 @@ public final class MenuMedia {
         try (var input = Files.newInputStream(PREFERENCES)) {
             Properties properties = new Properties();
             properties.load(input);
-            String id = properties.getProperty("wallpaper", "carina");
+            String id = properties.getProperty("wallpaper", "yosemite");
             for (int index = 0; index < WALLPAPERS.size(); index++) {
                 if (WALLPAPERS.get(index).id().equals(id)) return index;
             }
         } catch (Exception ignored) {
             // First run has no preferences file.
+        }
+        // Prefer a landscape over the deep-space set for the initial impression.
+        for (int index = 0; index < WALLPAPERS.size(); index++) {
+            if (WALLPAPERS.get(index).id().equals("yosemite")) return index;
         }
         return 0;
     }

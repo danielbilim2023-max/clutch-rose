@@ -81,6 +81,7 @@ public abstract class GameRenderMixin {
       )}
    )
    private void afterGuiRender(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+      // macOS UI disabled — restore the MAC-UI block below to re-enable.
       if (this.client.world != null && this.client.player != null) {
          if (!this.isLoadingScreen(this.client.currentScreen)) {
             if (this.client.getOverlay() == null) {
@@ -90,6 +91,14 @@ public abstract class GameRenderMixin {
                   int mouseY = (int)this.client.mouse.getScaledY(this.client.getWindow());
                   float tickDelta = tickCounter.getTickProgress(false);
                   DrawContext context = new DrawContext(this.client, this.guiState, mouseX, mouseY);
+                  // MAC-UI (disabled): draw glass screens through the immediate engine.
+                  // if (this.client.currentScreen instanceof dev.clutch.ui.mac.MacRenderable glassScreen) {
+                  //    float k = dev.clutch.ui.mac.MacDesktop.spaceScale();
+                  //    glassScreen.renderFrame(context, mouseX * k, mouseY * k, tickDelta,
+                  //       dev.clutch.ui.mac.MacDesktop.spaceWidth(),
+                  //       dev.clutch.ui.mac.MacDesktop.spaceHeight());
+                  // }
+
                   if (this.client.currentScreen instanceof ClickGuiScreen menu) {
                      menu.renderOverlay(context, tickCounter);
                   }

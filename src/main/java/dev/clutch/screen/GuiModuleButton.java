@@ -154,7 +154,7 @@ public class GuiModuleButton {
 
          int v17 = (int)(255.0F * v7);
          vr.blur(v14, v15, v12, v13, 1.0F, 14.0F, Up.getColor(10, (int)(v7 * 80.0F)));
-         vr.rect(v14, v15, v12, v13, Up.getColor(12, 13, 18, (int)(v7 * 230.0F)), 14.0F);
+         vr.rect(v14, v15, v12, v13, Up.getColor(12, 13, 18, (int)(v7 * 110.0F)), 14.0F);
          vr.outline(
             v14,
             v15,

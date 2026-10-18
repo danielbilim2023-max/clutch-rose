@@ -85,15 +85,11 @@
     },
     {
         "id":  "aurora",
-        "title":  "Aurora",
-        "credit":  "NASA",
-        "licenseUrl":  "https://www.nasa.gov/nasa-brand-center/images-and-media/",
-        "nasaId":  "iss058e005282",
-        "sourceUrl":  "https://images-assets.nasa.gov/image/iss058e005282/iss058e005282~orig.jpg",
-        "width":  5568,
-        "height":  3712,
-        "bytes":  10100234,
-        "sha256":  "1d4623daaae1647587e93dbc403a4466899d96ec652a872341d3234d7fe6fc4e"
+        "title":  "Aurora borealis over mountains",
+        "credit":  "Christoph Str�ssler (CC BY-SA 2.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/d/db/Aurora_Borealis_%28Northern_Light%29_over_Svolv%C3%A6r%2C_Lofoten%2C_Norway2.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  6149,
+        "height":  3459
     },
     {
         "id":  "dunes",
@@ -166,5 +162,69 @@
         "height":  1819,
         "bytes":  2325898,
         "sha256":  "4829f69b4176467eb59c9f2cff73e7886d5128178fa7da6cd71583e937003074"
+    },
+    {
+        "id":  "yosemite",
+        "title":  "Yosemite Valley Tunnel View",
+        "credit":  "Diliff (CC BY-SA 3.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/1/13/Tunnel_View%2C_Yosemite_Valley%2C_Yosemite_NP_-_Diliff.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  6000,
+        "height":  3916
+    },
+    {
+        "id":  "big_sur",
+        "title":  "McWay Falls Big Sur",
+        "credit":  "King of Hearts (CC BY-SA 3.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/9/9e/McWay_Falls_Big_Sur_May_2011_002.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  4368,
+        "height":  2912
+    },
+    {
+        "id":  "sequoia",
+        "title":  "Sequoia National Park giant sequoia",
+        "credit":  "Tuxyso (CC BY-SA 3.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/7/7c/Giant_sequoias_in_Sequoia_National_Park_2013.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  4928,
+        "height":  3264
+    },
+    {
+        "id":  "tahoe",
+        "title":  "Lake Tahoe Emerald Bay",
+        "credit":  "Eric Philbin (CC0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/e/e8/Emerald_Bay%2C_Lake_Tahoe%2C_California._2015.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  5443,
+        "height":  3629
+    },
+    {
+        "id":  "antelope",
+        "title":  "Antelope Canyon Upper",
+        "credit":  "Tuxyso (CC BY-SA 3.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/0/08/Earth_road_to_Antelope_Canyon_2013.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  4303,
+        "height":  2892
+    },
+    {
+        "id":  "dolomites",
+        "title":  "Tre Cime di Lavaredo Dolomites",
+        "credit":  "Ximonic (Simo R�s�nen) (CC BY-SA 4.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/7/77/Croda_dei_Toni_and_Tre_Cime_di_Lavaredo_from_Monte_Specie%2C_Val_Pusteria%2C_Trentino-Alto_Adige%2C_Italy%2C_2025_October.jpg?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  5500,
+        "height":  2735
+    },
+    {
+        "id":  "iceland",
+        "title":  "Skogafoss waterfall Iceland",
+        "credit":  "Martin Falbisoner (CC BY-SA 4.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/9/98/Sk%C3%B3gafoss_July_2014.JPG?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  4238,
+        "height":  2265
+    },
+    {
+        "id":  "fuji",
+        "title":  "Mount Fuji Lake Kawaguchi",
+        "credit":  "Midori (CC BY 3.0)",
+        "sourceUrl":  "https://upload.wikimedia.org/wikipedia/commons/3/36/Lake_Kawaguchiko_Sakura_Mount_Fuji_4.JPG?utm_source=commons.wikimedia.org\u0026utm_campaign=imageinfo\u0026utm_content=original",
+        "width":  3872,
+        "height":  2592
     }
 ]

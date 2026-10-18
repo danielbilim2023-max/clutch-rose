@@ -15,6 +15,8 @@ public class et {
    private static boolean f1544 = false;
    private static GpuTextureView f1541 = null;
    private static boolean f1545 = true;
+   /** Set by {@link #ensureCaptured()} and cleared once per frame in {@link #frame()}. */
+   private static boolean capturedThisFrame;
    private static int f1543 = 0;
    private static final ms pipeline = new ms();
    private static int f1542 = 0;
@@ -71,6 +73,7 @@ public class et {
    }
 
    public static void frame() {
+      capturedThisFrame = false;
       boolean v0 = f1544 || f1545;
       f1545 = f1544;
       f1544 = false;
@@ -80,8 +83,8 @@ public class et {
          int v1 = wo.getBlur();
          int result = Math.round((float)v1 / 6.5F);
 
-         int v2 = MathHelper.clamp(result, 1, 5);
-         float v3 = MathHelper.clamp((float)v1 / 7.5F, 0.8F, 4.0F);
+         int v2 = MathHelper.clamp(result, 4, 5);
+         float v3 = MathHelper.clamp((float)v1 / 7.5F, 3.2F, 4.0F);
 
          // While the camera is still (typical with a GUI open) the full-screen blur does not
          // need recomputing every frame; refresh at most every third frame to save GPU work.
@@ -122,8 +125,21 @@ public class et {
 
    public static void capture(int size) {
       f1545 = true;
-      m1871(size, (float)size);
+      m1871(Math.max(size, 4), Math.max((float)size, 4.0F));
       
+   }
+
+   /**
+    * Captures the framebuffer on demand, at most once per frame, at maximum
+    * quality. Every frosted surface calls this before drawing so the blurred
+    * backdrop can never be missing — previously only the nametag, the ClickGUI
+    * and one panel ever captured, so glass in the HUD and on the title screen
+    * silently rendered nothing.
+    */
+   public static void ensureCaptured() {
+      if (capturedThisFrame && f1541 != null) return;
+      capturedThisFrame = true;
+      capture(4);
    }
 
    public static void capture() {

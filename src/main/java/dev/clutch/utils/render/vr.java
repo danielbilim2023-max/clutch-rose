@@ -161,14 +161,20 @@ public final class vr {
          rect(x, y, width, height, tintColor, topLeft, topRight, bottomRight, bottomLeft);
          return;
       }
+      et.ensureCaptured();
       float[] v10 = new float[]{topLeft, topRight, bottomRight, bottomLeft};
       qr v11 = m1732().getBlurPipeline();
 
-      if (wo.getDistortion()) {
-         v11.drawGlassBlur(x, y, width, height, alpha, v10, tintColor, 125.0F, 75.0F, 0.0F, 0.0F);
-      } else {
-         v11.drawBlur(x, y, width, height, alpha, v10, tintColor);
-      }
+      // Every frosted surface in the client funnels through here, so this is the
+      // one place that decides how real the glass is. Always take the liquid-glass
+      // path — SDF corners, blurred sample, convex-lens refraction and the rim
+      // Fresnel highlight — instead of falling back to a flat blur. The user's
+      // "Glass distortion" preference now scales the refraction rather than
+      // turning the whole effect off.
+      // Maxed: full lens refraction and a strong rim Fresnel on every surface.
+      boolean strong = wo.getDistortion();
+      v11.drawGlassBlur(x, y, width, height, alpha, v10, tintColor,
+         strong ? 155.0F : 96.0F, strong ? 95.0F : 62.0F, 1.2F, 0.6F);
    }
 
    public static void glow(
@@ -204,6 +210,26 @@ public final class vr {
       qr result = m1732().getBlurPipeline();
 
       result.drawGlassBlur(x, y, width, height, alpha, v10, tintColor, 125.0F, 75.0F, 0.0F, 0.0F);
+   }
+
+   /**
+    * Full liquid-glass draw: exposes every uniform of the blur shader
+    * ({@code glass.x}>0 enables the lens distortion + rim Fresnel refraction).
+    * Sibling of {@link #glass}; kept additive so existing callers are untouched.
+    */
+   public static void glassFull(
+      float x, float y, float width, float height, float alpha,
+      float topLeft, float topRight, float bottomRight, float bottomLeft, int tintColor,
+      float distortion, float waveSize, float edgeLight, float shine
+   ) {
+      et.ensureCaptured();
+      if (MinecraftClient.getInstance().currentScreen instanceof InterfaceEditorScreen) {
+         rect(x, y, width, height, tintColor, topLeft, topRight, bottomRight, bottomLeft);
+         return;
+      }
+      float[] v10 = new float[]{topLeft, topRight, bottomRight, bottomLeft};
+      qr pipeline = m1732().getBlurPipeline();
+      pipeline.drawGlassBlur(x, y, width, height, alpha, v10, tintColor, distortion, waveSize, edgeLight, shine);
    }
 
    public static void glassOutline(float x, float y, float width, float height, float thickness, float radius, float alpha, float shine) {

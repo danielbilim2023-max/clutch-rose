@@ -169,6 +169,15 @@ public class Tq {
       GuiAudio.play(DIR + name, volume * soundVolume());
    }
 
+   /**
+    * Plays a bundled {@code ui/} sample by name. Used by the macOS desktop,
+    * which ships its own set of near-imperceptible system tones.
+    */
+   public static void ui(String name, float volume, float pitch) {
+      if (!soundsEnabled()) return;
+      GuiAudio.play(DIR + name, volume * soundVolume(), pitch);
+   }
+
    public static void chipMulti(boolean value) {
       String result;
       if (value) {
