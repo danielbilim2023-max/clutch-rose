@@ -4,6 +4,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.clutch.Client;
 import dev.clutch.module.impl.player.BlockEntityDebug;
 import dev.clutch.module.impl.player.StorageESP;
+import dev.clutch.module.impl.donut.HoleESP;
+import dev.clutch.module.impl.donut.LightFinder;
+import dev.clutch.utils.render.mesh.MeshDebugRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
@@ -16,6 +19,13 @@ import org.joml.Matrix4f;
 /**
  * World-space overlay pass. Draws the Storage ESP and Block Entity Debug boxes
  * and tracers in a single batched frame at the end of the world render.
+ *
+ * <p>The Light Finder also draws at {@code END_MAIN}: the last hook inside
+ * {@code WorldRenderer.render}, which runs after terrain, water/lava and entities,
+ * so it is the topmost world layer. {@code GameRenderer.renderWorld} then calls
+ * {@code renderHand} (bytecode offset 624, after the world render at 502), so the
+ * first-person hand and held item are painted over it — top layer, except the
+ * player.</p>
  */
 @Environment(EnvType.CLIENT)
 public final class WorldTracerRenderer {
@@ -40,6 +50,19 @@ public final class WorldTracerRenderer {
       Vec3d tracerOrigin = Client.getWorldRenderCrosshairOrigin(0.3F, vertexTransform);
       StorageESP storage = StorageESP.INSTANCE;
       BlockEntityDebug debug = BlockEntityDebug.INSTANCE;
+      LightFinder lightFinder = LightFinder.INSTANCE;
+      if (MeshDebugRenderer.isEnabled()) {
+         try {
+            MeshDebugRenderer.render(camera);
+         } catch (RuntimeException ignored) {
+         }
+      }
+      if (lightFinder != null && lightFinder.isEnabled()) {
+         try {
+            lightFinder.render(matrices, camera);
+         } catch (RuntimeException ignored) {
+         }
+      }
       Render3DUtils.frameBegin(matrices);
       try {
          if (storage != null && storage.isEnabled()) {
@@ -51,6 +74,13 @@ public final class WorldTracerRenderer {
          if (debug != null && debug.isEnabled()) {
             try {
                debug.render(matrices, camera, tracerOrigin);
+            } catch (RuntimeException ignored) {
+            }
+         }
+         HoleESP holeEsp = HoleESP.INSTANCE;
+         if (holeEsp != null && holeEsp.isEnabled()) {
+            try {
+               holeEsp.render(matrices, camera);
             } catch (RuntimeException ignored) {
             }
          }

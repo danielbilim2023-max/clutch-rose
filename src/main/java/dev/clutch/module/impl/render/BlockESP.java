@@ -47,6 +47,7 @@ import dev.clutch.module.impl.render.esp.ESPBlock;
 import dev.clutch.module.impl.render.esp.ESPBlockData;
 import dev.clutch.module.impl.render.esp.ESPChunk;
 import dev.clutch.module.impl.render.esp.ESPGroup;
+import dev.clutch.module.setting.BlockSelectionSetting;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.ModeSetting;
 import dev.clutch.module.setting.SliderSetting;
@@ -62,8 +63,7 @@ import dev.clutch.utils.render.EspTracerRenderer;
 @Environment(EnvType.CLIENT)
 public class BlockESP extends Module {
    public final ModeSetting shape = new ModeSetting(this, "Shape", "Lines", "Sides", "Both");
-   public final Tf lineColor = new Tf(this, "Line Color", 0x00FFC8);
-   public final Tf sideColor = new Tf(this, "Side Color", 0x00FFC8);
+   public final Tf sideColor = new Tf(this, "Default Color", 0x00FFC8);
    public final SliderSetting boxScale = new SliderSetting(this, "Box Scale", 0.8F, 0.05F, 1.0F, 0.05F);
    public final SliderSetting yMax = new SliderSetting(this, "Y Max", 15.0F, -64.0F, 319.0F, 1.0F);
    public final BooleanSetting overrideAlpha = new BooleanSetting(this, "Override Alpha", true);
@@ -71,12 +71,16 @@ public class BlockESP extends Module {
    public final SliderSetting sideAlpha = new SliderSetting(this, "Side Alpha", 255.0F, 0.0F, 255.0F, 1.0F);
    public final BooleanSetting tracers = new BooleanSetting(this, "Tracers", false);
    public final BooleanSetting tracerPerBlock = new BooleanSetting(this, "Tracer Per Block", false);
-   public final Tf tracerColor = new Tf(this, "Tracer Color", 0x00FFC8);
 
-   // GUI-editable block list (comma or space separated ids). Replaces .blockesp.
-   public final StringSetting blockIds = new StringSetting(this, "Blocks",
-      "diamond_ore, deepslate_diamond_ore, ancient_debris, emerald_ore, deepslate_emerald_ore, gold_ore, deepslate_gold_ore, lapis_ore, deepslate_lapis_ore, redstone_ore, deepslate_redstone_ore, iron_ore, deepslate_iron_ore, coal_ore, deepslate_coal_ore");
+   // Per-block selection and colour, edited in the themed block picker.
+   public final BlockSelectionSetting blockIds = new BlockSelectionSetting(this, "Blocks",
+      "minecraft:diamond_ore=00FFC8,minecraft:deepslate_diamond_ore=00FFC8,minecraft:ancient_debris=00FFC8,"
+      + "minecraft:emerald_ore=00FFC8,minecraft:deepslate_emerald_ore=00FFC8,minecraft:gold_ore=00FFC8,"
+      + "minecraft:deepslate_gold_ore=00FFC8,minecraft:lapis_ore=00FFC8,minecraft:deepslate_lapis_ore=00FFC8,"
+      + "minecraft:redstone_ore=00FFC8,minecraft:deepslate_redstone_ore=00FFC8,minecraft:iron_ore=00FFC8,"
+      + "minecraft:deepslate_iron_ore=00FFC8,minecraft:coal_ore=00FFC8,minecraft:deepslate_coal_ore=00FFC8");
    private static BlockESP instance;
+   private final Map<Block, Integer> blockColors = new HashMap<>();
 
    private final Map<Long, ESPChunk> chunks = new HashMap<>();
    private final Set<ESPGroup> groups = new HashSet<>();
@@ -149,6 +153,7 @@ public class BlockESP extends Module {
       super();
       instance = this;
       this.blockIds.onAction(this::rescan);
+      this.rebuildBlockColors();
       this.lineAlpha.setVisible(() -> this.overrideAlpha.getValue());
       this.sideAlpha.setVisible(() -> this.overrideAlpha.getValue());
       this.tracerPerBlock.setVisible(() -> this.tracers.getValue());
@@ -187,30 +192,33 @@ public class BlockESP extends Module {
    }
 
    public ESPBlockData getBlockData(Block block) {
+      int color = this.blockColors.getOrDefault(block, this.sideColor.getValue());
       this.sharedData.shapeMode = this.shape.getValue();
-      this.sharedData.lineRgb = this.lineColor.getValue();
-      this.sharedData.sideRgb = this.sideColor.getValue();
+      this.sharedData.lineRgb = color;
+      this.sharedData.sideRgb = color;
       this.sharedData.tracer = true;
-      this.sharedData.tracerRgb = this.tracerColor.getValue();
+      this.sharedData.tracerRgb = color;
       return this.sharedData;
    }
 
-   public Set<Block> getTargetBlocks() {
-      HashSet<Block> out = new HashSet<>();
-      String raw = this.blockIds.getValue();
-      if (raw == null) return out;
-      for (String part : raw.split("[,\\s]+")) {
-         String name = part.trim().toLowerCase();
+   /** Resolves the setting's id=colour pairs into block instances. */
+   private void rebuildBlockColors() {
+      this.blockColors.clear();
+      for (Map.Entry<String, Integer> entry : this.blockIds.entries().entrySet()) {
+         String name = entry.getKey().trim().toLowerCase();
          if (name.isEmpty()) continue;
          Identifier id = Identifier.tryParse(name.contains(":") ? name : "minecraft:" + name);
-         if (id != null) {
-            Registries.BLOCK.getOptionalValue(id).ifPresent(out::add);
-         }
+         if (id == null) continue;
+         Registries.BLOCK.getOptionalValue(id).ifPresent(block -> this.blockColors.put(block, entry.getValue()));
       }
-      return out;
+   }
+
+   public Set<Block> getTargetBlocks() {
+      return new HashSet<>(this.blockColors.keySet());
    }
 
    public void rescan() {
+      this.rebuildBlockColors();
       this.fullRescan();
    }
 

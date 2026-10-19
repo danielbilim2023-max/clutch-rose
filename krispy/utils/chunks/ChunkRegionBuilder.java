@@ -1,0 +1,168 @@
+package krispy.utils.chunks;
+
+import it.unimi.dsi.fastutil.ints.IntArrayFIFOQueue;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import net.minecraft.util.math.ChunkPos;
+
+public final class ChunkRegionBuilder {
+
+   private ChunkRegionBuilder() {
+      super();
+   }
+
+   public static LongOpenHashSet build(long[] var0, int var1) {
+      LongOpenHashSet var2 = new LongOpenHashSet();
+      int var3 = var0.length;
+      int var4 = Math.max(2, var1 * 2);
+      int var5 = var4 + 1;
+      boolean[] var6 = new boolean[var3];
+      Long2ObjectOpenHashMap var7 = new Long2ObjectOpenHashMap();
+
+      for (int var8 = 0; var8 < var3; var8++) {
+         long var9 = ChunkPos.toLong(Math.floorDiv(ChunkPos.getPackedX(var0[var8]), var5), Math.floorDiv(ChunkPos.getPackedZ(var0[var8]), var5));
+         ((IntArrayList)var7.computeIfAbsent(var9, var0x -> new IntArrayList())).add(var8);
+      }
+
+      IntArrayFIFOQueue var22 = new IntArrayFIFOQueue();
+      IntArrayList var23 = new IntArrayList();
+      IntArrayList var10 = new IntArrayList();
+
+      for (int var11 = 0; var11 < var3; var11++) {
+         if (!var6[var11]) {
+            var23.clear();
+            var22.enqueue(var11);
+            var6[var11] = true;
+
+            while (!var22.isEmpty()) {
+               int var12 = var22.dequeueInt();
+               var23.add(var12);
+               int var13 = ChunkPos.getPackedX(var0[var12]);
+               int var14 = ChunkPos.getPackedZ(var0[var12]);
+               int var15 = Math.floorDiv(var13, var5);
+               int var16 = Math.floorDiv(var14, var5);
+               var10.clear();
+
+               for (int var17 = -1; var17 <= 1; var17++) {
+                  for (int var18 = -1; var18 <= 1; var18++) {
+                     IntArrayList var19 = (IntArrayList)var7.get(ChunkPos.toLong(var15 + var17, var16 + var18));
+                     if (var19 != null) {
+                        for (int var20 = 0; var20 < var19.size(); var20++) {
+                           int var21 = var19.getInt(var20);
+                           if (!var6[var21]
+                              && Math.max(Math.abs(var13 - ChunkPos.getPackedX(var0[var21])), Math.abs(var14 - ChunkPos.getPackedZ(var0[var21]))) <= var4
+                              )
+                            {
+                              var10.add(var21);
+                           }
+                        }
+                     }
+                  }
+               }
+
+               var10.sort(null);
+
+               for (int var26 = 0; var26 < var10.size(); var26++) {
+                  int var27 = var10.getInt(var26);
+                  var6[var27] = true;
+                  var22.enqueue(var27);
+               }
+            }
+
+            long[] var24 = new long[var23.size()];
+
+            for (int var25 = 0; var25 < var24.length; var25++) {
+               var24[var25] = var0[var23.getInt(var25)];
+            }
+
+            connected(var2, var24);
+         }
+      }
+
+      return var2;
+   }
+
+   private static void connected(LongOpenHashSet var0, long[] var1) {
+      LongOpenHashSet var2 = new LongOpenHashSet(var1);
+      int var3 = var1.length;
+      if (var3 < 2) {
+         var0.addAll(var2);
+      } else {
+         int[] var4 = new int[var3];
+         int[] var5 = new int[var3];
+         boolean[] var6 = new boolean[var3];
+         Arrays.fill(var4, Integer.MAX_VALUE);
+         Arrays.fill(var5, -1);
+         var6[0] = true;
+         int var7 = 0;
+
+         for (int var8 = 1; var8 < var3; var8++) {
+            int var9 = -1;
+
+            for (int var10 = 0; var10 < var3; var10++) {
+               if (!var6[var10]) {
+                  int var11 = ChunkPos.getPackedX(var1[var7]) - ChunkPos.getPackedX(var1[var10]);
+                  int var12 = ChunkPos.getPackedZ(var1[var7]) - ChunkPos.getPackedZ(var1[var10]);
+                  int var13 = var11 * var11 + var12 * var12;
+                  if (var13 < var4[var10] || var13 == var4[var10] && (var5[var10] < 0 || var7 < var5[var10])) {
+                     var4[var10] = var13;
+                     var5[var10] = var7;
+                  }
+
+                  if (var9 < 0
+                     || var4[var10] < var4[var9]
+                     || var4[var10] == var4[var9] && (var5[var10] < var5[var9] || var5[var10] == var5[var9] && var10 < var9)) {
+                     var9 = var10;
+                  }
+               }
+            }
+
+            if (var9 < 0) {
+               break;
+            }
+
+            long var16 = var1[var5[var9]];
+            long var18 = var1[var9];
+            rectangle(
+               var2,
+               Math.min(ChunkPos.getPackedX(var16), ChunkPos.getPackedX(var18)),
+               Math.min(ChunkPos.getPackedZ(var16), ChunkPos.getPackedZ(var18)),
+               Math.max(ChunkPos.getPackedX(var16), ChunkPos.getPackedX(var18)),
+               Math.max(ChunkPos.getPackedZ(var16), ChunkPos.getPackedZ(var18))
+            );
+            var6[var9] = true;
+            var7 = var9;
+         }
+
+         var0.addAll(var2);
+         LongIterator var14 = var2.iterator();
+
+         while (var14.hasNext()) {
+            long var15 = (Long)var14.next();
+            int var17 = ChunkPos.getPackedX(var15);
+            int var19 = ChunkPos.getPackedZ(var15);
+            rectangle(var0, var17 - 1, var19 - 1, var17 + 1, var19 + 1);
+         }
+      }
+   }
+
+   private static void rectangle(LongOpenHashSet var0, int var1, int var2, int var3, int var4) {
+      for (int var5 = var1; var5 <= var3; var5++) {
+         for (int var6 = var2; var6 <= var4; var6++) {
+            var0.add(ChunkPos.toLong(var5, var6));
+         }
+      }
+   }
+
+
+
+
+
+
+
+}

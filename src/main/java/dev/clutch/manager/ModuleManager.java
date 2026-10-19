@@ -16,6 +16,9 @@ import dev.clutch.module.impl.misc.ActivityInspector;
 import dev.clutch.module.impl.player.AespirahFinder;
 import dev.clutch.module.impl.player.HamasDetector;
 import dev.clutch.module.impl.donut.AreaAnomalySignal;
+import dev.clutch.module.impl.donut.HoleESP;
+import dev.clutch.module.impl.donut.AHsniper;
+import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.SpawnerFinder;
 import dev.clutch.module.impl.donut.SpawnerNametags;
 import dev.clutch.module.impl.donut.SusChunkFinder;
@@ -216,7 +219,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[91];
+      Module[] temp1 = new Module[94];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -308,6 +311,9 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[88] = new AutoReplenish();
       temp1[89] = new PacketDetector();
       temp1[90] = new SusChunkFinder();
+      temp1[91] = new LightFinder();
+      temp1[92] = new HoleESP();
+      temp1[93] = new AHsniper();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);

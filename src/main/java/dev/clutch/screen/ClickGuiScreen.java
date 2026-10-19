@@ -25,6 +25,9 @@ import net.minecraft.util.math.MathHelper;
 import dev.clutch.notification.INotification;
 import dev.clutch.notification.NotificationTask;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.module.setting.BlockSelectionSetting;
+import dev.clutch.module.setting.EnchantSelectionSetting;
+import dev.clutch.module.setting.ItemSetting;
 import dev.clutch.module.setting.StringSetting;
 import dev.clutch.utils.misc.Of;
 import dev.clutch.module.setting.BooleanSetting;
@@ -568,8 +571,8 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
       // The chevron is drawn on every row for a consistent look; it only rotates
       // (and the settings panel only opens) when the module actually has settings.
       float v22 = this.m1404(f);
-      // Smooth rotation: 0 = pointing right (collapsed), π/2 = pointing down (expanded)
-      // v22 goes 0→1 as the panel opens, so angle sweeps 0→90°
+      // Smooth rotation: 0 = pointing right (collapsed), Ï€/2 = pointing down (expanded)
+      // v22 goes 0â†’1 as the panel opens, so angle sweeps 0â†’90Â°
       float expandChevronAngle = v22 * (float)(Math.PI / 2.0);
       float expandX = v47 - 7.0F * S;
       float expandY = cy + 7.0F * S + contentOffset;
@@ -1204,6 +1207,12 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          return 19.0F * S;
       } else if (setting instanceof SettingVisibility) {
          return 19.0F * S;
+      } else if (setting instanceof ItemSetting) {
+         return 20.0F * S;
+      } else if (setting instanceof BlockSelectionSetting) {
+         return 20.0F * S;
+      } else if (setting instanceof EnchantSelectionSetting) {
+         return 20.0F * S;
       } else if (setting instanceof StringSetting) {
          return 20.0F * S;
       } else if (setting instanceof Sf) {
@@ -2093,6 +2102,36 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
          }
 
          regular.drawCentered(v95, var110 + var103 / 2.0F, sy + 2.5F * S, 6.0F * S, Up.getColor(255, 0.65F * globalAnim));
+      } else if (setting instanceof EnchantSelectionSetting enchantSetting) {
+         draw.drawFadingText(enchantSetting.getName(), sx, sy + 1.0F * S, sw * 0.4F, Up.getColor(255, 0.6F * globalAnim), 6.5F * S);
+         String enchantPill = enchantSetting.size() + (enchantSetting.size() == 1 ? " enchant" : " enchants");
+         float enchantPillW = Math.min(draw.getWidth(enchantPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+         float enchantPillX = sx + sw - enchantPillW;
+         boolean enchantHover = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, enchantPillX, sy, enchantPillW, 12.0F * S);
+         vr.glow(enchantPillX, sy, enchantPillW, 12.0F * S, Up.replAlpha(Up.client(), (enchantHover ? 0.36F : 0.22F) * globalAnim), 6.0F * S, 5.0F, 0.8F);
+         vs.ys.rect(enchantPillX, sy, enchantPillW, 12.0F * S, Up.replAlpha(Up.client(), 0.3F * globalAnim), 3.0F * S);
+         vs.ys.outline(enchantPillX, sy, enchantPillW, 12.0F * S, 0.5F * S, Up.replAlpha(Up.client(), (enchantHover ? 0.9F : 0.45F) * globalAnim), 3.0F * S);
+         regular.drawFadingText(enchantPill, enchantPillX + 7.0F * S, sy + 2.5F * S, enchantPillW - 12.0F * S, Up.replAlpha(Up.client(), 0.95F * globalAnim), 6.0F * S);
+      } else if (setting instanceof BlockSelectionSetting blockSetting) {
+         draw.drawFadingText(blockSetting.getName(), sx, sy + 1.0F * S, sw * 0.4F, Up.getColor(255, 0.6F * globalAnim), 6.5F * S);
+         String blockPill = blockSetting.size() + (blockSetting.size() == 1 ? " block" : " blocks");
+         float blockPillW = Math.min(draw.getWidth(blockPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+         float blockPillX = sx + sw - blockPillW;
+         boolean blockHover = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, blockPillX, sy, blockPillW, 12.0F * S);
+         vr.glow(blockPillX, sy, blockPillW, 12.0F * S, Up.replAlpha(Up.client(), (blockHover ? 0.36F : 0.22F) * globalAnim), 6.0F * S, 5.0F, 0.8F);
+         vs.ys.rect(blockPillX, sy, blockPillW, 12.0F * S, Up.replAlpha(Up.client(), 0.3F * globalAnim), 3.0F * S);
+         vs.ys.outline(blockPillX, sy, blockPillW, 12.0F * S, 0.5F * S, Up.replAlpha(Up.client(), (blockHover ? 0.9F : 0.45F) * globalAnim), 3.0F * S);
+         regular.drawFadingText(blockPill, blockPillX + 7.0F * S, sy + 2.5F * S, blockPillW - 12.0F * S, Up.replAlpha(Up.client(), 0.95F * globalAnim), 6.0F * S);
+      } else if (setting instanceof ItemSetting itemSetting) {
+         draw.drawFadingText(itemSetting.getName(), sx, sy + 1.0F * S, sw * 0.4F, Up.getColor(255, 0.6F * globalAnim), 6.5F * S);
+         String pillText = itemSetting.getDisplayName();
+         float pillW = Math.min(draw.getWidth(pillText, 6.0F * S) + 14.0F * S, sw * 0.55F);
+         float pillX = sx + sw - pillW;
+         boolean pillHover = PacketUtil.isHovered((float)this.lastMouseX, (float)this.lastMouseY, pillX, sy, pillW, 12.0F * S);
+         vr.glow(pillX, sy, pillW, 12.0F * S, Up.replAlpha(Up.client(), (pillHover ? 0.36F : 0.22F) * globalAnim), 6.0F * S, 5.0F, 0.8F);
+         vs.ys.rect(pillX, sy, pillW, 12.0F * S, Up.replAlpha(Up.client(), 0.3F * globalAnim), 3.0F * S);
+         vs.ys.outline(pillX, sy, pillW, 12.0F * S, 0.5F * S, Up.replAlpha(Up.client(), (pillHover ? 0.9F : 0.45F) * globalAnim), 3.0F * S);
+         regular.drawFadingText(pillText, pillX + 7.0F * S, sy + 2.5F * S, pillW - 12.0F * S, Up.replAlpha(Up.client(), 0.95F * globalAnim), 6.0F * S);
       } else if (setting instanceof StringSetting v65) {
          boolean v72 = this.f1155 == v65;
          String var159 = f.getName();
@@ -2748,6 +2787,36 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
                      return true;
                   }
                }
+            } else if (v10 instanceof EnchantSelectionSetting enchantSetting) {
+               if (button == 0 || button == 1) {
+                  String enchantPill = enchantSetting.size() + " enchants";
+                  float enchantPillW = Math.min(draw.getWidth(enchantPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+                  if (PacketUtil.isHovered(mx, my, sx + sw - enchantPillW - 2.0F * S, sy - 2.0F * S, enchantPillW + 4.0F * S, 16.0F * S)) {
+                     enchantSetting.openPicker();
+                     Tq.picker(true);
+                     return true;
+                  }
+               }
+            } else if (v10 instanceof BlockSelectionSetting blockSetting) {
+               if (button == 0 || button == 1) {
+                  String blockPill = blockSetting.size() + " blocks";
+                  float blockPillW = Math.min(draw.getWidth(blockPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+                  if (PacketUtil.isHovered(mx, my, sx + sw - blockPillW - 2.0F * S, sy - 2.0F * S, blockPillW + 4.0F * S, 16.0F * S)) {
+                     blockSetting.openPicker();
+                     Tq.picker(true);
+                     return true;
+                  }
+               }
+            } else if (v10 instanceof ItemSetting itemSetting) {
+               if (button == 0 || button == 1) {
+                  String pillText = itemSetting.getDisplayName();
+                  float pillW = Math.min(draw.getWidth(pillText, 6.0F * S) + 14.0F * S, sw * 0.55F);
+                  if (PacketUtil.isHovered(mx, my, sx + sw - pillW - 2.0F * S, sy - 2.0F * S, pillW + 4.0F * S, 16.0F * S)) {
+                     itemSetting.openPicker();
+                     Tq.picker(true);
+                     return true;
+                  }
+               }
             } else if (v10 instanceof StringSetting v18) {
                if (button == 0) {
                   String v29 = v18.getValue().isEmpty() ? "None" : v18.getValue();
@@ -3180,6 +3249,36 @@ public class ClickGuiScreen extends Screen implements IMinecraft {
             toggle.set(!toggle.getValue());
             Tq.toggle(toggle.getValue());
             return true;
+         }
+      } else if (setting instanceof EnchantSelectionSetting enchantSetting) {
+         if (button == 0 || button == 1) {
+            String enchantPill = enchantSetting.size() + " enchants";
+            float enchantPillW = Math.min(draw.getWidth(enchantPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+            if (PacketUtil.isHovered(mouseX, mouseY, sx + sw - enchantPillW - 2.0F * S, sy - 2.0F * S, enchantPillW + 4.0F * S, 16.0F * S)) {
+               enchantSetting.openPicker();
+               Tq.picker(true);
+               return true;
+            }
+         }
+      } else if (setting instanceof BlockSelectionSetting blockSetting) {
+         if (button == 0 || button == 1) {
+            String blockPill = blockSetting.size() + " blocks";
+            float blockPillW = Math.min(draw.getWidth(blockPill, 6.0F * S) + 14.0F * S, sw * 0.55F);
+            if (PacketUtil.isHovered(mouseX, mouseY, sx + sw - blockPillW - 2.0F * S, sy - 2.0F * S, blockPillW + 4.0F * S, 16.0F * S)) {
+               blockSetting.openPicker();
+               Tq.picker(true);
+               return true;
+            }
+         }
+      } else if (setting instanceof ItemSetting itemSetting) {
+         if (button == 0 || button == 1) {
+            String pillText = itemSetting.getDisplayName();
+            float pillW = Math.min(draw.getWidth(pillText, 6.0F * S) + 14.0F * S, sw * 0.55F);
+            if (PacketUtil.isHovered(mouseX, mouseY, sx + sw - pillW - 2.0F * S, sy - 2.0F * S, pillW + 4.0F * S, 16.0F * S)) {
+               itemSetting.openPicker();
+               Tq.picker(true);
+               return true;
+            }
          }
       } else if (setting instanceof Sf action) {
          float width = Math.max(draw.getWidth(action.getName(), 6.0F * S) + 16.0F * S, 44.0F * S);
