@@ -6,6 +6,8 @@ import dev.clutch.module.impl.player.BlockEntityDebug;
 import dev.clutch.module.impl.player.StorageESP;
 import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.LightFinder;
+import dev.clutch.module.impl.donut.NetheriteFinder;
+import dev.clutch.module.impl.donut.SpawnerProtect;
 import dev.clutch.utils.render.mesh.MeshDebugRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -24,7 +26,7 @@ import org.joml.Matrix4f;
  * {@code WorldRenderer.render}, which runs after terrain, water/lava and entities,
  * so it is the topmost world layer. {@code GameRenderer.renderWorld} then calls
  * {@code renderHand} (bytecode offset 624, after the world render at 502), so the
- * first-person hand and held item are painted over it — top layer, except the
+ * first-person hand and held item are painted over it Ã¢â‚¬â€ top layer, except the
  * player.</p>
  */
 @Environment(EnvType.CLIENT)
@@ -74,6 +76,20 @@ public final class WorldTracerRenderer {
          if (debug != null && debug.isEnabled()) {
             try {
                debug.render(matrices, camera, tracerOrigin);
+            } catch (RuntimeException ignored) {
+            }
+         }
+         SpawnerProtect spawnerProtect = SpawnerProtect.INSTANCE;
+         if (spawnerProtect != null && spawnerProtect.isEnabled()) {
+            try {
+               spawnerProtect.render(matrices, camera);
+            } catch (RuntimeException ignored) {
+            }
+         }
+         NetheriteFinder netherite = NetheriteFinder.INSTANCE;
+         if (netherite != null && netherite.isEnabled()) {
+            try {
+               netherite.render(matrices, camera);
             } catch (RuntimeException ignored) {
             }
          }

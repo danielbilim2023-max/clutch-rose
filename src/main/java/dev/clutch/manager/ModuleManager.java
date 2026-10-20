@@ -16,9 +16,13 @@ import dev.clutch.module.impl.misc.ActivityInspector;
 import dev.clutch.module.impl.player.AespirahFinder;
 import dev.clutch.module.impl.player.HamasDetector;
 import dev.clutch.module.impl.donut.AreaAnomalySignal;
+import dev.clutch.module.impl.donut.AntiVanish;
 import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.AHsniper;
 import dev.clutch.module.impl.donut.LightFinder;
+import dev.clutch.module.impl.donut.NetheriteFinder;
+import dev.clutch.module.impl.donut.PanicPay;
+import dev.clutch.module.impl.donut.SpawnerProtect;
 import dev.clutch.module.impl.donut.SpawnerFinder;
 import dev.clutch.module.impl.donut.SpawnerNametags;
 import dev.clutch.module.impl.donut.SusChunkFinder;
@@ -219,7 +223,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[94];
+      Module[] temp1 = new Module[98];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -314,6 +318,10 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[91] = new LightFinder();
       temp1[92] = new HoleESP();
       temp1[93] = new AHsniper();
+      temp1[94] = new NetheriteFinder();
+      temp1[95] = new SpawnerProtect();
+      temp1[96] = new AntiVanish();
+      temp1[97] = new PanicPay();
       this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);
