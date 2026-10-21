@@ -20,6 +20,7 @@ import dev.clutch.command.impl.GpsCommand;
 import dev.clutch.command.impl.MeshDebugCommand;
 import dev.clutch.command.impl.NeuroCommand;
 import dev.clutch.command.impl.PrefixCommand;
+import dev.clutch.command.impl.SchematicCommand;
 import dev.clutch.command.impl.SpecCommand;
 import dev.clutch.utils.ChatUtil;
 
@@ -130,6 +131,7 @@ public class CommandManager {
       this.register(new NeuroCommand());
       this.register(new PrefixCommand());
       this.register(new SpecCommand());
+      this.register(new SchematicCommand());
       this.register(new MeshDebugCommand());
       BaritoneCommand v1 = new BaritoneCommand();
       this.register(v1);

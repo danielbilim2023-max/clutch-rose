@@ -62,6 +62,7 @@ final class GuiAudio {
    }
 
    static void play(String name, float volume, float pitch) {
+      if (!Boolean.getBoolean("clutch.gui.sounds")) return; // disabled by default (same reason)
       if (name == null || name.isBlank() || !Float.isFinite(volume) || volume <= 0.0F) return;
       // This API only addresses packaged samples, never files or remote resources.
       if (!SAMPLE_NAME.matcher(name).matches()) return;

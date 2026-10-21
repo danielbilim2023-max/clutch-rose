@@ -252,6 +252,11 @@ public class mh implements element {
 
    public void onTick() {
       if (EventItemUse.player != null && EventItemUse.world != null) {
+         // Only touch the native Windows media-session API while this HUD element is
+         // actually enabled. That API throws C++ exceptions that cross JNI and abort the
+         // JVM, and the poll used to run even with the element hidden.
+         InterFace ui = InterFace.getInstance();
+         if (ui == null || !ui.element.getValue("Music Player")) return;
 
          if (EventItemUse.player.age % 5 == 0 && MediaSessionAccess.isSupported()) {
             this.m485().submit(() -> {

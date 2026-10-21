@@ -8,6 +8,7 @@ import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.NetheriteFinder;
 import dev.clutch.module.impl.donut.SpawnerProtect;
+import dev.clutch.module.impl.donut.SchematicBuilder;
 import dev.clutch.utils.render.mesh.MeshDebugRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -97,6 +98,13 @@ public final class WorldTracerRenderer {
          if (holeEsp != null && holeEsp.isEnabled()) {
             try {
                holeEsp.render(matrices, camera);
+            } catch (RuntimeException ignored) {
+            }
+         }
+         SchematicBuilder schematicBuilder = SchematicBuilder.INSTANCE;
+         if (schematicBuilder != null && schematicBuilder.isEnabled()) {
+            try {
+               schematicBuilder.render(matrices, camera);
             } catch (RuntimeException ignored) {
             }
          }

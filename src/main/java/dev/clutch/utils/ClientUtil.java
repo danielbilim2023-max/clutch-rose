@@ -48,6 +48,7 @@ public class ClientUtil {
    }
 
    public static void playSound_wav(String location, float volume, float pitch) {
+      if (!Boolean.getBoolean("clutch.gui.sounds")) return; // disabled by default: JavaSound clips clash with OpenAL
       CompletableFuture.runAsync(() -> {
          try {
             m1650();

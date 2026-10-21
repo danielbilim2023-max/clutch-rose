@@ -18,9 +18,9 @@ import dev.clutch.module.impl.player.HamasDetector;
 import dev.clutch.module.impl.donut.AreaAnomalySignal;
 import dev.clutch.module.impl.donut.AntiVanish;
 import dev.clutch.module.impl.donut.HoleESP;
-import dev.clutch.module.impl.donut.AHsniper;
 import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.NetheriteFinder;
+import dev.clutch.module.impl.donut.SchematicBuilder;
 import dev.clutch.module.impl.donut.PanicPay;
 import dev.clutch.module.impl.donut.SpawnerProtect;
 import dev.clutch.module.impl.donut.SpawnerFinder;
@@ -93,6 +93,7 @@ import dev.clutch.module.impl.render.HoldMyItems;
 import dev.clutch.module.impl.render.SoulChain;
 import dev.clutch.module.impl.render.BladeStorm;
 import dev.clutch.module.impl.render.HorizonLines;
+import dev.clutch.module.impl.render.AntiTrap;
 import dev.clutch.module.impl.render.BlockESP;
 import dev.clutch.module.impl.render.ItemPhysics;
 import dev.clutch.module.impl.render.SoulSwarm;
@@ -223,7 +224,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[98];
+      Module[] temp1 = new Module[99];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -317,12 +318,13 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[90] = new SusChunkFinder();
       temp1[91] = new LightFinder();
       temp1[92] = new HoleESP();
-      temp1[93] = new AHsniper();
-      temp1[94] = new NetheriteFinder();
-      temp1[95] = new SpawnerProtect();
-      temp1[96] = new AntiVanish();
-      temp1[97] = new PanicPay();
-      this.addSorted(temp1);
+      temp1[93] = new NetheriteFinder();
+      temp1[94] = new SpawnerProtect();
+      temp1[95] = new AntiVanish();
+      temp1[96] = new PanicPay();
+      temp1[97] = new AntiTrap();
+      temp1[98] = new SchematicBuilder();
+     this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);
       });
