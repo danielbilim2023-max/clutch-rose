@@ -20,6 +20,7 @@ import dev.clutch.module.impl.donut.AntiVanish;
 import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.NetheriteFinder;
+import dev.clutch.module.impl.donut.AutoHomeMethod;
 import dev.clutch.module.impl.donut.SchematicBuilder;
 import dev.clutch.module.impl.donut.PanicPay;
 import dev.clutch.module.impl.donut.SpawnerProtect;
@@ -42,6 +43,7 @@ import dev.clutch.module.impl.combat.AutoTotemPlus;
 import dev.clutch.module.impl.combat.AutoSwap;
 import dev.clutch.module.impl.combat.AutoTotem;
 import dev.clutch.module.impl.combat.Criticals;
+import dev.clutch.module.impl.combat.DoubleAnchor;
 import dev.clutch.module.impl.combat.CrystalAura;
 import dev.clutch.module.impl.combat.CrystalOptimizer;
 import dev.clutch.module.impl.combat.AutoHitCrystal;
@@ -224,7 +226,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[99];
+      Module[] temp1 = new Module[101];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -324,6 +326,8 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[96] = new PanicPay();
       temp1[97] = new AntiTrap();
       temp1[98] = new SchematicBuilder();
+      temp1[99] = new DoubleAnchor();
+      temp1[100] = new AutoHomeMethod();
      this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);
