@@ -17,11 +17,25 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
+import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
+import net.minecraft.network.packet.s2c.play.LightUpdateS2CPacket;
+import net.minecraft.util.math.ChunkSectionPos;
+import net.minecraft.world.chunk.ChunkNibbleArray;
+import net.minecraft.world.chunk.ChunkToNibbleArrayMap;
+import net.minecraft.world.chunk.light.LightStorage;
 import dev.clutch.event.EventTarget;
 import dev.clutch.event.impl.EventBlockUpdate;
 import dev.clutch.event.impl.EventChunkData;
+import dev.clutch.event.impl.EventStep;
 import dev.clutch.event.impl.EventTick;
 import dev.clutch.event.impl.EventTrace;
+import dev.clutch.mixin.ChunkLightProviderAccessor;
+import dev.clutch.mixin.ChunkToNibbleArrayMapAccessor;
+import dev.clutch.mixin.LightStorageAccessor;
 import dev.clutch.utils.render.ChunkFlagRenderer;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
@@ -152,6 +166,54 @@ public class AespirahFinder extends Module {
       this.confirmedGrownChunks.clear();
       this.notifiedChunks.clear();
       this.confirmStreak.clear();
+   }
+
+   @EventTarget
+   public void onPacketReceive(EventStep event) {
+      if (event.isSend() || EventItemUse.world == null || EventItemUse.player == null) return;
+      Packet<?> packet = event.getPacket();
+
+      if (packet instanceof ChunkDataS2CPacket chunkPacket) {
+         this.enqueueChunk(chunkPacket.getChunkX(), chunkPacket.getChunkZ());
+      } else if (packet instanceof LightUpdateS2CPacket lightPacket) {
+         this.enqueueChunk(lightPacket.getChunkX(), lightPacket.getChunkZ());
+      } else if (packet instanceof BlockUpdateS2CPacket bUpdate) {
+         BlockPos pos = bUpdate.getPos();
+         BlockState state = bUpdate.getState();
+         if (this.isAmethystRelated(state)) {
+            this.handleBlockStateChange(pos, state);
+         }
+      } else if (packet instanceof ChunkDeltaUpdateS2CPacket delta) {
+         delta.visitUpdates((pos, state) -> {
+            if (this.isAmethystRelated(state)) {
+               this.handleBlockStateChange(pos, state);
+            }
+         });
+      }
+   }
+
+   private boolean isAmethystRelated(BlockState state) {
+      if (state == null) return false;
+      return state.isAir()
+         || state.isOf(Blocks.AMETHYST_CLUSTER)
+         || state.isOf(Blocks.SMALL_AMETHYST_BUD)
+         || state.isOf(Blocks.MEDIUM_AMETHYST_BUD)
+         || state.isOf(Blocks.LARGE_AMETHYST_BUD)
+         || state.isOf(Blocks.BUDDING_AMETHYST)
+         || state.isOf(Blocks.CALCITE)
+         || state.isOf(Blocks.SMOOTH_BASALT);
+   }
+
+   private void handleBlockStateChange(BlockPos pos, BlockState state) {
+      ChunkPos cp = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
+      if (state.isAir()) {
+         if (this.confirmedGrownChunks.remove(cp)) {
+            this.geodeChunkHits.remove(cp);
+            this.foundPositions.remove(cp);
+            this.confirmStreak.remove(cp);
+         }
+      }
+      this.enqueueChunk(cp.x, cp.z);
    }
 
    @EventTarget
@@ -600,14 +662,15 @@ public class AespirahFinder extends Module {
       // Fast path: budding amethyst only generates inside geodes, so grown
       // buds on budding rock confirm the chunk immediately.
       if (this.scanBuddingFast(world, chunk)) return;
+      Long2ObjectOpenHashMap<ChunkNibbleArray> lightArrays = this.blockLightArrays();
       BlockPos center = this.findGeodeCenter(world, chunk);
       if (center != null) {
-         this.scanChunkStandardWithCenter(world, chunk, center);
+         this.scanChunkStandardWithCenter(world, chunk, center, lightArrays);
          if (!this.confirmedGrownChunks.contains(pos)) {
-            this.scanChunkLightOnly(world, chunk);
+            this.scanChunkLightOnly(world, chunk, lightArrays);
          }
       } else {
-         this.scanChunkLightOnly(world, chunk);
+         this.scanChunkLightOnly(world, chunk, lightArrays);
       }
    }
 
@@ -730,7 +793,39 @@ public class AespirahFinder extends Module {
       return true;
    }
 
+   private Long2ObjectOpenHashMap<ChunkNibbleArray> blockLightArrays() {
+      try {
+         if (EventItemUse.world == null || EventItemUse.world.getLightingProvider() == null) return null;
+         var provider = EventItemUse.world.getLightingProvider().get(LightType.BLOCK);
+         if (provider instanceof ChunkLightProviderAccessor accessor) {
+            LightStorage<?> storage = accessor.clutch$lightStorage();
+            if (storage instanceof LightStorageAccessor lsAccessor) {
+               ChunkToNibbleArrayMap<?> sectionMap = lsAccessor.clutch$storage();
+               if (sectionMap instanceof ChunkToNibbleArrayMapAccessor mapAccessor) {
+                  return mapAccessor.clutch$arrays();
+               }
+            }
+         }
+      } catch (Throwable ignored) {
+      }
+      return null;
+   }
+
    private int blockLight(BlockPos pos) {
+      return this.blockLight(this.blockLightArrays(), pos);
+   }
+
+   private int blockLight(Long2ObjectOpenHashMap<ChunkNibbleArray> arrays, BlockPos pos) {
+      if (arrays != null) {
+         int sectionX = pos.getX() >> 4;
+         int sectionY = pos.getY() >> 4;
+         int sectionZ = pos.getZ() >> 4;
+         long sectionKey = ChunkSectionPos.asLong(sectionX, sectionY, sectionZ);
+         ChunkNibbleArray array = arrays.get(sectionKey);
+         if (array != null && !array.isArrayUninitialized()) {
+            return array.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+         }
+      }
       try {
          return EventItemUse.world.getLightLevel(LightType.BLOCK, pos);
       } catch (Throwable ignored) {
@@ -738,7 +833,7 @@ public class AespirahFinder extends Module {
       }
    }
 
-   private void scanChunkStandardWithCenter(World world, WorldChunk chunk, BlockPos center) {
+   private void scanChunkStandardWithCenter(World world, WorldChunk chunk, BlockPos center, Long2ObjectOpenHashMap<ChunkNibbleArray> lightArrays) {
       ChunkPos pos = chunk.getPos();
       Set<BlockPos> clusterPositions = new HashSet<>();
       Set<BlockPos> buddingPositions = new HashSet<>();
@@ -779,19 +874,19 @@ public class AespirahFinder extends Module {
                if (clusterPositions.size() >= 9000) continue;
                boolean isFluidOrAir = state.isAir() || state.isOf(Blocks.WATER) || state.isOf(Blocks.LAVA);
                if (!isFluidOrAir) {
-                  z = this.walkForward(world, x, y, z);
+                  z = this.walkForward(world, lightArrays, x, y, z);
                   continue;
                }
-               int light = this.blockLight(mutablePos);
+               int light = this.blockLight(lightArrays, mutablePos);
                if (light == 4) {
-                  z = this.walkForward(world, x, y, z);
+                  z = this.walkForward(world, lightArrays, x, y, z);
                   continue;
                }
                int maxNbrLight = 0;
                boolean foundLightNeighbor = false;
                for (int[] nbr : NEIGHBORS) {
                   neighborPos.set(x + nbr[0], y + nbr[1], z + nbr[2]);
-                  int nLight = this.blockLight(neighborPos);
+                  int nLight = this.blockLight(lightArrays, neighborPos);
                   if (nLight > maxNbrLight) maxNbrLight = nLight;
                   BlockState nState = world.getBlockState(neighborPos);
                   if (nLight != 4 || (!nState.isAir() && !nState.isOf(Blocks.AMETHYST_CLUSTER))) continue;
@@ -801,7 +896,7 @@ public class AespirahFinder extends Module {
                   clusterPositions.add(mutablePos.toImmutable());
                }
                if (maxNbrLight >= 4) {
-                  z = this.walkForward(world, x, y, z);
+                  z = this.walkForward(world, lightArrays, x, y, z);
                }
             }
          }
@@ -887,7 +982,7 @@ public class AespirahFinder extends Module {
       }
    }
 
-   private void scanChunkLightOnly(World world, WorldChunk chunk) {
+   private void scanChunkLightOnly(World world, WorldChunk chunk, Long2ObjectOpenHashMap<ChunkNibbleArray> lightArrays) {
       if (chunk == null) return;
       ChunkPos pos = chunk.getPos();
       int startX = pos.getStartX();
@@ -907,7 +1002,7 @@ public class AespirahFinder extends Module {
                   this.unloadChunk(pos);
                   return;
                }
-               int light = this.blockLight(mutablePos);
+               int light = this.blockLight(lightArrays, mutablePos);
                if (light >= 6) {
                   brightRegions.add(encodeChunk(x >> 3, z >> 3));
                   continue;
@@ -928,7 +1023,7 @@ public class AespirahFinder extends Module {
                boolean isPeak = true;
                for (int[] nbr : NEIGHBORS) {
                   neighborPos.set(x + nbr[0], y + nbr[1], z + nbr[2]);
-                  int nLight = this.blockLight(neighborPos);
+                  int nLight = this.blockLight(lightArrays, neighborPos);
                   if (nLight >= 6) {
                      brightRegions.add(encodeChunk(x >> 3, z >> 3));
                      isPeak = false;
@@ -1127,7 +1222,7 @@ public class AespirahFinder extends Module {
       return dx * dx + dy * dy + dz * dz;
    }
 
-   private int walkForward(World world, int x, int y, int z) {
+   private int walkForward(World world, Long2ObjectOpenHashMap<ChunkNibbleArray> lightArrays, int x, int y, int z) {
       BlockPos.Mutable m = new BlockPos.Mutable();
       int nextZ = z + 1;
       while (true) {
@@ -1136,7 +1231,7 @@ public class AespirahFinder extends Module {
          if (!s.isAir() && !s.isOf(Blocks.AMETHYST_CLUSTER)) {
             return nextZ;
          }
-         if (this.blockLight(m) != 4) {
+         if (this.blockLight(lightArrays, m) != 4) {
             return nextZ - 1;
          }
          ++nextZ;
