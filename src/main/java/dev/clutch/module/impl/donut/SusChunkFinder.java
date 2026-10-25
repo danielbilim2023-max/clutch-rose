@@ -12,16 +12,16 @@ import dev.clutch.module.Module;
 import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
+import dev.clutch.utils.misc.StickyChunkSelector;
 import dev.clutch.utils.misc.Tf;
-import dev.clutch.utils.render.ChunkFlagRenderer;
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentHashMap.KeySetView;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.minecraft.block.Block;
@@ -60,7 +60,7 @@ import net.fabricmc.api.Environment;
 @ModuleAnnotation(
    name = "Sus Chunk Finder",
    category = Category.PLAYER,
-   desc = "Finds probable base locations using plant/amethyst growth and rotated deepslate"
+   desc = "Scans every chunk around you and flags the single most suspicious one"
 )
 @Environment(EnvType.CLIENT)
 public class SusChunkFinder extends Module {
@@ -92,14 +92,18 @@ public class SusChunkFinder extends Module {
    public final ConcurrentHashMap<ChunkPos, Integer> trackedChunks = new ConcurrentHashMap<>();
    public final Set<ChunkPos> loadedChunkPositions = ConcurrentHashMap.newKeySet();
    public final Set<ChunkPos> scannedChunkPositions = ConcurrentHashMap.newKeySet();
-   public final Set<BlockPos> suspiciousDeepslateBlocks = ConcurrentHashMap.newKeySet();
    public final ConcurrentHashMap<ChunkPos, Set<BlockPos>> chunkDeepslateMap = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Integer> chunkGrowthCounts = new ConcurrentHashMap<>();
    public final ConcurrentHashMap<ChunkPos, Boolean> chunkHasFullyGrown = new ConcurrentHashMap<>();
 
+   /** Stability margin: a different chunk must be 30% hotter before the flag moves. */
+   private static final double FLAG_STABILITY_MARGIN = 1.3;
+
    private ExecutorService executor;
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
-   private final ChunkFlagRenderer flagRenderer = new ChunkFlagRenderer();
+   private final StickyChunkSelector selector = new StickyChunkSelector();
+   private volatile ChunkPos flaggedChunk;
+   private volatile int flaggedHeat;
    private int tickCounter = 0;
    private static SusChunkFinder instance;
 
@@ -131,6 +135,34 @@ public class SusChunkFinder extends Module {
       return deepPipelineCache;
    }
 
+   private static RenderLayer plateLayerCache;
+   private static RenderLayer PLATE_LAYER() {
+      if (plateLayerCache == null) {
+         plateLayerCache = RenderLayer.of(
+            "sus_chunk_plate",
+            RenderSetup.builder(PLATE_PIPELINE()).expectedBufferSize(4096).build()
+         );
+      }
+      return plateLayerCache;
+   }
+
+   private static RenderPipeline platePipelineCache;
+   private static RenderPipeline PLATE_PIPELINE() {
+      if (platePipelineCache == null) {
+         platePipelineCache = RenderPipelines.register(
+            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
+               .withLocation(Identifier.of("client", "sus_chunk_plate"))
+               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+               .withCull(false)
+               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+               .withDepthWrite(false)
+               .withBlend(BlendFunction.TRANSLUCENT)
+               .build()
+         );
+      }
+      return platePipelineCache;
+   }
+
    public static class ScanResult {
       public final int growthCount;
       public final boolean hasNaturalGrowing;
@@ -155,8 +187,17 @@ public class SusChunkFinder extends Module {
    }
 
    public boolean isFlagged(int cx, int cz) {
-      int heat = this.chunkHeatmap.getOrDefault(new ChunkPos(cx, cz), 0);
-      return heat >= Math.round(this.sensitivity.getValue());
+      ChunkPos flagged = this.flaggedChunk;
+      return flagged != null && flagged.x == cx && flagged.z == cz;
+   }
+
+   /** The single chunk currently being flagged, or {@code null}. */
+   public ChunkPos getFlaggedChunk() {
+      return this.flaggedChunk;
+   }
+
+   public int getFlaggedHeat() {
+      return this.flaggedHeat;
    }
 
    @Override
@@ -193,10 +234,12 @@ public class SusChunkFinder extends Module {
       this.trackedChunks.clear();
       this.loadedChunkPositions.clear();
       this.scannedChunkPositions.clear();
-      this.suspiciousDeepslateBlocks.clear();
       this.chunkDeepslateMap.clear();
       this.chunkGrowthCounts.clear();
       this.chunkHasFullyGrown.clear();
+      this.selector.reset();
+      this.flaggedChunk = null;
+      this.flaggedHeat = 0;
    }
 
    public void scanLoadedChunks() {
@@ -227,9 +270,66 @@ public class SusChunkFinder extends Module {
    @EventTarget
    public void onTick(EventTick event) {
       if (EventItemUse.player == null || EventItemUse.world == null) return;
-      if (++this.tickCounter % 10 == 0) {
+      this.tickCounter++;
+      if (this.tickCounter % 10 == 0) {
          this.scanLoadedChunks();
       }
+      if (this.tickCounter % 5 == 0) {
+         this.updateFlag();
+      }
+   }
+
+   /**
+    * Re-evaluates every chunk around the player and keeps exactly one flag.
+    *
+    * <p>{@link StickyChunkSelector} holds the current chunk until another one is
+    * {@code FLAG_STABILITY_MARGIN} times hotter, and equal scores break ties by distance to the
+    * player then by chunk key, so the box never flickers between equally-suspicious chunks.</p>
+    */
+   private void updateFlag() {
+      if (EventItemUse.player == null || EventItemUse.world == null) {
+         this.flaggedChunk = null;
+         return;
+      }
+
+      int minSensitivity = Math.round(this.sensitivity.getValue());
+      Map<Long, Double> scores = new HashMap<>();
+
+      for (Entry<ChunkPos, Integer> entry : this.chunkHeatmap.entrySet()) {
+         int heat = entry.getValue();
+         if (heat < minSensitivity) continue;
+         ChunkPos pos = entry.getKey();
+         if (this.isChunkTracked(pos)) continue;
+         if (!EventItemUse.world.getChunkManager().isChunkLoaded(pos.x, pos.z)) continue;
+         if (this.countLoadedNeighbors(pos) < 3) continue;
+         scores.put(pos.toLong(), (double) heat);
+      }
+
+      // The heatmap deliberately smears each chunk's evidence over the simulation distance, so a
+      // single source produces a plateau of equal scores. Break ties by the chunk's OWN evidence
+      // first (that lands on the source, not on an innocent plateau edge), then by chunk key.
+      // Nothing depends on the player's position, so the flag can never jump just from walking.
+      Comparator<Long> tieBreak = Comparator
+         .comparingLong((Long key) -> -(long) this.chunkGrowthCounts.getOrDefault(new ChunkPos(key), 0))
+         .thenComparingLong(Long::longValue);
+
+      Long best = this.selector.select(
+         scores, minSensitivity, FLAG_STABILITY_MARGIN, FLAG_STABILITY_MARGIN, minSensitivity, tieBreak
+      );
+      this.flaggedChunk = best == null ? null : new ChunkPos(best);
+      this.flaggedHeat = (int) Math.round(this.selector.score());
+   }
+
+   private int countLoadedNeighbors(ChunkPos pos) {
+      int count = 0;
+      for (int dx = -1; dx <= 1 && count < 3; dx++) {
+         for (int dz = -1; dz <= 1 && count < 3; dz++) {
+            if ((dx != 0 || dz != 0) && this.loadedChunkPositions.contains(new ChunkPos(pos.x + dx, pos.z + dz))) {
+               count++;
+            }
+         }
+      }
+      return count;
    }
 
    @EventTarget
@@ -266,10 +366,7 @@ public class SusChunkFinder extends Module {
                }
             }
          }
-         Set<BlockPos> removedDeepslate = this.chunkDeepslateMap.remove(pos);
-         if (removedDeepslate != null && !removedDeepslate.isEmpty()) {
-            this.suspiciousDeepslateBlocks.removeAll(removedDeepslate);
-         }
+         this.chunkDeepslateMap.remove(pos);
       }
    }
 
@@ -327,7 +424,7 @@ public class SusChunkFinder extends Module {
       int simDist = Math.round(this.simulationDistance.getValue());
       int previousGrowth = this.chunkGrowthCounts.getOrDefault(chunkPos, 0);
       boolean previousFullyGrown = Boolean.TRUE.equals(this.chunkHasFullyGrown.get(chunkPos));
-      Set<BlockPos> previousDeepslate = this.chunkDeepslateMap.remove(chunkPos);
+      this.chunkDeepslateMap.remove(chunkPos);
 
       if (previousGrowth > 0) {
          for (int dx = -simDist; dx <= simDist; dx++) {
@@ -344,10 +441,6 @@ public class SusChunkFinder extends Module {
                this.removeTrackedChunk(new ChunkPos(chunkPos.x + dx, chunkPos.z + dz));
             }
          }
-      }
-
-      if (previousDeepslate != null && !previousDeepslate.isEmpty()) {
-         this.suspiciousDeepslateBlocks.removeAll(previousDeepslate);
       }
 
       ScanResult result = this.scanChunkBlocks(chunkPos, chunk);
@@ -377,7 +470,6 @@ public class SusChunkFinder extends Module {
 
       if (!result.deepslatePositions.isEmpty()) {
          this.chunkDeepslateMap.put(chunkPos, result.deepslatePositions);
-         this.suspiciousDeepslateBlocks.addAll(result.deepslatePositions);
       }
    }
 
@@ -573,46 +665,43 @@ public class SusChunkFinder extends Module {
       if (EventItemUse.world == null || EventItemUse.player == null) return;
       if (EventItemUse.gameRenderer == null || EventItemUse.gameRenderer.getCamera() == null) return;
 
-      int alphaVal = Math.round(this.alpha.getValue());
-      int minSensitivity = Math.round(this.sensitivity.getValue());
-      List<ChunkFlagRenderer.ChunkRect> flagRects = new ArrayList<>();
-      for (Entry<ChunkPos, Integer> entry : this.chunkHeatmap.entrySet()) {
-         ChunkPos pos = entry.getKey();
-         if (entry.getValue() < minSensitivity || this.isChunkTracked(pos)) continue;
-         if (!EventItemUse.world.getChunkManager().isChunkLoaded(pos.x, pos.z)) continue;
-         int neighborCount = 0;
-         for (int dx = -1; dx <= 1 && neighborCount < 3; dx++) {
-            for (int dz = -1; dz <= 1 && neighborCount < 3; dz++) {
-               if ((dx != 0 || dz != 0) && this.loadedChunkPositions.contains(new ChunkPos(pos.x + dx, pos.z + dz))) {
-                  neighborCount++;
-               }
-            }
-         }
-         if (neighborCount < 3) continue;
-         flagRects.add(new ChunkFlagRenderer.ChunkRect(pos.getStartX(), pos.getStartZ(), pos.getStartX() + 16.0, pos.getStartZ() + 16.0));
-      }
-      float ry = this.renderY.getValue();
-      this.flagRenderer.render(event, flagRects, this.chunkColor.getValue(), alphaVal / 255.0f, ry, ry + 0.15);
+      ChunkPos target = this.flaggedChunk;
+      if (target == null) return;
 
-      if (this.suspiciousDeepslateBlocks.isEmpty()) return;
-      this.suspiciousDeepslateBlocks.removeIf(this::isChunkNotLoaded);
-      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
-      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
-      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
-      VertexConsumer quadConsumer = immediate.getBuffer(DEEP_LAYER());
+      int alphaVal = Math.round(this.alpha.getValue());
       int packed = this.chunkColor.getValue();
       int cr = packed >> 16 & 255;
       int cg = packed >> 8 & 255;
       int cb = packed & 255;
-      Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
-      for (BlockPos pos : this.suspiciousDeepslateBlocks) {
-         if (frustum != null && !frustum.isVisible(new Box(pos))) continue;
-         float x0 = (float) ((double) pos.getX() - cameraPos.x);
-         float y0 = (float) ((double) pos.getY() - cameraPos.y);
-         float z0 = (float) ((double) pos.getZ() - cameraPos.z);
-         drawBoxFaces(quadConsumer, matrix, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F, cr, cg, cb, alphaVal);
+      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
+      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
+
+      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+
+      // One static plate: no morphing, no sliding. It is exactly the flagged chunk.
+      float x0 = (float) ((double) target.getStartX() - cameraPos.x);
+      float z0 = (float) ((double) target.getStartZ() - cameraPos.z);
+      float x1 = x0 + 16.0F;
+      float z1 = z0 + 16.0F;
+      float y0 = (float) ((double) this.renderY.getValue() - cameraPos.y);
+      float y1 = y0 + 0.15F;
+      VertexConsumer plate = immediate.getBuffer(PLATE_LAYER());
+      drawBoxFaces(plate, matrix, x0, y0, z0, x1, y1, z1, cr, cg, cb, alphaVal);
+
+      Set<BlockPos> deepslate = this.chunkDeepslateMap.get(target);
+      if (deepslate != null && !deepslate.isEmpty()) {
+         Frustum frustum = Optimization.optFrustum ? Optimization.buildFrustum() : null;
+         VertexConsumer quads = immediate.getBuffer(DEEP_LAYER());
+         for (BlockPos pos : deepslate) {
+            if (frustum != null && !frustum.isVisible(new Box(pos))) continue;
+            float dx = (float) ((double) pos.getX() - cameraPos.x);
+            float dy = (float) ((double) pos.getY() - cameraPos.y);
+            float dz = (float) ((double) pos.getZ() - cameraPos.z);
+            drawBoxFaces(quads, matrix, dx, dy, dz, dx + 1.0F, dy + 1.0F, dz + 1.0F, cr, cg, cb, alphaVal);
+         }
       }
-      immediate.draw(DEEP_LAYER());
+
+      immediate.draw();
    }
 
    private static void drawBoxFaces(VertexConsumer b, Matrix4f m, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int bCol, int a) {
@@ -657,11 +746,6 @@ public class SusChunkFinder extends Module {
          if (address != null && address.toLowerCase().contains("donut")) return true;
       }
       return false;
-   }
-
-   public boolean isChunkNotLoaded(BlockPos pos) {
-      if (EventItemUse.world == null) return true;
-      return !EventItemUse.world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
    }
 
    public static boolean isAmethystCluster(BlockState state) {

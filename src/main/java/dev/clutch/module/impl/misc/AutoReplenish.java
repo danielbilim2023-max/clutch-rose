@@ -67,7 +67,7 @@ public final class AutoReplenish extends Module {
          ItemStack current = EventItemUse.player.getInventory().getStack(hotbarSlot);
          this.rememberManualSlotChange(hotbarSlot, current);
          ItemStack preferred = this.preferredItems[hotbarSlot];
-         if (preferred.isEmpty() || !this.isDepleted(current)) {
+         if (preferred == null || preferred.isEmpty() || !this.isDepleted(current)) {
             continue;
          }
 
@@ -98,7 +98,7 @@ public final class AutoReplenish extends Module {
          return;
       }
       ItemStack preferred = this.preferredItems[slot];
-      if (preferred.isEmpty() || !this.isSamePreferredItem(preferred, current)) {
+      if (preferred == null || preferred.isEmpty() || !this.isSamePreferredItem(preferred, current)) {
          this.preferredItems[slot] = current.copy();
       }
    }

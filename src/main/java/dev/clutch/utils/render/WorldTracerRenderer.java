@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.clutch.Client;
 import dev.clutch.module.impl.player.BlockEntityDebug;
 import dev.clutch.module.impl.player.StorageESP;
+import dev.clutch.module.impl.donut.AreaAnomalySignal;
 import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.NetheriteFinder;
@@ -98,6 +99,13 @@ public final class WorldTracerRenderer {
          if (holeEsp != null && holeEsp.isEnabled()) {
             try {
                holeEsp.render(matrices, camera);
+            } catch (RuntimeException ignored) {
+            }
+         }
+         AreaAnomalySignal areaAnomaly = AreaAnomalySignal.INSTANCE;
+         if (areaAnomaly != null && areaAnomaly.isEnabled()) {
+            try {
+               areaAnomaly.render(matrices, camera);
             } catch (RuntimeException ignored) {
             }
          }

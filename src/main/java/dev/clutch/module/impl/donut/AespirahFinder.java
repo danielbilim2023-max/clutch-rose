@@ -5,10 +5,15 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.RenderSetup;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.VertexConsumerProvider.Immediate;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.BufferAllocator;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
@@ -18,6 +23,11 @@ import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import org.joml.Matrix4f;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
+import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.vertex.VertexFormat.DrawMode;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
 import net.minecraft.network.packet.s2c.play.ChunkDataS2CPacket;
@@ -43,12 +53,15 @@ import dev.clutch.module.ModuleAnnotation;
 import dev.clutch.module.setting.BooleanSetting;
 import dev.clutch.module.setting.SliderSetting;
 import dev.clutch.utils.misc.Tf;
+import dev.clutch.utils.misc.StickyChunkSelector;
 import dev.clutch.utils.misc.Uq;
 import dev.clutch.utils.misc.Sf;
 import java.awt.Color;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -65,7 +78,7 @@ import org.slf4j.LoggerFactory;
 @ModuleAnnotation(
    name = "Sus Chunk Finder V2",
    category = Category.PLAYER,
-   desc = "Finds sus geode regions and amethyst clusters"
+   desc = "Scans every chunk around you and flags the single most suspicious geode region"
 )
 @Environment(EnvType.CLIENT)
 public class AespirahFinder extends Module {
@@ -104,7 +117,6 @@ public class AespirahFinder extends Module {
 
    private final BufferAllocator bufferAllocator = new BufferAllocator(262144);
    private int tickCounter;
-   private final ChunkFlagRenderer flagRenderer = new ChunkFlagRenderer();
    private final ChunkFlagRenderer examplePlateRenderer = new ChunkFlagRenderer();
    private long examplePlateExpiresAtMs;
    private double examplePlateX;
@@ -112,9 +124,44 @@ public class AespirahFinder extends Module {
    private double examplePlateY;
    private List<SusRegion> cachedRegions = List.of();
    private long lastRegionComputeMs;
+   private final StickyChunkSelector regionPicker = new StickyChunkSelector();
+   private volatile SusRegion selectedRegion;
+
+   /** A different region must be 30% stronger before the single flag moves. */
+   private static final double REGION_STABILITY_MARGIN = 1.3;
 
    public AespirahFinder() {
       super();
+   }
+
+   private static RenderLayer plateLayerCache;
+
+   private static RenderLayer PLATE_LAYER() {
+      if (plateLayerCache == null) {
+         plateLayerCache = RenderLayer.of(
+            "aespirah_sus_plate",
+            RenderSetup.builder(PLATE_PIPELINE()).expectedBufferSize(4096).build()
+         );
+      }
+      return plateLayerCache;
+   }
+
+   private static RenderPipeline platePipelineCache;
+
+   private static RenderPipeline PLATE_PIPELINE() {
+      if (platePipelineCache == null) {
+         platePipelineCache = RenderPipelines.register(
+            RenderPipeline.builder(new Snippet[]{RenderPipelines.POSITION_COLOR_SNIPPET})
+               .withLocation(Identifier.of("client", "aespirah_sus_plate"))
+               .withVertexFormat(VertexFormats.POSITION_COLOR, DrawMode.QUADS)
+               .withCull(false)
+               .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+               .withDepthWrite(false)
+               .withBlend(BlendFunction.TRANSLUCENT)
+               .build()
+         );
+      }
+      return platePipelineCache;
    }
 
    public int getEffectiveScanRadius() {
@@ -143,7 +190,8 @@ public class AespirahFinder extends Module {
       this.notifiedChunks.clear();
       this.confirmStreak.clear();
       this.examplePlateExpiresAtMs = 0L;
-      this.flagRenderer.clear();
+      this.regionPicker.reset();
+      this.selectedRegion = null;
       this.examplePlateRenderer.clear();
       this.tickCounter = 0;
       this.enqueueFullScan();
@@ -154,7 +202,8 @@ public class AespirahFinder extends Module {
    protected void onDisable() {
       super.onDisable();
       this.examplePlateExpiresAtMs = 0L;
-      this.flagRenderer.clear();
+      this.regionPicker.reset();
+      this.selectedRegion = null;
       this.examplePlateRenderer.clear();
       this.scanQueue.clear();
       this.queuedChunks.clear();
@@ -304,13 +353,28 @@ public class AespirahFinder extends Module {
       if (now - this.lastRegionComputeMs >= 150L) {
          this.lastRegionComputeMs = now;
          this.cachedRegions = this.calculateSusRegions();
+         this.updateSelectedRegion();
       }
 
-      List<ChunkFlagRenderer.ChunkRect> flagRects = new ArrayList<>(this.cachedRegions.size());
-      for (SusRegion region : this.cachedRegions) {
-         flagRects.add(new ChunkFlagRenderer.ChunkRect(region.minBlockX(), region.minBlockZ(), region.maxBlockX(), region.maxBlockZ()));
+      SusRegion target = this.selectedRegion;
+      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
+      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
+      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
+
+      // One static plate: no morphing, no sliding, exactly the selected region.
+      if (target != null) {
+         int packed = this.susColor.getValue();
+         int alpha = Math.round(this.susOpacity.getValue() * 255.0F);
+         float x0 = (float) (target.minBlockX() - cameraPos.x);
+         float z0 = (float) (target.minBlockZ() - cameraPos.z);
+         float x1 = (float) (target.maxBlockX() - cameraPos.x);
+         float z1 = (float) (target.maxBlockZ() - cameraPos.z);
+         float y0 = (float) (63.0 - cameraPos.y);
+         float y1 = y0 + 0.05F;
+         VertexConsumer plate = immediate.getBuffer(PLATE_LAYER());
+         drawBoxFaces(plate, matrix, x0, y0, z0, x1, y1, z1,
+            packed >> 16 & 255, packed >> 8 & 255, packed & 255, alpha);
       }
-      this.flagRenderer.render(event, flagRects, this.susColor.getValue(), this.susOpacity.getValue(), 63.0, 63.05);
 
       if (this.examplePlateExpiresAtMs != 0L && now >= this.examplePlateExpiresAtMs) {
          this.examplePlateExpiresAtMs = 0L;
@@ -325,15 +389,15 @@ public class AespirahFinder extends Module {
       this.examplePlateRenderer.render(event, exampleRects, this.susColor.getValue(),
          this.susOpacity.getValue(), this.examplePlateY, this.examplePlateY + 0.05);
 
-      Immediate immediate = VertexConsumerProvider.immediate(this.bufferAllocator);
-      Matrix4f matrix = event.getMatrixStack().peek().getPositionMatrix();
-      Vec3d cameraPos = EventItemUse.gameRenderer.getCamera().getCameraPos();
       VertexConsumer consumer = immediate.getBuffer(RenderLayers.debugFilledBox());
 
-      if (!this.foundPositions.isEmpty() && this.renderClusters.getValue()) {
+      // Cluster boxes are limited to the flagged region so the screen stays readable.
+      if (target != null && !this.foundPositions.isEmpty() && this.renderClusters.getValue()) {
          int thresh = Math.max(6, Math.round(this.threshold.getValue()));
          for (Map.Entry<ChunkPos, Set<BlockPos>> entry : this.foundPositions.entrySet()) {
             ChunkPos pos = entry.getKey();
+            if (pos.x < target.minChunkX || pos.x > target.maxChunkX
+               || pos.z < target.minChunkZ || pos.z > target.maxChunkZ) continue;
             int hits = this.geodeChunkHits.getOrDefault(pos, 0);
             Set<BlockPos> set = entry.getValue();
             if ((!this.markedChunks.contains(pos) && hits < thresh) || set == null || set.isEmpty()) continue;
@@ -350,7 +414,27 @@ public class AespirahFinder extends Module {
          }
       }
 
-      immediate.draw(RenderLayers.debugFilledBox());
+      immediate.draw();
+   }
+
+   /**
+    * Keeps one region flagged. Regions are recomputed a few times per second, so the selector is
+    * keyed by the region's min chunk; the same region keeps winning across recomputes, and a
+    * different one has to be {@code REGION_STABILITY_MARGIN} stronger to take over.
+    */
+   private void updateSelectedRegion() {
+      Map<Long, Double> scores = new HashMap<>();
+      Map<Long, SusRegion> byKey = new HashMap<>();
+      for (SusRegion region : this.cachedRegions) {
+         long key = ChunkPos.toLong(region.minChunkX, region.minChunkZ);
+         scores.put(key, (double) region.score);
+         byKey.put(key, region);
+      }
+
+      Long best = this.regionPicker.select(
+         scores, 0.0, 1.0, REGION_STABILITY_MARGIN, 0.0, Comparator.comparingLong(Long::longValue)
+      );
+      this.selectedRegion = best == null ? null : byKey.get(best);
    }
 
    private void startExamplePlate() {
@@ -448,10 +532,12 @@ public class AespirahFinder extends Module {
 
       List<int[]> candidateBoxes = new ArrayList<>();
       List<Integer> geodeCounts = new ArrayList<>();
+      List<Integer> candidateScores = new ArrayList<>();
       if (grownCount == 1) {
          GeodeStructure g = grownList.get(0);
          candidateBoxes.add(new int[]{g.centerCx - susRad, g.centerCz - susRad, g.centerCx + susRad, g.centerCz + susRad});
          geodeCounts.add(1);
+         candidateScores.add(g.totalHits + g.totalVisibleBudding);
       } else {
          boolean[][] adj = new boolean[grownCount][grownCount];
          for (int i = 0; i < grownCount; ++i) {
@@ -486,6 +572,12 @@ public class AespirahFinder extends Module {
             if (minX > maxX || minZ > maxZ) continue;
             candidateBoxes.add(new int[]{minX, minZ, maxX, maxZ});
             geodeCounts.add(set.size());
+            int score = 0;
+            for (int idx : set) {
+               GeodeStructure member = grownList.get(idx);
+               score += member.totalHits + member.totalVisibleBudding;
+            }
+            candidateScores.add(score);
             handled.addAll(set);
          }
          for (int i = 0; i < grownCount; ++i) {
@@ -493,6 +585,7 @@ public class AespirahFinder extends Module {
             GeodeStructure g = grownList.get(i);
             candidateBoxes.add(new int[]{g.centerCx - susRad, g.centerCz - susRad, g.centerCx + susRad, g.centerCz + susRad});
             geodeCounts.add(1);
+            candidateScores.add(g.totalHits + g.totalVisibleBudding);
          }
       }
 
@@ -505,6 +598,7 @@ public class AespirahFinder extends Module {
          int maxX = box[2];
          int maxZ = box[3];
          int count = geodeCounts.get(i);
+         int score = candidateScores.get(i);
          int width = maxX - minX + 1;
          int height = maxZ - minZ + 1;
          if (width <= 0 || height <= 0) continue;
@@ -520,7 +614,7 @@ public class AespirahFinder extends Module {
          if (overlappingUngrown.isEmpty()) {
             String key = minX + ":" + minZ + ":" + maxX + ":" + maxZ;
             if (!regionKeys.add(key)) continue;
-            regions.add(new SusRegion(minX, minZ, maxX, maxZ, count, susRad));
+            regions.add(new SusRegion(minX, minZ, maxX, maxZ, count, susRad, score));
             continue;
          }
          boolean[][] grid = new boolean[width][height];
@@ -543,7 +637,7 @@ public class AespirahFinder extends Module {
          if (validCount == 0) {
             String key = minX + ":" + minZ + ":" + maxX + ":" + maxZ;
             if (!regionKeys.add(key)) continue;
-            regions.add(new SusRegion(minX, minZ, maxX, maxZ, count, susRad));
+            regions.add(new SusRegion(minX, minZ, maxX, maxZ, count, susRad, score));
             continue;
          }
          for (int gz = 0; gz < height; ++gz) {
@@ -573,7 +667,7 @@ public class AespirahFinder extends Module {
                int rMaxZ = minZ + gz + rectH - 1;
                String key = rMinX + ":" + rMinZ + ":" + rMaxX + ":" + rMaxZ;
                if (!regionKeys.add(key)) continue;
-               regions.add(new SusRegion(rMinX, rMinZ, rMaxX, rMaxZ, count, susRad));
+               regions.add(new SusRegion(rMinX, rMinZ, rMaxX, rMaxZ, count, susRad, score));
             }
          }
       }
@@ -817,13 +911,18 @@ public class AespirahFinder extends Module {
 
    private int blockLight(Long2ObjectOpenHashMap<ChunkNibbleArray> arrays, BlockPos pos) {
       if (arrays != null) {
-         int sectionX = pos.getX() >> 4;
-         int sectionY = pos.getY() >> 4;
-         int sectionZ = pos.getZ() >> 4;
-         long sectionKey = ChunkSectionPos.asLong(sectionX, sectionY, sectionZ);
-         ChunkNibbleArray array = arrays.get(sectionKey);
-         if (array != null && !array.isArrayUninitialized()) {
-            return array.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+         try {
+            int sectionX = pos.getX() >> 4;
+            int sectionY = pos.getY() >> 4;
+            int sectionZ = pos.getZ() >> 4;
+            long sectionKey = ChunkSectionPos.asLong(sectionX, sectionY, sectionZ);
+            ChunkNibbleArray array = arrays.get(sectionKey);
+            if (array != null && !array.isArrayUninitialized()) {
+               return array.get(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+            }
+         } catch (Throwable ignored) {
+            // Fastutil maps are not thread-safe: the light engine can resize this map while the
+            // scan worker reads it. Fall back to the world query below instead of crashing.
          }
       }
       try {
@@ -1302,14 +1401,17 @@ public class AespirahFinder extends Module {
       public final int minChunkX, minChunkZ, maxChunkX, maxChunkZ;
       public final int geodeCount;
       public final int radiusUsed;
+      /** Evidence strength: total amethyst hits + visible budding blocks behind this region. */
+      public final int score;
 
-      public SusRegion(int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ, int geodeCount, int radiusUsed) {
+      public SusRegion(int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ, int geodeCount, int radiusUsed, int score) {
          this.minChunkX = minChunkX;
          this.minChunkZ = minChunkZ;
          this.maxChunkX = maxChunkX;
          this.maxChunkZ = maxChunkZ;
          this.geodeCount = geodeCount;
          this.radiusUsed = radiusUsed;
+         this.score = score;
       }
 
       public double minBlockX() {
