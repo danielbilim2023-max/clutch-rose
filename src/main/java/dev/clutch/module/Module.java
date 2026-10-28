@@ -74,6 +74,9 @@ public abstract class Module implements IMinecraft {
                }
 
                ClientUtil.playSound_wav(v3, InterFace.getInstance().volume.getValue());
+               if (InterFace.getInstance().notifyModules.getValue()) {
+                  dev.clutch.module.impl.display.hud.Notifications.module(this.getName(), true);
+               }
             }
          } else {
             this.m217();
@@ -90,6 +93,9 @@ public abstract class Module implements IMinecraft {
                }
 
                ClientUtil.playSound_wav(v6, InterFace.getInstance().volume.getValue());
+               if (InterFace.getInstance().notifyModules.getValue()) {
+                  dev.clutch.module.impl.display.hud.Notifications.module(this.getName(), false);
+               }
             }
          }
       }

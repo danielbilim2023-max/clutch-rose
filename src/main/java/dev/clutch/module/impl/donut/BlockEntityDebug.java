@@ -25,6 +25,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.chunk.ChunkSection;
 import net.minecraft.world.chunk.WorldChunk;
 import dev.clutch.event.EventTarget;
+import dev.clutch.event.impl.EventBlockUpdate;
 import dev.clutch.event.impl.EventChunkUnload;
 import dev.clutch.module.Category;
 import dev.clutch.module.Module;
@@ -41,9 +42,19 @@ public class BlockEntityDebug extends Module {
       Blocks.SPAWNER, Blocks.OBSERVER, Blocks.REDSTONE_WIRE, Blocks.REPEATER,
       Blocks.COMPARATOR, Blocks.REDSTONE_TORCH, Blocks.REDSTONE_WALL_TORCH,
       Blocks.REDSTONE_LAMP, Blocks.STICKY_PISTON, Blocks.PISTON, Blocks.DETECTOR_RAIL,
-      Blocks.ACTIVATOR_RAIL, Blocks.POWERED_RAIL, Blocks.CHEST, Blocks.HOPPER,
-      Blocks.BARREL, Blocks.DROPPER, Blocks.DISPENSER, Blocks.SMOKER, Blocks.BLAST_FURNACE,
-      Blocks.FURNACE, Blocks.BEACON, Blocks.GILDED_BLACKSTONE, Blocks.NETHERITE_BLOCK,
+      Blocks.ACTIVATOR_RAIL, Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.ENDER_CHEST,
+      Blocks.HOPPER, Blocks.BARREL, Blocks.DROPPER, Blocks.DISPENSER, Blocks.SMOKER,
+      Blocks.BLAST_FURNACE, Blocks.FURNACE, Blocks.ENCHANTING_TABLE, Blocks.BEACON,
+      Blocks.GILDED_BLACKSTONE, Blocks.NETHERITE_BLOCK,
+      Blocks.SHULKER_BOX, Blocks.WHITE_SHULKER_BOX, Blocks.ORANGE_SHULKER_BOX,
+      Blocks.MAGENTA_SHULKER_BOX, Blocks.LIGHT_BLUE_SHULKER_BOX, Blocks.YELLOW_SHULKER_BOX,
+      Blocks.LIME_SHULKER_BOX, Blocks.PINK_SHULKER_BOX, Blocks.GRAY_SHULKER_BOX,
+      Blocks.LIGHT_GRAY_SHULKER_BOX, Blocks.CYAN_SHULKER_BOX, Blocks.PURPLE_SHULKER_BOX,
+      Blocks.BLUE_SHULKER_BOX, Blocks.BROWN_SHULKER_BOX, Blocks.GREEN_SHULKER_BOX,
+      Blocks.RED_SHULKER_BOX, Blocks.BLACK_SHULKER_BOX,
+      Blocks.COPPER_CHEST, Blocks.EXPOSED_COPPER_CHEST, Blocks.WEATHERED_COPPER_CHEST,
+      Blocks.OXIDIZED_COPPER_CHEST, Blocks.WAXED_COPPER_CHEST, Blocks.WAXED_EXPOSED_COPPER_CHEST,
+      Blocks.WAXED_WEATHERED_COPPER_CHEST, Blocks.WAXED_OXIDIZED_COPPER_CHEST,
       Blocks.ANCIENT_DEBRIS, Blocks.TNT, Blocks.NETHER_PORTAL, Blocks.END_PORTAL_FRAME,
       Blocks.GLASS, Blocks.TINTED_GLASS,
       Blocks.WHITE_STAINED_GLASS, Blocks.ORANGE_STAINED_GLASS, Blocks.MAGENTA_STAINED_GLASS,
@@ -131,6 +142,15 @@ public class BlockEntityDebug extends Module {
 
    public void onChunkDataPost(int chunkX, int chunkZ) {
       this.submitScan(chunkX, chunkZ);
+   }
+
+   @EventTarget
+   public void onBlockUpdate(EventBlockUpdate event) {
+      if (event.getPos() == null) return;
+      if (event.getOldState() != null && SUSPICIOUS.contains(event.getOldState().getBlock())
+         || event.getNewState() != null && SUSPICIOUS.contains(event.getNewState().getBlock())) {
+         this.submitScan(event.getPos().getX() >> 4, event.getPos().getZ() >> 4);
+      }
    }
 
    /** Drop everything in a chunk once it leaves render distance so nothing lingers in the distance. */
@@ -312,9 +332,13 @@ public class BlockEntityDebug extends Module {
          case "minecraft:ender_chest" -> 0x7500FF;
          case "minecraft:spawner", "minecraft:mob_spawner" -> 0x8A7EA6;
          case "minecraft:shulker_box" -> 0x86009E;
-         case "minecraft:furnace" -> 0x7D7D7D;
+         case "minecraft:furnace", "minecraft:blast_furnace", "minecraft:smoker" -> 0x7D7D7D;
          case "minecraft:barrel" -> 0xFF8C8C;
          case "minecraft:enchanting_table" -> 0x5050FF;
+         case "minecraft:copper_chest", "minecraft:exposed_copper_chest",
+              "minecraft:weathered_copper_chest", "minecraft:oxidized_copper_chest",
+              "minecraft:waxed_copper_chest", "minecraft:waxed_exposed_copper_chest",
+              "minecraft:waxed_weathered_copper_chest", "minecraft:waxed_oxidized_copper_chest" -> 0xC77B4A;
          case "minecraft:piston" -> 0x23E200;
          default -> 0xFFFFFF;
       };

@@ -146,60 +146,11 @@ public abstract class HeldItemRendererMixin {
       return GuiCheckBox.getInstance().isActive() || original;
    }
 
-   @ModifyArg(
-      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
-      at = @At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
-         ordinal = 0
-      ),
-      index = 5
-   )
-   private ItemStack clutch$useEditorMainHandItem(ItemStack original) {
-      if (!GuiCheckBox.getInstance().isActive()) {
-         return original;
-      } else {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         return player == null ? original : GuiCheckBox.getInstance().previewStackFor(player.getMainArm());
-      }
-   }
-
-   @ModifyArg(
-      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
-      at = @At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
-         ordinal = 0
-      ),
-      index = 6
-   )
-   private float clutch$fixEquipProgressForAutoTool(float original) {
-      return original;
-   }
-
    @Inject(
       method = {"method_3220"},
       at = {@At("TAIL")}
    )
    private void clutch$keepEquipProgressOnSilentAutoTool(CallbackInfo ci) {
-   }
-
-   @ModifyArg(
-      method = {"renderItem(FLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/network/ClientPlayerEntity;I)V"},
-      at = @At(
-         value = "INVOKE",
-         target = "Lnet/minecraft/class_759;method_3228(Lnet/minecraft/class_742;FFLnet/minecraft/class_1268;FLnet/minecraft/class_1799;FLnet/minecraft/class_4587;Lnet/minecraft/class_11659;I)V",
-         ordinal = 1
-      ),
-      index = 5
-   )
-   private ItemStack clutch$useEditorOffHandItem(ItemStack original) {
-      if (!GuiCheckBox.getInstance().isActive()) {
-         return original;
-      } else {
-         ClientPlayerEntity player = MinecraftClient.getInstance().player;
-         return player == null ? original : GuiCheckBox.getInstance().previewStackFor(player.getMainArm().getOpposite());
-      }
    }
 
    @Inject(

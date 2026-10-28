@@ -24,11 +24,29 @@ public class GpsCommand extends Command implements IMinecraft {
    private static final Identifier ARROW_TEX = Identifier.of("client", "textures/arrow.png");
    private Vector2f f1 = null;
    private static final float SIZE = 20.0F;
+   public static GpsCommand INSTANCE;
+   /** When true the legacy floating arrow is hidden and the new HUD element draws it instead. */
+   public static boolean hudMode;
+
+   public boolean hasTarget() {
+      return this.f1 != null;
+   }
+
+   public float targetX() {
+      return this.f1 == null ? 0.0F : this.f1.x;
+   }
+
+   public float targetZ() {
+      return this.f1 == null ? 0.0F : this.f1.y;
+   }
 
    @EventTarget(
       priority = -500
    )
    public void onDisplay(EventReceivePacket e) {
+      if (hudMode) {
+         return;
+      }
       if (EventItemUse.player != null && EventItemUse.world != null) {
          if (this.f1 != null) {
             if (!EventItemUse.options.hudHidden) {
@@ -132,6 +150,7 @@ public class GpsCommand extends Command implements IMinecraft {
          ".gps <set|off> <x> <z>",
          "On-screen arrow leading to coordinates"
       );
+      INSTANCE = this;
       Client.eventHandler().subscribe(this);
    }
 

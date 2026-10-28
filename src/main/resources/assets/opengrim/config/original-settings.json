@@ -1,0 +1,4729 @@
+{
+ "source": "analysis/specs/registry.tsv + analysis/traces/2026-10-26/settings-oracle.jsonl",
+ "modules": {
+  "cP": {
+   "class": "sixtwo.cP",
+   "name": "Trajectories",
+   "settings": [
+    {
+     "name": "Line Color",
+     "type": "cG"
+    },
+    {
+     "name": "Box Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Box Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled Box",
+     "type": "cJ"
+    }
+   ]
+  },
+  "cQ": {
+   "class": "sixtwo.cQ",
+   "name": "Swing Animations",
+   "settings": [
+    {
+     "name": "Edit Animation",
+     "type": "cI"
+    }
+   ]
+  },
+  "cR": {
+   "class": "sixtwo.cR",
+   "name": "Particles",
+   "settings": [
+    {
+     "name": "Particles",
+     "type": "ct"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Physics",
+     "type": "ct"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Amount",
+     "type": "cC"
+    },
+    {
+     "name": "Add on",
+     "type": "cv"
+    },
+    {
+     "name": "Glow",
+     "type": "cJ"
+    }
+   ]
+  },
+  "cS": {
+   "class": "sixtwo.cS",
+   "name": "China Hat",
+   "settings": [
+    {
+     "name": "Show For",
+     "type": "cv"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Gradient Speed",
+     "type": "cC"
+    }
+   ]
+  },
+  "cT": {
+   "class": "sixtwo.cT",
+   "name": "Pop Chams",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Time To Disappear",
+     "type": "cC"
+    },
+    {
+     "name": "Fly Speed",
+     "type": "cC"
+    }
+   ]
+  },
+  "cU": {
+   "class": "sixtwo.cU",
+   "name": "Trails",
+   "settings": [
+    {
+     "name": "Show For",
+     "type": "cv"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Length",
+     "type": "cC"
+    },
+    {
+     "name": "Gradient Speed",
+     "type": "cC"
+    }
+   ]
+  },
+  "cV": {
+   "class": "sixtwo.cV",
+   "name": "Skeleton ESP",
+   "settings": [
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Line Width",
+     "type": "cC"
+    }
+   ]
+  },
+  "cW": {
+   "class": "sixtwo.cW",
+   "name": "Trap ESP",
+   "settings": [
+    {
+     "name": "Scan For",
+     "type": "cv"
+    },
+    {
+     "name": "Minimal Count",
+     "type": "cC"
+    },
+    {
+     "name": "Cluster Radius",
+     "type": "cC"
+    },
+    {
+     "name": "Range",
+     "type": "cC"
+    }
+   ]
+  },
+  "cX": {
+   "class": "sixtwo.cX",
+   "name": "Fake Player",
+   "settings": [
+    {
+     "name": "Name",
+     "type": "cy"
+    },
+    {
+     "name": "Copy Inventory",
+     "type": "cJ"
+    }
+   ]
+  },
+  "cY": {
+   "class": "sixtwo.cY",
+   "name": "Shield Status",
+   "settings": [
+    {
+     "name": "Only Self",
+     "type": "cJ"
+    },
+    {
+     "name": "Color Transition",
+     "type": "cJ"
+    },
+    {
+     "name": "Enabled Color",
+     "type": "cG"
+    },
+    {
+     "name": "Using Color",
+     "type": "cG"
+    },
+    {
+     "name": "Disabled Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "cZ": {
+   "class": "sixtwo.cZ",
+   "name": "Soul Effects",
+   "settings": [
+    {
+     "name": "Primary",
+     "type": "cG"
+    },
+    {
+     "name": "Glow",
+     "type": "cG"
+    },
+    {
+     "name": "Behind Walls",
+     "type": "cJ"
+    },
+    {
+     "name": "Particle Count",
+     "type": "cC"
+    },
+    {
+     "name": "Duration",
+     "type": "cC"
+    },
+    {
+     "name": "Dispersion",
+     "type": "cC"
+    },
+    {
+     "name": "Radius",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Radius",
+     "type": "cC"
+    }
+   ]
+  },
+  "dA": {
+   "class": "sixtwo.dA",
+   "name": "Elytra Target",
+   "settings": [
+    {
+     "name": "Follow Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Firework Use Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Firework Cooldown",
+     "type": "cC"
+    },
+    {
+     "name": "Firework Key",
+     "type": "cD"
+    },
+    {
+     "name": "Elytra Bounce",
+     "type": "cJ"
+    },
+    {
+     "name": "Overshoot",
+     "type": "cJ"
+    },
+    {
+     "name": "Overshoot Value",
+     "type": "cC"
+    }
+   ]
+  },
+  "dB": {
+   "class": "sixtwo.dB",
+   "name": "Full Bright",
+   "settings": []
+  },
+  "dC": {
+   "class": "sixtwo.dC",
+   "name": "View Model",
+   "settings": [
+    {
+     "name": "Work On Items",
+     "type": "cJ"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Main Position X",
+     "type": "cC"
+    },
+    {
+     "name": "Main Position Y",
+     "type": "cC"
+    },
+    {
+     "name": "Main Position Z",
+     "type": "cC"
+    },
+    {
+     "name": "Main Rotation X",
+     "type": "cC"
+    },
+    {
+     "name": "Main Rotation Y",
+     "type": "cC"
+    },
+    {
+     "name": "Main Rotation Z",
+     "type": "cC"
+    },
+    {
+     "name": "Off Position X",
+     "type": "cC"
+    },
+    {
+     "name": "Off Position Y",
+     "type": "cC"
+    },
+    {
+     "name": "Off Position Z",
+     "type": "cC"
+    },
+    {
+     "name": "Off Rotation X",
+     "type": "cC"
+    },
+    {
+     "name": "Off Rotation Y",
+     "type": "cC"
+    },
+    {
+     "name": "Off Rotation Z",
+     "type": "cC"
+    },
+    {
+     "name": "Work On Arm",
+     "type": "cJ"
+    },
+    {
+     "name": "Arm Position X",
+     "type": "cC"
+    },
+    {
+     "name": "Arm Position Y",
+     "type": "cC"
+    },
+    {
+     "name": "Arm Position Z",
+     "type": "cC"
+    },
+    {
+     "name": "Arm Rotation X",
+     "type": "cC"
+    },
+    {
+     "name": "Arm Rotation Y",
+     "type": "cC"
+    },
+    {
+     "name": "Arm Rotation Z",
+     "type": "cC"
+    }
+   ]
+  },
+  "dD": {
+   "class": "sixtwo.dD",
+   "name": "Item Frame Blocker",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    }
+   ]
+  },
+  "dE": {
+   "class": "sixtwo.dE",
+   "name": "Spammer",
+   "settings": [
+    {
+     "name": "Message Count",
+     "type": "cC"
+    },
+    {
+     "name": "Message 1",
+     "type": "cy"
+    },
+    {
+     "name": "Message 2",
+     "type": "cy"
+    },
+    {
+     "name": "Message 3",
+     "type": "cy"
+    },
+    {
+     "name": "Message 4",
+     "type": "cy"
+    },
+    {
+     "name": "Message 5",
+     "type": "cy"
+    },
+    {
+     "name": "Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Disable On Leave",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable On Disconnect",
+     "type": "cJ"
+    },
+    {
+     "name": "Randomize",
+     "type": "cJ"
+    },
+    {
+     "name": "Auto Split Messages",
+     "type": "cJ"
+    },
+    {
+     "name": "Split Length",
+     "type": "cC"
+    },
+    {
+     "name": "Split Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Bypass Anti Spam",
+     "type": "cJ"
+    },
+    {
+     "name": "Include Uppercase Characters",
+     "type": "cJ"
+    },
+    {
+     "name": "Length",
+     "type": "cC"
+    }
+   ]
+  },
+  "dF": {
+   "class": "sixtwo.dF",
+   "name": "Lever Replace",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Allowed Items",
+     "type": "cK"
+    },
+    {
+     "name": "Block To Replace",
+     "type": "ct"
+    }
+   ]
+  },
+  "dG": {
+   "class": "sixtwo.dG",
+   "name": "Anti Trap",
+   "settings": [
+    {
+     "name": "Hide",
+     "type": "cv"
+    }
+   ]
+  },
+  "dH": {
+   "class": "sixtwo.dH",
+   "name": "No Sign Screen",
+   "settings": []
+  },
+  "dI": {
+   "class": "sixtwo.dI",
+   "name": "Nuker",
+   "settings": [
+    {
+     "name": "Blocks",
+     "type": "cK"
+    },
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Block To Mine",
+     "type": "ct"
+    },
+    {
+     "name": "Selection Key",
+     "type": "cD"
+    },
+    {
+     "name": "Mining Speed",
+     "type": "ct"
+    },
+    {
+     "name": "Options",
+     "type": "cv"
+    },
+    {
+     "name": "Render Block",
+     "type": "cJ"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Mine In Screens",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dJ": {
+   "class": "sixtwo.dJ",
+   "name": "Mouse Tweaks",
+   "settings": [
+    {
+     "name": "RMB Tweak",
+     "type": "cJ"
+    },
+    {
+     "name": "LMB Tweak With Item",
+     "type": "cJ"
+    },
+    {
+     "name": "LMB Tweak Without Item",
+     "type": "cJ"
+    },
+    {
+     "name": "Wheel Tweak",
+     "type": "cJ"
+    },
+    {
+     "name": "Wheel Search Order",
+     "type": "ct"
+    },
+    {
+     "name": "Wheel Scroll Direction",
+     "type": "ct"
+    },
+    {
+     "name": "Scroll Item Scaling",
+     "type": "ct"
+    }
+   ]
+  },
+  "dK": {
+   "class": "sixtwo.dK",
+   "name": "Auto Lever Replace",
+   "settings": [
+    {
+     "name": "Work With",
+     "type": "cv"
+    },
+    {
+     "name": "Ignore Walls",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dL": {
+   "class": "sixtwo.dL",
+   "name": "No Entity Clip",
+   "settings": [
+    {
+     "name": "Only With Pickaxe",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dM": {
+   "class": "sixtwo.dM",
+   "name": "Auto Market",
+   "settings": [
+    {
+     "name": "State Key",
+     "type": "cD"
+    },
+    {
+     "name": "Add Rule Key",
+     "type": "cD"
+    },
+    {
+     "name": "Edit Market",
+     "type": "cI"
+    }
+   ]
+  },
+  "dN": {
+   "class": "sixtwo.dN",
+   "name": "Slot Lock",
+   "settings": [
+    {
+     "name": "Locked Slots",
+     "type": "cz"
+    }
+   ]
+  },
+  "dO": {
+   "class": "sixtwo.dO",
+   "name": "Hotbar Restorer",
+   "settings": [
+    {
+     "name": "Save Key",
+     "type": "cD"
+    },
+    {
+     "name": "Load Key",
+     "type": "cD"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Restore Replacement",
+     "type": "cJ"
+    },
+    {
+     "name": "Delay",
+     "type": "cC"
+    }
+   ]
+  },
+  "dP": {
+   "class": "sixtwo.dP",
+   "name": "Block Piercer",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Allowed Blocks",
+     "type": "cK"
+    }
+   ]
+  },
+  "dQ": {
+   "class": "sixtwo.dQ",
+   "name": "Hit Sounds",
+   "settings": [
+    {
+     "name": "Hit Sound",
+     "type": "ct"
+    },
+    {
+     "name": "Volume",
+     "type": "ct"
+    },
+    {
+     "name": "Sound Volume",
+     "type": "cC"
+    },
+    {
+     "name": "Cancel Original Sound",
+     "type": "cJ"
+    },
+    {
+     "name": "Sound URL",
+     "type": "cy"
+    }
+   ]
+  },
+  "dR": {
+   "class": "sixtwo.dR",
+   "name": "Click Action",
+   "settings": [
+    {
+     "name": "Pearl Key",
+     "type": "cD"
+    },
+    {
+     "name": "Firework Key",
+     "type": "cD"
+    },
+    {
+     "name": "Potion Key",
+     "type": "cD"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "dS": {
+   "class": "sixtwo.dS",
+   "name": "Hand No Clip",
+   "settings": [
+    {
+     "name": "Ignore",
+     "type": "ct"
+    },
+    {
+     "name": "Work On",
+     "type": "cv"
+    },
+    {
+     "name": "Blocks",
+     "type": "cK"
+    }
+   ]
+  },
+  "dT": {
+   "class": "sixtwo.dT",
+   "name": "Multi Task",
+   "settings": []
+  },
+  "dU": {
+   "class": "sixtwo.dU",
+   "name": "Auto Fish",
+   "settings": [
+    {
+     "name": "Anti Break",
+     "type": "cJ"
+    },
+    {
+     "name": "Auto Cast",
+     "type": "cJ"
+    },
+    {
+     "name": "Recast Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Catch Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Throw Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Splash Detection Range",
+     "type": "cJ"
+    },
+    {
+     "name": "Splash Detection ",
+     "type": "cC"
+    },
+    {
+     "name": "In Gui",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dV": {
+   "class": "sixtwo.dV",
+   "name": "Custom FOV",
+   "settings": [
+    {
+     "name": "FOV",
+     "type": "cC"
+    }
+   ]
+  },
+  "dW": {
+   "class": "sixtwo.dW",
+   "name": "Freecam",
+   "settings": [
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Rotate",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable on Damage",
+     "type": "cJ"
+    },
+    {
+     "name": "Render Hand",
+     "type": "cJ"
+    },
+    {
+     "name": "Position Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Position Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "dX": {
+   "class": "sixtwo.dX",
+   "name": "No Miss Delay",
+   "settings": []
+  },
+  "dY": {
+   "class": "sixtwo.dY",
+   "name": "Anti Invisible",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    }
+   ]
+  },
+  "dZ": {
+   "class": "sixtwo.dZ",
+   "name": "Fast Place",
+   "settings": [
+    {
+     "name": "Blocks",
+     "type": "cJ"
+    },
+    {
+     "name": "Items",
+     "type": "cJ"
+    },
+    {
+     "name": "Only For Valid Blocks",
+     "type": "cJ"
+    },
+    {
+     "name": "Valid Blocks",
+     "type": "cK"
+    },
+    {
+     "name": "Right Click Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Only If You Can Place",
+     "type": "cJ"
+    },
+    {
+     "name": "Only For Slots",
+     "type": "cJ"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    }
+   ]
+  },
+  "da": {
+   "class": "sixtwo.da",
+   "name": "Sound ESP",
+   "settings": [
+    {
+     "name": "Time Before Disappear",
+     "type": "cC"
+    },
+    {
+     "name": "Quantity Limit",
+     "type": "cC"
+    },
+    {
+     "name": "Max Distance",
+     "type": "cC"
+    }
+   ]
+  },
+  "db": {
+   "class": "sixtwo.db",
+   "name": "Jump Circle",
+   "settings": [
+    {
+     "name": "Circle Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Only Self",
+     "type": "cJ"
+    },
+    {
+     "name": "Circle Color",
+     "type": "cG"
+    },
+    {
+     "name": "Circle Texture",
+     "type": "ct"
+    },
+    {
+     "name": "Texture URL",
+     "type": "cy"
+    }
+   ]
+  },
+  "dc": {
+   "class": "sixtwo.dc",
+   "name": "Hit Particles",
+   "settings": [
+    {
+     "name": "Particles",
+     "type": "ct"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Physics",
+     "type": "ct"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Amount",
+     "type": "cC"
+    },
+    {
+     "name": "Time Before Disappear",
+     "type": "cC"
+    },
+    {
+     "name": "Only Self",
+     "type": "cJ"
+    },
+    {
+     "name": "Rotation Angle",
+     "type": "cA"
+    },
+    {
+     "name": "Rotation Speed",
+     "type": "cA"
+    },
+    {
+     "name": "Glow",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dd": {
+   "class": "sixtwo.dd",
+   "name": "Block ESP",
+   "settings": [
+    {
+     "name": "Blocks To Highlight",
+     "type": "cK"
+    },
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Tracers",
+     "type": "cJ"
+    },
+    {
+     "name": "Tracers Width",
+     "type": "cC"
+    }
+   ]
+  },
+  "de": {
+   "class": "sixtwo.de",
+   "name": "Hand Chams",
+   "settings": [
+    {
+     "name": "Effect",
+     "type": "ct"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Color Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Second Color",
+     "type": "cG"
+    },
+    {
+     "name": "Animation Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Quality",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Radius",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Alpha Multiplier",
+     "type": "cC"
+    },
+    {
+     "name": "Fill Alpha Multiplier",
+     "type": "cC"
+    },
+    {
+     "name": "Saturation",
+     "type": "cC"
+    },
+    {
+     "name": "Brightness",
+     "type": "cC"
+    },
+    {
+     "name": "Refraction",
+     "type": "cC"
+    },
+    {
+     "name": "Depth",
+     "type": "cC"
+    },
+    {
+     "name": "Frost",
+     "type": "cC"
+    },
+    {
+     "name": "Dispersion",
+     "type": "cC"
+    },
+    {
+     "name": "Tint Color",
+     "type": "cG"
+    },
+    {
+     "name": "Light Angle",
+     "type": "cC"
+    },
+    {
+     "name": "Light Intensity",
+     "type": "cC"
+    },
+    {
+     "name": "Bevel Color",
+     "type": "cG"
+    },
+    {
+     "name": "Splay",
+     "type": "cC"
+    },
+    {
+     "name": "Water Color",
+     "type": "cG"
+    },
+    {
+     "name": "Flow Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Flow Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Wave Height",
+     "type": "cC"
+    },
+    {
+     "name": "Choppiness",
+     "type": "cC"
+    },
+    {
+     "name": "Wave Freq",
+     "type": "cC"
+    },
+    {
+     "name": "Water Refraction",
+     "type": "cC"
+    },
+    {
+     "name": "Water Specular",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Tint",
+     "type": "cG"
+    },
+    {
+     "name": "Chrome Rim Sharpness",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Rim Intensity",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Preset",
+     "type": "ct"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq X",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq Y",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq X2",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq Y2",
+     "type": "cC"
+    },
+    {
+     "name": "Warp Intensity X",
+     "type": "cC"
+    },
+    {
+     "name": "Warp Intensity Y",
+     "type": "cC"
+    },
+    {
+     "name": "Color One",
+     "type": "cG"
+    },
+    {
+     "name": "Color Two",
+     "type": "cG"
+    },
+    {
+     "name": "Color Three",
+     "type": "cG"
+    },
+    {
+     "name": "Color Four",
+     "type": "cG"
+    },
+    {
+     "name": "Brightness",
+     "type": "cC"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Red Shift",
+     "type": "cC"
+    },
+    {
+     "name": "Blue Shift",
+     "type": "cC"
+    },
+    {
+     "name": "Contour",
+     "type": "cC"
+    },
+    {
+     "name": "Softness",
+     "type": "cC"
+    }
+   ]
+  },
+  "df": {
+   "class": "sixtwo.df",
+   "name": "Aspect Ratio",
+   "settings": [
+    {
+     "name": "Preset",
+     "type": "ct"
+    },
+    {
+     "name": "Ratio",
+     "type": "cC"
+    }
+   ]
+  },
+  "dg": {
+   "class": "sixtwo.dg",
+   "name": "Pearl Prediction",
+   "settings": [
+    {
+     "name": "Show Time Left",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dh": {
+   "class": "sixtwo.dh",
+   "name": "Ambience",
+   "settings": [
+    {
+     "name": "Particles",
+     "type": "cJ"
+    },
+    {
+     "name": "Particle Type",
+     "type": "ct"
+    },
+    {
+     "name": "Particles Color",
+     "type": "cG"
+    },
+    {
+     "name": "Change Time",
+     "type": "cJ"
+    },
+    {
+     "name": "Time Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Time",
+     "type": "ct"
+    },
+    {
+     "name": "Time Value",
+     "type": "cC"
+    },
+    {
+     "name": "Change Weather",
+     "type": "cJ"
+    },
+    {
+     "name": "Weather",
+     "type": "ct"
+    },
+    {
+     "name": "Fog",
+     "type": "ct"
+    },
+    {
+     "name": "Fog Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fog Range",
+     "type": "cA"
+    },
+    {
+     "name": "Sync With Sky",
+     "type": "cJ"
+    }
+   ]
+  },
+  "di": {
+   "class": "sixtwo.di",
+   "name": "2D ESP",
+   "settings": [
+    {
+     "name": "Edit ESP",
+     "type": "cI"
+    },
+    {
+     "name": "ESP Profiles",
+     "type": "cE"
+    }
+   ]
+  },
+  "dj": {
+   "class": "sixtwo.dj",
+   "name": "Hole ESP",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "Range Y",
+     "type": "cC"
+    },
+    {
+     "name": "Outline",
+     "type": "cJ"
+    },
+    {
+     "name": "Size",
+     "type": "cC"
+    },
+    {
+     "name": "Ignore Self",
+     "type": "cJ"
+    },
+    {
+     "name": "Obsidian",
+     "type": "cJ"
+    },
+    {
+     "name": "Obsidian-Bedrock",
+     "type": "cJ"
+    },
+    {
+     "name": "Double",
+     "type": "cJ"
+    },
+    {
+     "name": "Quad",
+     "type": "cJ"
+    },
+    {
+     "name": "Void",
+     "type": "cJ"
+    },
+    {
+     "name": "Obsidian Color",
+     "type": "cG"
+    },
+    {
+     "name": "Obsidian-Bedrock Color",
+     "type": "cG"
+    },
+    {
+     "name": "Bedrock Color",
+     "type": "cG"
+    },
+    {
+     "name": "Void Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "dk": {
+   "class": "sixtwo.dk",
+   "name": "XRay",
+   "settings": [
+    {
+     "name": "Ores",
+     "type": "cK"
+    },
+    {
+     "name": "Water",
+     "type": "cJ"
+    },
+    {
+     "name": "Lava",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dl": {
+   "class": "sixtwo.dl",
+   "name": "Outlines",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Color Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Second Color",
+     "type": "cG"
+    },
+    {
+     "name": "Animation Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Quality",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Radius",
+     "type": "cC"
+    },
+    {
+     "name": "Glow Alpha Multiplier",
+     "type": "cC"
+    },
+    {
+     "name": "Fill Alpha Multiplier",
+     "type": "cC"
+    },
+    {
+     "name": "Saturation",
+     "type": "cC"
+    },
+    {
+     "name": "Brightness",
+     "type": "cC"
+    }
+   ]
+  },
+  "dm": {
+   "class": "sixtwo.dm",
+   "name": "Friend Indicator",
+   "settings": [
+    {
+     "name": "Height",
+     "type": "cC"
+    }
+   ]
+  },
+  "dn": {
+   "class": "sixtwo.dn",
+   "name": "Firework Spots",
+   "settings": [
+    {
+     "name": "Time Before Disappear",
+     "type": "cC"
+    },
+    {
+     "name": "Quantity Limit",
+     "type": "cC"
+    }
+   ]
+  },
+  "do": {
+   "class": "sixtwo.do",
+   "name": "Arrows",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Size",
+     "type": "cC"
+    },
+    {
+     "name": "Radius",
+     "type": "cC"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Friend Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "dp": {
+   "class": "sixtwo.dp",
+   "name": "Logout Spots",
+   "settings": [
+    {
+     "name": "Refresh Timer",
+     "type": "cC"
+    },
+    {
+     "name": "Login Notification",
+     "type": "cJ"
+    },
+    {
+     "name": "Position Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Position Color",
+     "type": "cG"
+    },
+    {
+     "name": "Height",
+     "type": "cC"
+    },
+    {
+     "name": "Background",
+     "type": "cJ"
+    },
+    {
+     "name": "Clear Spots",
+     "type": "cD"
+    }
+   ]
+  },
+  "dq": {
+   "class": "sixtwo.dq",
+   "name": "Storage ESP",
+   "settings": [
+    {
+     "name": "Block Entities",
+     "type": "cK"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Tracers",
+     "type": "cJ"
+    },
+    {
+     "name": "Tracers Width",
+     "type": "cC"
+    },
+    {
+     "name": "Chest Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Chest Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Barrel Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Barrel Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Shulker Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Shulker Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Ender Chest Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Ender Chest Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Furnace Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Furnace Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Trapped Chest Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Trapped Chest Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Brewing Stand Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Brewing Stand Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Spawner Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Spawner Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Hopper Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Hopper Fill Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "dr": {
+   "class": "sixtwo.dr",
+   "name": "Health Indicators",
+   "settings": [
+    {
+     "name": "Hearts Per Row",
+     "type": "cC"
+    },
+    {
+     "name": "Invisible",
+     "type": "cJ"
+    },
+    {
+     "name": "Visible Through Walls",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ds": {
+   "class": "sixtwo.ds",
+   "name": "Entity ESP",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Friend Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Friend Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    }
+   ]
+  },
+  "dt": {
+   "class": "sixtwo.dt",
+   "name": "Nametags",
+   "settings": [
+    {
+     "name": "Render For",
+     "type": "cv"
+    },
+    {
+     "name": "Info To Render",
+     "type": "cv"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Connected",
+     "type": "cJ"
+    },
+    {
+     "name": "Background Color",
+     "type": "cG"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Name Color",
+     "type": "cG"
+    },
+    {
+     "name": "Name Display Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Friend Name Color",
+     "type": "cG"
+    },
+    {
+     "name": "Absorption Color",
+     "type": "cG"
+    },
+    {
+     "name": "Distance Color",
+     "type": "cG"
+    },
+    {
+     "name": "Ping Color",
+     "type": "cG"
+    },
+    {
+     "name": "Health Color",
+     "type": "cG"
+    },
+    {
+     "name": "Group Items",
+     "type": "cJ"
+    }
+   ]
+  },
+  "du": {
+   "class": "sixtwo.du",
+   "name": "Tracers",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Line Width",
+     "type": "cC"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Friend Color",
+     "type": "cG"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dv": {
+   "class": "sixtwo.dv",
+   "name": "Chams",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Hide Original",
+     "type": "cJ"
+    },
+    {
+     "name": "Apply To Own Player",
+     "type": "cJ"
+    },
+    {
+     "name": "Effect",
+     "type": "ct"
+    },
+    {
+     "name": "Refraction",
+     "type": "cC"
+    },
+    {
+     "name": "Depth",
+     "type": "cC"
+    },
+    {
+     "name": "Frost",
+     "type": "cC"
+    },
+    {
+     "name": "Dispersion",
+     "type": "cC"
+    },
+    {
+     "name": "Tint Color",
+     "type": "cG"
+    },
+    {
+     "name": "Light Angle",
+     "type": "cC"
+    },
+    {
+     "name": "Light Intensity",
+     "type": "cC"
+    },
+    {
+     "name": "Bevel Color",
+     "type": "cG"
+    },
+    {
+     "name": "Splay",
+     "type": "cC"
+    },
+    {
+     "name": "Water Color",
+     "type": "cG"
+    },
+    {
+     "name": "Flow Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Flow Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Wave Height",
+     "type": "cC"
+    },
+    {
+     "name": "Choppiness",
+     "type": "cC"
+    },
+    {
+     "name": "Wave Freq",
+     "type": "cC"
+    },
+    {
+     "name": "Water Refraction",
+     "type": "cC"
+    },
+    {
+     "name": "Water Specular",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Tint",
+     "type": "cG"
+    },
+    {
+     "name": "Chrome Rim Sharpness",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Rim Intensity",
+     "type": "cC"
+    },
+    {
+     "name": "Chrome Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Preset",
+     "type": "ct"
+    },
+    {
+     "name": "Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq X",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq Y",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq X2",
+     "type": "cC"
+    },
+    {
+     "name": "Noise Freq Y2",
+     "type": "cC"
+    },
+    {
+     "name": "Warp Intensity X",
+     "type": "cC"
+    },
+    {
+     "name": "Warp Intensity Y",
+     "type": "cC"
+    },
+    {
+     "name": "Color One",
+     "type": "cG"
+    },
+    {
+     "name": "Color Two",
+     "type": "cG"
+    },
+    {
+     "name": "Color Three",
+     "type": "cG"
+    },
+    {
+     "name": "Color Four",
+     "type": "cG"
+    },
+    {
+     "name": "Brightness",
+     "type": "cC"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Red Shift",
+     "type": "cC"
+    },
+    {
+     "name": "Blue Shift",
+     "type": "cC"
+    },
+    {
+     "name": "Contour",
+     "type": "cC"
+    },
+    {
+     "name": "Softness",
+     "type": "cC"
+    }
+   ]
+  },
+  "dw": {
+   "class": "sixtwo.dw",
+   "name": "Circle ESP",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Animated",
+     "type": "cJ"
+    },
+    {
+     "name": "Circle Scale",
+     "type": "cC"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Circle Texture",
+     "type": "ct"
+    },
+    {
+     "name": "Texture URL",
+     "type": "cy"
+    },
+    {
+     "name": "Circle Style",
+     "type": "ct"
+    },
+    {
+     "name": "Only For Target",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dx": {
+   "class": "sixtwo.dx",
+   "name": "Anti Blind",
+   "settings": [
+    {
+     "name": "Disable Fire",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Pumpkin Blur",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Freezing",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Nausea",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Blindness",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Darkness",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Suffocation Overlay",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Water Overlay",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dy": {
+   "class": "sixtwo.dy",
+   "name": "Glow",
+   "settings": [
+    {
+     "name": "Entities",
+     "type": "cF"
+    },
+    {
+     "name": "Self Glow",
+     "type": "cJ"
+    }
+   ]
+  },
+  "dz": {
+   "class": "sixtwo.dz",
+   "name": "Target ESP",
+   "settings": [
+    {
+     "name": "Color",
+     "type": "cG"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Look",
+     "type": "cJ"
+    },
+    {
+     "name": "Ignore Walls",
+     "type": "cJ"
+    },
+    {
+     "name": "Bloom",
+     "type": "cJ"
+    },
+    {
+     "name": "Bloom Amount",
+     "type": "cC"
+    },
+    {
+     "name": "Hurt Animation",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eA": {
+   "class": "sixtwo.eA",
+   "name": "Strafe",
+   "settings": [
+    {
+     "name": "Speed",
+     "type": "cC"
+    }
+   ]
+  },
+  "eB": {
+   "class": "sixtwo.eB",
+   "name": "Flight",
+   "settings": [
+    {
+     "name": "Anti Kick",
+     "type": "cJ"
+    },
+    {
+     "name": "Vertical Speed Match",
+     "type": "cJ"
+    },
+    {
+     "name": "Off Time",
+     "type": "cC"
+    },
+    {
+     "name": "Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Anti Kick Mode",
+     "type": "ct"
+    }
+   ]
+  },
+  "eC": {
+   "class": "sixtwo.eC",
+   "name": "Sprint",
+   "settings": [
+    {
+     "name": "Ignore",
+     "type": "cv"
+    },
+    {
+     "name": "Stop On",
+     "type": "cv"
+    },
+    {
+     "name": "Keep Sprint",
+     "type": "cJ"
+    },
+    {
+     "name": "Motion",
+     "type": "cA"
+    },
+    {
+     "name": "Motion When Hurt",
+     "type": "cA"
+    },
+    {
+     "name": "Hurt Time",
+     "type": "cA"
+    },
+    {
+     "name": "Chance",
+     "type": "cC"
+    }
+   ]
+  },
+  "eD": {
+   "class": "sixtwo.eD",
+   "name": "Fast Bridge",
+   "settings": [
+    {
+     "name": "Only When Holding Block",
+     "type": "cJ"
+    },
+    {
+     "name": "Only When Looking At Block",
+     "type": "cJ"
+    },
+    {
+     "name": "Only When Moving Backwards",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eE": {
+   "class": "sixtwo.eE",
+   "name": "Parkour",
+   "settings": [
+    {
+     "name": "Only If W Pressed",
+     "type": "cJ"
+    },
+    {
+     "name": "Edge Distance",
+     "type": "cA"
+    }
+   ]
+  },
+  "eF": {
+   "class": "sixtwo.eF",
+   "name": "Spear Reach",
+   "settings": [
+    {
+     "name": "Allowed Items",
+     "type": "cK"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eG": {
+   "class": "sixtwo.eG",
+   "name": "Spear Lunge",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Change Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Restore Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Start Flying After Restore",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Back",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eH": {
+   "class": "sixtwo.eH",
+   "name": "Spear Dash",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Dash Direction",
+     "type": "ct"
+    },
+    {
+     "name": "Given Direction",
+     "type": "cC"
+    },
+    {
+     "name": "Change Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Restore Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Start Flying After Restore",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Back",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eI": {
+   "class": "sixtwo.eI",
+   "name": "Spear Double Tap",
+   "settings": [
+    {
+     "name": "Change Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Armor Change Timing",
+     "type": "ct"
+    },
+    {
+     "name": "Return Back",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eJ": {
+   "class": "sixtwo.eJ",
+   "name": "Auto Trap",
+   "settings": [
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "Place Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Switch Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Show Possible Placements",
+     "type": "cJ"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Hand To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Place Order",
+     "type": "ct"
+    },
+    {
+     "name": "Place Hit Point",
+     "type": "ct"
+    },
+    {
+     "name": "Interact Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Slot Change Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    },
+    {
+     "name": "Trap Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Blocks",
+     "type": "cK"
+    },
+    {
+     "name": "Alternative Block Through Walls",
+     "type": "cJ"
+    },
+    {
+     "name": "Alternative Block",
+     "type": "cK"
+    },
+    {
+     "name": "Double Place",
+     "type": "cv"
+    },
+    {
+     "name": "Place Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Blocks Per Tick",
+     "type": "cC"
+    }
+   ]
+  },
+  "eK": {
+   "class": "sixtwo.eK",
+   "name": "Auto Web",
+   "settings": [
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "Place Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Switch Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Show Possible Placements",
+     "type": "cJ"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    },
+    {
+     "name": "Hand To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Place Order",
+     "type": "ct"
+    },
+    {
+     "name": "Place Hit Point",
+     "type": "ct"
+    },
+    {
+     "name": "Interact Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Slot Change Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    },
+    {
+     "name": "Placement Options",
+     "type": "cv"
+    },
+    {
+     "name": "Predict Position",
+     "type": "cJ"
+    },
+    {
+     "name": "Prediction Ticks",
+     "type": "cC"
+    }
+   ]
+  },
+  "eM": {
+   "class": "sixtwo.eM",
+   "name": "Double Tap",
+   "settings": []
+  },
+  "eN": {
+   "class": "sixtwo.eN",
+   "name": "Mace Swap",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Allowed Items",
+     "type": "cK"
+    },
+    {
+     "name": "Windburst Threshold",
+     "type": "cC"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eO": {
+   "class": "sixtwo.eO",
+   "name": "Auto Pearl Catch",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Wind Charge Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Return Slot",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "eP": {
+   "class": "sixtwo.eP",
+   "name": "Mace Aura",
+   "settings": [
+    {
+     "name": "Min Fall Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Targets",
+     "type": "cF"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Target Priority",
+     "type": "ct"
+    },
+    {
+     "name": "Attack Point",
+     "type": "ct"
+    },
+    {
+     "name": "Hit Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Change Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Change View",
+     "type": "cJ"
+    },
+    {
+     "name": "Limit FOV",
+     "type": "cJ"
+    },
+    {
+     "name": "FOV",
+     "type": "cC"
+    }
+   ]
+  },
+  "eQ": {
+   "class": "sixtwo.eQ",
+   "name": "Mace Elytra Target",
+   "settings": [
+    {
+     "name": "Hit Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Fly Up For",
+     "type": "cC"
+    },
+    {
+     "name": "Follow Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Firework Use Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Firework Cooldown",
+     "type": "cC"
+    },
+    {
+     "name": "Firework Key",
+     "type": "cD"
+    }
+   ]
+  },
+  "eR": {
+   "class": "sixtwo.eR",
+   "name": "Wind Hop",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Only On Ground",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eS": {
+   "class": "sixtwo.eS",
+   "name": "Auto Stun Slam",
+   "settings": [
+    {
+     "name": "Trigger",
+     "type": "ct"
+    },
+    {
+     "name": "Change Armor",
+     "type": "cJ"
+    },
+    {
+     "name": "Min Fall Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Chance",
+     "type": "cC"
+    }
+   ]
+  },
+  "eT": {
+   "class": "sixtwo.eT",
+   "name": "Shield Drain",
+   "settings": [
+    {
+     "name": "Min Fall Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Click Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Hit Per Tick",
+     "type": "cC"
+    }
+   ]
+  },
+  "eU": {
+   "class": "sixtwo.eU",
+   "name": "Air Anchor",
+   "settings": [
+    {
+     "name": "Double Anchor",
+     "type": "cJ"
+    },
+    {
+     "name": "Chance",
+     "type": "cC"
+    }
+   ]
+  },
+  "eV": {
+   "class": "sixtwo.eV",
+   "name": "Auto Crystal",
+   "settings": [
+    {
+     "name": "Activate On Key",
+     "type": "cJ"
+    },
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Spoof CPS",
+     "type": "cJ"
+    },
+    {
+     "name": "Place Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Break Delay",
+     "type": "cA"
+    },
+    {
+     "name": "No Count Glitch",
+     "type": "cJ"
+    },
+    {
+     "name": "No Bounce",
+     "type": "cJ"
+    },
+    {
+     "name": "Stop on Kill",
+     "type": "cJ"
+    },
+    {
+     "name": "Stop Time",
+     "type": "cC"
+    },
+    {
+     "name": "Damage Tick",
+     "type": "cJ"
+    },
+    {
+     "name": "Predict Id",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eW": {
+   "class": "sixtwo.eW",
+   "name": "Auto Hit Crystal",
+   "settings": [
+    {
+     "name": "Place Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Switch Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Spoof CPS",
+     "type": "cJ"
+    },
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Work With Items",
+     "type": "cK"
+    },
+    {
+     "name": "Switch Back To Slot",
+     "type": "cJ"
+    },
+    {
+     "name": "Limit Crystal",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel On Use",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eX": {
+   "class": "sixtwo.eX",
+   "name": "Anchor Macro",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Charge Anchors",
+     "type": "cJ"
+    },
+    {
+     "name": "Charge Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Detonate Anchors",
+     "type": "cJ"
+    },
+    {
+     "name": "Detonate Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Anchor Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Detonate Item",
+     "type": "cC"
+    },
+    {
+     "name": "Switch Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Only For Own",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel On Use",
+     "type": "cJ"
+    },
+    {
+     "name": "Safe Anchor",
+     "type": "cJ"
+    },
+    {
+     "name": "Safe Anchor Hold",
+     "type": "cJ"
+    },
+    {
+     "name": "Hold Key",
+     "type": "cD"
+    },
+    {
+     "name": "Safe Anchor Blocks",
+     "type": "cK"
+    },
+    {
+     "name": "When",
+     "type": "ct"
+    },
+    {
+     "name": "Diagonal",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eY": {
+   "class": "sixtwo.eY",
+   "name": "Crystal Optimizer",
+   "settings": []
+  },
+  "eZ": {
+   "class": "sixtwo.eZ",
+   "name": "Auto Double Hand",
+   "settings": [
+    {
+     "name": "Totem Item",
+     "type": "cK"
+    },
+    {
+     "name": "Double Hand After Pop",
+     "type": "cJ"
+    },
+    {
+     "name": "Crystal Predict",
+     "type": "cJ"
+    },
+    {
+     "name": "Sword Predict",
+     "type": "cJ"
+    },
+    {
+     "name": "Check Players Look",
+     "type": "cJ"
+    },
+    {
+     "name": "Totem On Inventory",
+     "type": "cJ"
+    },
+    {
+     "name": "Totem Slot",
+     "type": "cC"
+    }
+   ]
+  },
+  "ea": {
+   "class": "sixtwo.ea",
+   "name": "No Break Delay",
+   "settings": [
+    {
+     "name": "Destroy Delay",
+     "type": "cC"
+    }
+   ]
+  },
+  "eb": {
+   "class": "sixtwo.eb",
+   "name": "Chest Stealer",
+   "settings": [
+    {
+     "name": "Hover",
+     "type": "cJ"
+    },
+    {
+     "name": "Check Storage Title",
+     "type": "ct"
+    },
+    {
+     "name": "Storage Title",
+     "type": "cy"
+    },
+    {
+     "name": "Check Durability",
+     "type": "cJ"
+    },
+    {
+     "name": "Minimum Durability",
+     "type": "cC"
+    },
+    {
+     "name": "Steal From",
+     "type": "cv"
+    },
+    {
+     "name": "Items To Steal",
+     "type": "ct"
+    },
+    {
+     "name": "Items",
+     "type": "cK"
+    }
+   ]
+  },
+  "ec": {
+   "class": "sixtwo.ec",
+   "name": "Ghost Hand",
+   "settings": []
+  },
+  "ed": {
+   "class": "sixtwo.ed",
+   "name": "Custom Camera Distance",
+   "settings": [
+    {
+     "name": "Distance",
+     "type": "cC"
+    },
+    {
+     "name": "No Clip",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ee": {
+   "class": "sixtwo.ee",
+   "name": "Cape",
+   "settings": [
+    {
+     "name": "Texture URL",
+     "type": "cy"
+    },
+    {
+     "name": "Use Presets",
+     "type": "cJ"
+    },
+    {
+     "name": "Preset",
+     "type": "ct"
+    },
+    {
+     "name": "Hide Wings",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ef": {
+   "class": "sixtwo.ef",
+   "name": "Elytra Swapper",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Inventory Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Auto Open Inventory",
+     "type": "cJ"
+    },
+    {
+     "name": "Swap Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Auto Fly",
+     "type": "cJ"
+    },
+    {
+     "name": "Swap Back After Landing",
+     "type": "cJ"
+    },
+    {
+     "name": "Swap Firework",
+     "type": "cJ"
+    },
+    {
+     "name": "Activate Firework",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eg": {
+   "class": "sixtwo.eg",
+   "name": "No Swing",
+   "settings": [
+    {
+     "name": "Client",
+     "type": "cJ"
+    },
+    {
+     "name": "Both",
+     "type": "cJ"
+    }
+   ]
+  },
+  "eh": {
+   "class": "sixtwo.eh",
+   "name": "Auto Exp",
+   "settings": [
+    {
+     "name": "Cooldown",
+     "type": "cA"
+    }
+   ]
+  },
+  "ei": {
+   "class": "sixtwo.ei",
+   "name": "Scaffold",
+   "settings": [
+    {
+     "name": "Hand To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Hand Swing",
+     "type": "ct"
+    },
+    {
+     "name": "Only When Crouching",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ej": {
+   "class": "sixtwo.ej",
+   "name": "Air Stuck",
+   "settings": []
+  },
+  "ek": {
+   "class": "sixtwo.ek",
+   "name": "Inventory Move",
+   "settings": [
+    {
+     "name": "Block Clicks",
+     "type": "cJ"
+    }
+   ]
+  },
+  "el": {
+   "class": "sixtwo.el",
+   "name": "Water Speed",
+   "settings": []
+  },
+  "em": {
+   "class": "sixtwo.em",
+   "name": "High Jump",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Jump Height",
+     "type": "cC"
+    },
+    {
+     "name": "Vertical Boost",
+     "type": "cC"
+    }
+   ]
+  },
+  "en": {
+   "class": "sixtwo.en",
+   "name": "Anti Ghost",
+   "settings": []
+  },
+  "eo": {
+   "class": "sixtwo.eo",
+   "name": "No Slow",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Main Hand",
+     "type": "cJ"
+    },
+    {
+     "name": "Item Options",
+     "type": "cv"
+    },
+    {
+     "name": "Block Options",
+     "type": "cv"
+    },
+    {
+     "name": "Movement Options",
+     "type": "cv"
+    }
+   ]
+  },
+  "ep": {
+   "class": "sixtwo.ep",
+   "name": "Super Firework",
+   "settings": [
+    {
+     "name": "Boost Value",
+     "type": "cC"
+    }
+   ]
+  },
+  "eq": {
+   "class": "sixtwo.eq",
+   "name": "Null Movement",
+   "settings": []
+  },
+  "er": {
+   "class": "sixtwo.er",
+   "name": "Speed",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Yaw Offset",
+     "type": "cJ"
+    },
+    {
+     "name": "Yaw Offset Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Distance",
+     "type": "cC"
+    },
+    {
+     "name": "On Ground",
+     "type": "cC"
+    },
+    {
+     "name": "On Jump",
+     "type": "cC"
+    },
+    {
+     "name": "On Fall",
+     "type": "cC"
+    },
+    {
+     "name": "Power",
+     "type": "cC"
+    },
+    {
+     "name": "Boost Range",
+     "type": "cC"
+    },
+    {
+     "name": "Predict",
+     "type": "cC"
+    }
+   ]
+  },
+  "es": {
+   "class": "sixtwo.es",
+   "name": "No Push",
+   "settings": [
+    {
+     "name": "Cancel Push",
+     "type": "cv"
+    }
+   ]
+  },
+  "et": {
+   "class": "sixtwo.et",
+   "name": "Anti Web",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Horizontal Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Vertical Speed",
+     "type": "cC"
+    }
+   ]
+  },
+  "eu": {
+   "class": "sixtwo.eu",
+   "name": "Trident Boost",
+   "settings": [
+    {
+     "name": "Boost Cooldown",
+     "type": "cC"
+    },
+    {
+     "name": "Allow Outside Water Or Rain",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ev": {
+   "class": "sixtwo.ev",
+   "name": "Collision Long Jump",
+   "settings": []
+  },
+  "ew": {
+   "class": "sixtwo.ew",
+   "name": "No Jump Delay",
+   "settings": []
+  },
+  "ex": {
+   "class": "sixtwo.ex",
+   "name": "Safe Walk",
+   "settings": [
+    {
+     "name": "Release On Forward",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ey": {
+   "class": "sixtwo.ey",
+   "name": "Blink",
+   "settings": [
+    {
+     "name": "Disable on Velocity",
+     "type": "cJ"
+    },
+    {
+     "name": "Pulse",
+     "type": "cJ"
+    },
+    {
+     "name": "Pulse Packets",
+     "type": "cC"
+    },
+    {
+     "name": "Auto Disable",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable Packets",
+     "type": "cC"
+    },
+    {
+     "name": "Cancel Key",
+     "type": "cD"
+    },
+    {
+     "name": "Position Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Position Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "ez": {
+   "class": "sixtwo.ez",
+   "name": "No Fall",
+   "settings": []
+  },
+  "fA": {
+   "class": "sixtwo.fA",
+   "name": "Potion Refill",
+   "settings": [
+    {
+     "name": "Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Hover",
+     "type": "cJ"
+    },
+    {
+     "name": "Randomize Slots",
+     "type": "cJ"
+    },
+    {
+     "name": "Slots To Refill",
+     "type": "cz"
+    }
+   ]
+  },
+  "fB": {
+   "class": "sixtwo.fB",
+   "name": "Auto Shield Break",
+   "settings": [
+    {
+     "name": "Attack Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Switch Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Auto Switch Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Range",
+     "type": "cA"
+    },
+    {
+     "name": "Disable Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Stun Chance",
+     "type": "cC"
+    },
+    {
+     "name": "Spam CPS",
+     "type": "cA"
+    },
+    {
+     "name": "Ignore Walls",
+     "type": "cJ"
+    },
+    {
+     "name": "Spoof CPS",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel On Use",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel Use Mode",
+     "type": "ct"
+    }
+   ]
+  },
+  "fC": {
+   "class": "sixtwo.fC",
+   "name": "Velocity",
+   "settings": [
+    {
+     "name": "Horizontal",
+     "type": "cA"
+    },
+    {
+     "name": "Vertical",
+     "type": "cA"
+    },
+    {
+     "name": "Disable In Fluid",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fD": {
+   "class": "sixtwo.fD",
+   "name": "Uncharge Block",
+   "settings": [
+    {
+     "name": "Items To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Threshold",
+     "type": "cA"
+    }
+   ]
+  },
+  "fE": {
+   "class": "sixtwo.fE",
+   "name": "No Miss",
+   "settings": [
+    {
+     "name": "Items To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fF": {
+   "class": "sixtwo.fF",
+   "name": "Trigger Bot",
+   "settings": [
+    {
+     "name": "Target",
+     "type": "cF"
+    },
+    {
+     "name": "Items To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Hit Delay Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Cooldown",
+     "type": "cA"
+    },
+    {
+     "name": "Timer",
+     "type": "cA"
+    },
+    {
+     "name": "Attack Options",
+     "type": "cv"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Critical Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel On Use",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel Use Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Range",
+     "type": "cA"
+    },
+    {
+     "name": "When Holding",
+     "type": "cJ"
+    },
+    {
+     "name": "Hold Key",
+     "type": "cD"
+    },
+    {
+     "name": "Upper Cut",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fG": {
+   "class": "sixtwo.fG",
+   "name": "W-Tap",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Only On Ground",
+     "type": "cJ"
+    },
+    {
+     "name": "Tap Start",
+     "type": "cA"
+    },
+    {
+     "name": "Tap Stop",
+     "type": "cA"
+    },
+    {
+     "name": "Tap Delay",
+     "type": "cC"
+    }
+   ]
+  },
+  "fH": {
+   "class": "sixtwo.fH",
+   "name": "Aim Assist",
+   "settings": [
+    {
+     "name": "Target",
+     "type": "cF"
+    },
+    {
+     "name": "Range",
+     "type": "cC"
+    },
+    {
+     "name": "FOV",
+     "type": "cC"
+    },
+    {
+     "name": "Randomization",
+     "type": "cC"
+    },
+    {
+     "name": "Horizontal",
+     "type": "cJ"
+    },
+    {
+     "name": "Horizontal Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Vertical",
+     "type": "cJ"
+    },
+    {
+     "name": "Vertical Speed",
+     "type": "cC"
+    },
+    {
+     "name": "Aim Point",
+     "type": "ct"
+    },
+    {
+     "name": "Aim While On Target",
+     "type": "cJ"
+    },
+    {
+     "name": "Predict Position",
+     "type": "cJ"
+    },
+    {
+     "name": "Prediction Ticks",
+     "type": "cC"
+    },
+    {
+     "name": "Render Prediction",
+     "type": "cJ"
+    },
+    {
+     "name": "Prediction Color",
+     "type": "cG"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Items To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Target Priority",
+     "type": "ct"
+    },
+    {
+     "name": "Target Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    },
+    {
+     "name": "Draw Fov",
+     "type": "cJ"
+    },
+    {
+     "name": "Fov Color",
+     "type": "cG"
+    },
+    {
+     "name": "When Holding",
+     "type": "cJ"
+    },
+    {
+     "name": "Hold Key",
+     "type": "cD"
+    }
+   ]
+  },
+  "fI": {
+   "class": "sixtwo.fI",
+   "name": "Auto Logout",
+   "settings": [
+    {
+     "name": "Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Logout From",
+     "type": "cv"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    },
+    {
+     "name": "Invisible",
+     "type": "cJ"
+    },
+    {
+     "name": "Disconnect Message",
+     "type": "cy"
+    },
+    {
+     "name": "Logout on Key",
+     "type": "cJ"
+    },
+    {
+     "name": "Logout Key",
+     "type": "cD"
+    },
+    {
+     "name": "Disable On Logout",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fJ": {
+   "class": "sixtwo.fJ",
+   "name": "Target Margin",
+   "settings": [
+    {
+     "name": "Size",
+     "type": "cA"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable If Holding Cobweb",
+     "type": "cJ"
+    },
+    {
+     "name": "Only For Slots",
+     "type": "cJ"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Disable If In Cobweb",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fK": {
+   "class": "sixtwo.fK",
+   "name": "Reach",
+   "settings": [
+    {
+     "name": "Entity Value",
+     "type": "cC"
+    },
+    {
+     "name": "Blocks Value",
+     "type": "cC"
+    }
+   ]
+  },
+  "fL": {
+   "class": "sixtwo.fL",
+   "name": "Auto Tool",
+   "settings": [
+    {
+     "name": "Cooldown",
+     "type": "cA"
+    },
+    {
+     "name": "Return Back",
+     "type": "cJ"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "fM": {
+   "class": "sixtwo.fM",
+   "name": "Auto MLG",
+   "settings": [
+    {
+     "name": "Threshold",
+     "type": "cC"
+    },
+    {
+     "name": "Anchor Player",
+     "type": "cJ"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    }
+   ]
+  },
+  "fN": {
+   "class": "sixtwo.fN",
+   "name": "Skin Protect",
+   "settings": [
+    {
+     "name": "Protect",
+     "type": "cv"
+    },
+    {
+     "name": "Own Skin Source",
+     "type": "ct"
+    },
+    {
+     "name": "Own Default Skin",
+     "type": "ct"
+    },
+    {
+     "name": "Other Players Skin",
+     "type": "ct"
+    },
+    {
+     "name": "Other Skin Source",
+     "type": "ct"
+    },
+    {
+     "name": "Texture URL",
+     "type": "cy"
+    },
+    {
+     "name": "Other Texture URL",
+     "type": "cy"
+    }
+   ]
+  },
+  "fO": {
+   "class": "sixtwo.fO",
+   "name": "Discord Activity",
+   "settings": []
+  },
+  "fP": {
+   "class": "sixtwo.fP",
+   "name": "Anti-Cheat Detector",
+   "settings": []
+  },
+  "fQ": {
+   "class": "sixtwo.fQ",
+   "name": "No Protocol Disconnect",
+   "settings": []
+  },
+  "fR": {
+   "class": "sixtwo.fR",
+   "name": "Client Sounds",
+   "settings": [
+    {
+     "name": "Sound Type",
+     "type": "ct"
+    },
+    {
+     "name": "Sound Volume",
+     "type": "cC"
+    }
+   ]
+  },
+  "fS": {
+   "class": "sixtwo.fS",
+   "name": "Name Protect",
+   "settings": [
+    {
+     "name": "Protect",
+     "type": "cv"
+    },
+    {
+     "name": "Name",
+     "type": "cy"
+    },
+    {
+     "name": "Friends Name",
+     "type": "cy"
+    },
+    {
+     "name": "Server Name",
+     "type": "cy"
+    }
+   ]
+  },
+  "fT": {
+   "class": "sixtwo.fT",
+   "name": "Resource Pack Bypass",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Servers",
+     "type": "cy"
+    }
+   ]
+  },
+  "fU": {
+   "class": "sixtwo.fU",
+   "name": "Middle Click Friend",
+   "settings": []
+  },
+  "fV": {
+   "class": "sixtwo.fV",
+   "name": "Self Destruct",
+   "settings": [
+    {
+     "name": "Clear Chat",
+     "type": "cJ"
+    },
+    {
+     "name": "Clean Strings",
+     "type": "cJ"
+    },
+    {
+     "name": "Post Action",
+     "type": "ct"
+    },
+    {
+     "name": "Replace File",
+     "type": "cy"
+    },
+    {
+     "name": "Custom Mod Id",
+     "type": "cJ"
+    },
+    {
+     "name": "Mod Id",
+     "type": "cy"
+    }
+   ]
+  },
+  "fW": {
+   "class": "sixtwo.fW",
+   "name": "Transactions",
+   "settings": []
+  },
+  "fX": {
+   "class": "sixtwo.fX",
+   "name": "Interface",
+   "settings": [
+    {
+     "name": "Emote Key",
+     "type": "cD"
+    },
+    {
+     "name": "Style",
+     "type": "ct"
+    },
+    {
+     "name": "Edit Theme",
+     "type": "cI"
+    }
+   ]
+  },
+  "fa": {
+   "class": "sixtwo.fa",
+   "name": "Auto X-Bow",
+   "settings": [
+    {
+     "name": "Activation Key",
+     "type": "cD"
+    }
+   ]
+  },
+  "fb": {
+   "class": "sixtwo.fb",
+   "name": "Cart Assist",
+   "settings": [
+    {
+     "name": "Actions",
+     "type": "cv"
+    },
+    {
+     "name": "Return To",
+     "type": "ct"
+    },
+    {
+     "name": "Slot",
+     "type": "cC"
+    }
+   ]
+  },
+  "fc": {
+   "class": "sixtwo.fc",
+   "name": "Cart Refill",
+   "settings": [
+    {
+     "name": "Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Hover",
+     "type": "cJ"
+    },
+    {
+     "name": "Randomize Slots",
+     "type": "cJ"
+    },
+    {
+     "name": "Slots To Refill",
+     "type": "cz"
+    }
+   ]
+  },
+  "fd": {
+   "class": "sixtwo.fd",
+   "name": "Auto Dripstone",
+   "settings": [
+    {
+     "name": "Cooldown",
+     "type": "cC"
+    }
+   ]
+  },
+  "ff": {
+   "class": "sixtwo.ff",
+   "name": "Fake Lag",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Packet Interval",
+     "type": "cA"
+    },
+    {
+     "name": "Lag Range Distance",
+     "type": "cA"
+    },
+    {
+     "name": "Reset On Knockback",
+     "type": "cJ"
+    },
+    {
+     "name": "Reset Time",
+     "type": "cC"
+    },
+    {
+     "name": "Reset On Explosion",
+     "type": "cJ"
+    },
+    {
+     "name": "Reset On Health Update",
+     "type": "cJ"
+    },
+    {
+     "name": "Render Position",
+     "type": "cJ"
+    },
+    {
+     "name": "Position Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Position Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "fg": {
+   "class": "sixtwo.fg",
+   "name": "Target Lock",
+   "settings": [
+    {
+     "name": "Lock Keybind",
+     "type": "cD"
+    },
+    {
+     "name": "Select Range",
+     "type": "cC"
+    },
+    {
+     "name": "Select Through Walls",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fh": {
+   "class": "sixtwo.fh",
+   "name": "Attribute Swap",
+   "settings": [
+    {
+     "name": "Target Slot",
+     "type": "cC"
+    },
+    {
+     "name": "Return Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "fi": {
+   "class": "sixtwo.fi",
+   "name": "Shield Block",
+   "settings": []
+  },
+  "fj": {
+   "class": "sixtwo.fj",
+   "name": "Projectile Aim Bot",
+   "settings": [
+    {
+     "name": "Ignore Walls",
+     "type": "cJ"
+    },
+    {
+     "name": "FOV",
+     "type": "cC"
+    },
+    {
+     "name": "Render Prediction",
+     "type": "cJ"
+    },
+    {
+     "name": "Outline Color",
+     "type": "cG"
+    },
+    {
+     "name": "Fill Color",
+     "type": "cG"
+    },
+    {
+     "name": "Filled",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fl": {
+   "class": "sixtwo.fl",
+   "name": "Auto Potion",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Activation",
+     "type": "ct"
+    },
+    {
+     "name": "Throw Angle",
+     "type": "ct"
+    },
+    {
+     "name": "Buffs",
+     "type": "cv"
+    },
+    {
+     "name": "Healings",
+     "type": "cv"
+    },
+    {
+     "name": "Regeneration Trigger",
+     "type": "ct"
+    },
+    {
+     "name": "Regeneration Threshold",
+     "type": "cC"
+    },
+    {
+     "name": "Required Angle",
+     "type": "cC"
+    },
+    {
+     "name": "Heal Until",
+     "type": "ct"
+    },
+    {
+     "name": "Heal Threshold",
+     "type": "cC"
+    },
+    {
+     "name": "Potion Type Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Per Potion Delay",
+     "type": "cC"
+    }
+   ]
+  },
+  "fm": {
+   "class": "sixtwo.fm",
+   "name": "Pearl Chaser",
+   "settings": [
+    {
+     "name": "Minimal Health To Throw",
+     "type": "cC"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fn": {
+   "class": "sixtwo.fn",
+   "name": "Auto Clicker",
+   "settings": [
+    {
+     "name": "Mouse Buttons",
+     "type": "cv"
+    },
+    {
+     "name": "Click Pattern",
+     "type": "ct"
+    },
+    {
+     "name": "Left CPS",
+     "type": "cC"
+    },
+    {
+     "name": "Right CPS",
+     "type": "cC"
+    },
+    {
+     "name": "Randomize",
+     "type": "cJ"
+    },
+    {
+     "name": "Simulate Exhaust",
+     "type": "cJ"
+    },
+    {
+     "name": "Allow Breaking Blocks",
+     "type": "cJ"
+    },
+    {
+     "name": "Inventory",
+     "type": "cJ"
+    },
+    {
+     "name": "Randomize Speed",
+     "type": "cJ"
+    },
+    {
+     "name": "Conditions",
+     "type": "cv"
+    }
+   ]
+  },
+  "fo": {
+   "class": "sixtwo.fo",
+   "name": "Anti Bot",
+   "settings": [
+    {
+     "name": "Ping Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Name Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Ticks Existed Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Ticks Existed",
+     "type": "cC"
+    },
+    {
+     "name": "Touched Ground Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Ground Check Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Sleep Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Dead Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Swing Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Swing Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Movement Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Sound Check",
+     "type": "cJ"
+    },
+    {
+     "name": "Sound Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Minimal Volume",
+     "type": "cC"
+    },
+    {
+     "name": "Velocity Check",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fp": {
+   "class": "sixtwo.fp",
+   "name": "Backtrack",
+   "settings": [
+    {
+     "name": "Min-Max Distance",
+     "type": "cA"
+    },
+    {
+     "name": "Latency",
+     "type": "cA"
+    },
+    {
+     "name": "Track Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Chance",
+     "type": "cC"
+    },
+    {
+     "name": "Pause On Hurt Time",
+     "type": "cJ"
+    },
+    {
+     "name": "Hurt Time",
+     "type": "cC"
+    },
+    {
+     "name": "Last Attack Time",
+     "type": "cC"
+    },
+    {
+     "name": "Target Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Target Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Delay Knockback",
+     "type": "cJ"
+    },
+    {
+     "name": "Knock Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Render Position",
+     "type": "cJ"
+    },
+    {
+     "name": "Position Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Position Color",
+     "type": "cG"
+    }
+   ]
+  },
+  "fq": {
+   "class": "sixtwo.fq",
+   "name": "Hitbox",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Width",
+     "type": "cC"
+    },
+    {
+     "name": "Height",
+     "type": "cC"
+    },
+    {
+     "name": "Ignore Friends",
+     "type": "cJ"
+    },
+    {
+     "name": "Disable If Holding Cobweb",
+     "type": "cJ"
+    },
+    {
+     "name": "Only For Slots",
+     "type": "cJ"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Invisible",
+     "type": "cJ"
+    },
+    {
+     "name": "Visible",
+     "type": "cJ"
+    },
+    {
+     "name": "Retry Timeout",
+     "type": "cC"
+    },
+    {
+     "name": "Static Height",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fr": {
+   "class": "sixtwo.fr",
+   "name": "Kill Aura",
+   "settings": [
+    {
+     "name": "Search Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Aim Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Aim Smoothing Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Sprint Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Move Correction",
+     "type": "cJ"
+    },
+    {
+     "name": "Correction Type",
+     "type": "ct"
+    },
+    {
+     "name": "Critical Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Hit Delay Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Cooldown",
+     "type": "cA"
+    },
+    {
+     "name": "Timer",
+     "type": "cA"
+    },
+    {
+     "name": "Attack Options",
+     "type": "cv"
+    },
+    {
+     "name": "Target Options",
+     "type": "cv"
+    },
+    {
+     "name": "Targets",
+     "type": "cF"
+    },
+    {
+     "name": "Items To Use",
+     "type": "ct"
+    },
+    {
+     "name": "Slots",
+     "type": "cz"
+    },
+    {
+     "name": "Target Render",
+     "type": "cJ"
+    },
+    {
+     "name": "Target Render Color",
+     "type": "cG"
+    },
+    {
+     "name": "Render Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Attack Distance",
+     "type": "cC"
+    },
+    {
+     "name": "Target Priority",
+     "type": "ct"
+    },
+    {
+     "name": "Attack Point",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel On Use",
+     "type": "cJ"
+    },
+    {
+     "name": "Cancel Use Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Change View",
+     "type": "cJ"
+    },
+    {
+     "name": "Target Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Visualise Rotation",
+     "type": "cJ"
+    },
+    {
+     "name": "Limit FOV",
+     "type": "cJ"
+    },
+    {
+     "name": "FOV",
+     "type": "cC"
+    }
+   ]
+  },
+  "fs": {
+   "class": "sixtwo.fs",
+   "name": "Knockback Displacement",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Displace",
+     "type": "ct"
+    },
+    {
+     "name": "Knockback Direction",
+     "type": "ct"
+    },
+    {
+     "name": "Change Angle Key",
+     "type": "cD"
+    },
+    {
+     "name": "Angle Step",
+     "type": "cC"
+    },
+    {
+     "name": "Given Direction",
+     "type": "cC"
+    },
+    {
+     "name": "Hide Rotation",
+     "type": "cJ"
+    }
+   ]
+  },
+  "ft": {
+   "class": "sixtwo.ft",
+   "name": "Auto GApple",
+   "settings": [
+    {
+     "name": "Eat Below",
+     "type": "cC"
+    },
+    {
+     "name": "Eat Until",
+     "type": "ct"
+    },
+    {
+     "name": "Eat Threshold",
+     "type": "cC"
+    },
+    {
+     "name": "Eat Enchanted",
+     "type": "cJ"
+    },
+    {
+     "name": "When Player Away",
+     "type": "cJ"
+    },
+    {
+     "name": "Distance Threshold",
+     "type": "cC"
+    }
+   ]
+  },
+  "fu": {
+   "class": "sixtwo.fu",
+   "name": "Criticals",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Lag Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Packet 1",
+     "type": "cH"
+    },
+    {
+     "name": "Packet 2",
+     "type": "cH"
+    },
+    {
+     "name": "Packet 3",
+     "type": "cH"
+    },
+    {
+     "name": "Packet 4",
+     "type": "cH"
+    },
+    {
+     "name": "Packet 5",
+     "type": "cH"
+    }
+   ]
+  },
+  "fv": {
+   "class": "sixtwo.fv",
+   "name": "Auto Armor",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Inventory Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Auto Open Inventory",
+     "type": "cJ"
+    },
+    {
+     "name": "Close After Swap",
+     "type": "cJ"
+    },
+    {
+     "name": "Swap Cooldown",
+     "type": "cC"
+    },
+    {
+     "name": "Open Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Close Delay",
+     "type": "cC"
+    },
+    {
+     "name": "Minimum Durability",
+     "type": "cC"
+    },
+    {
+     "name": "Ignore Elytra",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fw": {
+   "class": "sixtwo.fw",
+   "name": "Auto Drain",
+   "settings": [
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Switch Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Auto Switch Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Steal Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel For",
+     "type": "ct"
+    },
+    {
+     "name": "Cancel In Screens",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fx": {
+   "class": "sixtwo.fx",
+   "name": "Auto Totem",
+   "settings": [
+    {
+     "name": "Totem Item",
+     "type": "cK"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Inventory Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Auto Open Inventory",
+     "type": "cJ"
+    },
+    {
+     "name": "Take From Hotbar",
+     "type": "cJ"
+    },
+    {
+     "name": "Swap Cooldown",
+     "type": "cA"
+    },
+    {
+     "name": "Open Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Close After Swap",
+     "type": "cJ"
+    },
+    {
+     "name": "Close Delay",
+     "type": "cA"
+    },
+    {
+     "name": "Return Original Slot",
+     "type": "cJ"
+    },
+    {
+     "name": "Health Requirement",
+     "type": "cJ"
+    },
+    {
+     "name": "Minimal Health %",
+     "type": "cC"
+    },
+    {
+     "name": "Pick Random Totem",
+     "type": "cJ"
+    },
+    {
+     "name": "Block Input",
+     "type": "cJ"
+    }
+   ]
+  },
+  "fy": {
+   "class": "sixtwo.fy",
+   "name": "Totem Refill",
+   "settings": [
+    {
+     "name": "Totem Item",
+     "type": "cK"
+    },
+    {
+     "name": "Totem Slot",
+     "type": "cC"
+    },
+    {
+     "name": "Mode",
+     "type": "ct"
+    },
+    {
+     "name": "Replace Current Item",
+     "type": "cJ"
+    },
+    {
+     "name": "Delay",
+     "type": "cA"
+    }
+   ]
+  },
+  "fz": {
+   "class": "sixtwo.fz",
+   "name": "Auto Jump Reset",
+   "settings": [
+    {
+     "name": "Chance",
+     "type": "cC"
+    },
+    {
+     "name": "Cancel In Fire",
+     "type": "cJ"
+    },
+    {
+     "name": "Only From Players",
+     "type": "cJ"
+    }
+   ]
+  }
+ }
+}
