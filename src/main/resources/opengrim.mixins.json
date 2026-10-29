@@ -1,0 +1,42 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.opengrim.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"CameraAccessor",
+		"CameraMixin",
+		"ClientConnectionMixin",
+		"ClientPlayerInteractionManagerMixin",
+		"ClientWorldAccessor",
+		"ClientWorldMixin",
+		"CollisionShapeMixin",
+		"EntityPushMixin",
+		"EntityRendererInvoker",
+		"EntityRendererMixin",
+		"EntityRenderStateMixin",
+		"EntityTargetingMarginMixin",
+		"GameRendererMixin",
+		"HandledScreenAccessor",
+		"HeldItemRendererMixin",
+		"InputAccessor",
+		"InteractionRangeMixin",
+		"ItemInHandRendererAccessor",
+		"ItemRendererMixin",
+		"KeyboardInputMixin",
+		"KeyboardMixin",
+		"LimbAnimatorAccessor",
+		"LivingEntityAccessor",
+		"LivingEntityRendererMixin",
+		"MinecraftClientAccessor",
+		"ModelPartAccessor",
+		"MouseMixin",
+		"PlayerListEntryMixin",
+		"PushOutOfBlocksMixin",
+		"SoundManagerMixin"
+	],
+	"mixins": [],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

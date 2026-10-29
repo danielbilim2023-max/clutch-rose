@@ -24,6 +24,9 @@ public class Hu {
    public static final Yt sf_bold = m1975("sf_bold", "sf_bold");
    public static final Yt mainmenuicons = m1975("mainmenuicons", "mainmenuicon");
    public static final Yt nightix_2 = m1975("nightix_2", "nightix_2");
+   /** Ported 1:1 from the display pack: exact HUD glyphs and text metrics. */
+   public static final Yt phobia_icons = m1975("phobia_icons", "phobia_icons");
+   public static final Yt phobia_bold = m1975("phobia_bold", "phobia_bold");
 
    private static Yt m1975(String name, String path) {
       FONT_REGISTRY.put(name, path);

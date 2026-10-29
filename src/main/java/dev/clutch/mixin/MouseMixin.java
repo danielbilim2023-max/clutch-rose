@@ -44,7 +44,8 @@ public class MouseMixin {
 
    @Inject(
       method = {"method_1601"},
-      at = {@At("HEAD")}
+      at = {@At("HEAD")},
+      cancellable = true
    )
    private void onMouseButton(long window, MouseInput input, int action, CallbackInfo ci) {
       Ro editor = NotificationTask.active();
@@ -83,6 +84,11 @@ public class MouseMixin {
          Screen screen = this.client.currentScreen;
          EventJump event = new EventJump(input.button(), action, input.modifiers(), screen, d0, d1);
          event.hook();
+         if (dev.clutch.module.impl.display.hud.MediaPlayer.consumeClick) {
+            dev.clutch.module.impl.display.hud.MediaPlayer.consumeClick = false;
+            ci.cancel();
+            return;
+         }
       }
 
       if (action == 0) {

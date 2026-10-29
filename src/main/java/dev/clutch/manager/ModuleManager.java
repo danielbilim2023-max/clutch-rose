@@ -17,6 +17,7 @@ import dev.clutch.module.impl.player.AespirahFinder;
 import dev.clutch.module.impl.player.HamasDetector;
 import dev.clutch.module.impl.donut.AreaAnomalySignal;
 import dev.clutch.module.impl.donut.AntiVanish;
+import dev.clutch.module.impl.donut.Bypass;
 import dev.clutch.module.impl.donut.HoleESP;
 import dev.clutch.module.impl.donut.LightFinder;
 import dev.clutch.module.impl.donut.NetheriteFinder;
@@ -26,7 +27,6 @@ import dev.clutch.module.impl.donut.PanicPay;
 import dev.clutch.module.impl.donut.SpawnerProtect;
 import dev.clutch.module.impl.donut.SpawnerFinder;
 import dev.clutch.module.impl.donut.SpawnerNametags;
-import dev.clutch.module.impl.donut.SusChunkFinder;
 import dev.clutch.module.impl.player.StorageESP;
 import dev.clutch.module.impl.player.BlockEntityDebug;
 import dev.clutch.module.impl.render.ItemInspect;
@@ -89,6 +89,7 @@ import dev.clutch.module.impl.render.WorldTweaks;
 import dev.clutch.module.impl.render.GlassBlock;
 import dev.clutch.module.impl.render.ScanWorld;
 import dev.clutch.module.impl.render.Hands;
+import dev.clutch.module.impl.render.ThreeDHands;
 import dev.clutch.module.impl.render.ShaderESP;
 import dev.clutch.module.impl.render.HealthAlert;
 import dev.clutch.module.impl.render.ShaderSky;
@@ -228,7 +229,7 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
 
    public void init() {
       // Registered modules are initialized below.
-      Module[] temp1 = new Module[103];
+      Module[] temp1 = new Module[104];
       temp1[0] = new AttackAura();
       temp1[1] = new AutoSwap();
       temp1[2] = new AimBot();
@@ -319,19 +320,20 @@ public final class ModuleManager extends LinkedHashMap<Class<? extends Module>, 
       temp1[87] = new PlacementOptimizer();
       temp1[88] = new AutoReplenish();
       temp1[89] = new PacketDetector();
-      temp1[90] = new SusChunkFinder();
-      temp1[91] = new LightFinder();
-      temp1[92] = new HoleESP();
-      temp1[93] = new NetheriteFinder();
-      temp1[94] = new SpawnerProtect();
-      temp1[95] = new AntiVanish();
-      temp1[96] = new PanicPay();
-      temp1[97] = new AntiTrap();
-      temp1[98] = new SchematicBuilder();
-      temp1[99] = new DoubleAnchor();
-      temp1[100] = new AutoHomeMethod();
-      temp1[101] = new AutoInvisibleTotem();
-      temp1[102] = new KeyPearl();
+      temp1[90] = new LightFinder();
+      temp1[91] = new HoleESP();
+      temp1[92] = new NetheriteFinder();
+      temp1[93] = new SpawnerProtect();
+      temp1[94] = new AntiVanish();
+      temp1[95] = new PanicPay();
+      temp1[96] = new AntiTrap();
+      temp1[97] = new SchematicBuilder();
+      temp1[98] = new DoubleAnchor();
+      temp1[99] = new AutoHomeMethod();
+      temp1[100] = new AutoInvisibleTotem();
+      temp1[101] = new KeyPearl();
+      temp1[102] = new ThreeDHands();
+      temp1[103] = new Bypass();
      this.addSorted(temp1);
       this.values().stream().filter(Module::isAutoEnabled).forEach(module -> {
          module.setEnabled(true, false);
