@@ -96,6 +96,8 @@ public class AespirahFinder extends Module {
    public final Tf susColor = new Tf(this, "Sus Color", new Color(255, 30, 30).getRGB());
    public final Tf clusterColor = new Tf(this, "Cluster Color", new Color(180, 100, 255).getRGB());
    public final Sf examplePlateButton = new Sf(this, "Example Plate (60s)", this::startExamplePlate);
+   public final BooleanSetting bypassObfuscation = new BooleanSetting(this, "Bypass Obfuscation", true);
+   public final BooleanSetting packetScan = new BooleanSetting(this, "Packet Scan", true);
 
    public final Set<Long> queuedChunks = ConcurrentHashMap.newKeySet();
    public final Set<ChunkPos> notifiedChunks = ConcurrentHashMap.newKeySet();
@@ -224,6 +226,9 @@ public class AespirahFinder extends Module {
 
       if (packet instanceof ChunkDataS2CPacket chunkPacket) {
          this.enqueueChunk(chunkPacket.getChunkX(), chunkPacket.getChunkZ());
+         if (this.bypassObfuscation.getValue() && this.packetScan.getValue()) {
+            this.scanChunkPacket(chunkPacket);
+         }
       } else if (packet instanceof LightUpdateS2CPacket lightPacket) {
          this.enqueueChunk(lightPacket.getChunkX(), lightPacket.getChunkZ());
       } else if (packet instanceof BlockUpdateS2CPacket bUpdate) {
@@ -885,6 +890,45 @@ public class AespirahFinder extends Module {
       this.ungrownChunks.remove(pos);
       this.notifiedChunks.add(pos);
       return true;
+   }
+
+   private void scanChunkPacket(ChunkDataS2CPacket packet) {
+      if (EventItemUse.world == null || EventItemUse.player == null) return;
+      ChunkPos chunkPos = new ChunkPos(packet.getChunkX(), packet.getChunkZ());
+      BlockPos.Mutable mutablePos = new BlockPos.Mutable();
+      Set<BlockPos> found = new HashSet<>();
+      ChunkPos cp = chunkPos;
+      for (int x = 0; x < 16; x++) {
+         for (int y = MIN_Y; y <= MAX_Y; y++) {
+            for (int z = 0; z < 16; z++) {
+               mutablePos.set(chunkPos.getStartX() + x, y, chunkPos.getStartZ() + z);
+               BlockState state = EventItemUse.world.getBlockState(mutablePos);
+               if (this.isAmethystRelated(state)) {
+                  found.add(mutablePos.toImmutable());
+               }
+            }
+         }
+      }
+      if (!found.isEmpty()) {
+         this.geodeChunkHits.put(cp, Math.max(this.geodeChunkHits.getOrDefault(cp, 0), found.size()));
+         this.foundPositions.computeIfAbsent(cp, k -> new HashSet<>()).addAll(found);
+         this.notifiedChunks.add(cp);
+      }
+      // Light-level detection: flag chunks below Y0 with unnaturally low light
+      // (geodes hide under deepslate obfuscation, but light levels stay accurate)
+      for (int x = 0; x < 16; x++) {
+         for (int z = 0; z < 16; z++) {
+            for (int y = MIN_Y; y <= Math.min(0, MAX_Y); y++) {
+               mutablePos.set(chunkPos.getStartX() + x, y, chunkPos.getStartZ() + z);
+               int light = EventItemUse.world.getLightLevel(LightType.BLOCK, mutablePos);
+               if (light < 4 && !EventItemUse.world.getBlockState(mutablePos).isAir()) {
+                  this.geodeChunkHits.put(cp, this.geodeChunkHits.getOrDefault(cp, 0) + 1);
+                  this.notifiedChunks.add(cp);
+                  break;
+               }
+            }
+         }
+      }
    }
 
    private Long2ObjectOpenHashMap<ChunkNibbleArray> blockLightArrays() {
